@@ -9,7 +9,7 @@
 
 ## `release.yml`
 
-- **Gatilho**: `push` de tag que case `v*.*.*`.
+- **Gatilhos**: `push` de tag que case `v*.*.*`, ou o botão "Run workflow" (`workflow_dispatch`) com a versão sem o `v`. Pelo botão, o próprio run confere a versão, cria a tag `vX.Y.Z` na `main` (falha se ela já existir) e segue a publicação no mesmo run.
 - **Runner**: `windows-latest`. **Permissões**: `contents: write`.
 - **Pré-condições (falham o run sem publicar nada)**:
   1. `node scripts/check-version.mjs <tag>` confirma que a tag bate com `package.json`, `Cargo.toml` e `tauri.conf.json`.

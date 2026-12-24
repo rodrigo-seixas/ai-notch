@@ -8,22 +8,32 @@ name: Release
 on:
   push:
     tags: ["v*.*.*"]
+  # Botão "Run workflow" na aba Actions: cria a tag e publica no mesmo run.
+  # A tag criada aqui pelo GITHUB_TOKEN não dispara outro run.
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão a publicar, sem o v (ex.: 0.1.0). Precisa bater com o package.json."
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
   publicar:
-    name: Publicar ${{ github.ref_name }} (Windows)
+    name: Publicar versão (Windows)
     runs-on: windows-latest
     env:
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', inputs.versao) || github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'main' || github.ref }}
 
       - uses: actions/setup-node@v6
         with:
@@ -32,6 +42,19 @@ jobs:
 
       - name: Conferir a versão da tag
         run: node scripts/check-version.mjs "$env:TAG"
+
+      - name: Criar a tag (só pelo botão)
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "::error::A tag $TAG já existe. Suba a versão nos arquivos antes de publicar."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "AI Notch $TAG"
+          git push origin "refs/tags/$TAG"
 
       # Confere só se o segredo existe; o valor nunca é impresso.
       - name: Conferir a chave de assinatura das atualizações
@@ -61,8 +84,8 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: "AI Notch ${{ github.ref_name }}"
+          tagName: ${{ env.TAG }}
+          releaseName: "AI Notch ${{ env.TAG }}"
           releaseBody: "Baixe o AI-Notch-Setup.exe e veja o README para instalar. Quem já tem o app recebe esta versão pela atualização automática."
           releaseDraft: true
           prerelease: false

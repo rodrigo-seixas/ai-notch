@@ -22,7 +22,7 @@ Esperado: tudo passa. O mesmo roda no `ci.yml` em todo PR.
 ## Cenário A: publicar a primeira versão (história 3)
 
 1. Garantir a versão `0.1.0` em `package.json` e `src-tauri/Cargo.toml`.
-2. Criar e enviar a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+2. Criar e enviar a tag: `git tag v0.1.0 && git push origin v0.1.0`. Sem git local: aba Actions → Release → Run workflow → versão `0.1.0`.
 3. Esperado em até 30 minutos (SC-003): release `AI Notch v0.1.0` publicado (não rascunho) com instalador, `.sig`, `latest.json` e `AI-Notch-Setup.exe`.
 4. **Testes negativos num fork** (nunca no repositório real, para não publicar uma "latest" errada para quem já instalou):
    - Tag divergente: no fork, criar a tag `v0.1.9` sem mudar a versão nos arquivos. Esperado: o run falha na checagem de versão e nenhum release é criado.
