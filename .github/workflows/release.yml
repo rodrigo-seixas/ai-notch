@@ -46,15 +46,24 @@ jobs:
       - name: Criar a tag (só pelo botão)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # Se a tag já existe (por exemplo, de um run anterior que falhou depois
+          # de criá-la) e ainda não há release público com ela, a tag é movida
+          # para o commit atual da main. Versão já publicada nunca é mexida.
           if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
-            echo "::error::A tag $TAG já existe. Suba a versão nos arquivos antes de publicar."
-            exit 1
+            if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then
+              echo "::error::A versão $TAG já foi publicada. Suba a versão nos arquivos antes de publicar de novo."
+              exit 1
+            fi
+            echo "A tag $TAG existe mas não foi publicada; ela será movida para $(git rev-parse --short HEAD)."
+            force="--force"
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$TAG" -m "AI Notch $TAG"
-          git push origin "refs/tags/$TAG"
+          git tag -a ${force:+-f} "$TAG" -m "AI Notch $TAG"
+          git push ${force:-} origin "refs/tags/$TAG"
 
       # Confere só se o segredo existe; o valor nunca é impresso.
       - name: Conferir a chave de assinatura das atualizações
