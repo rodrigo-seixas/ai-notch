@@ -43,6 +43,18 @@ jobs:
       - name: Conferir a versão da tag
         run: node scripts/check-version.mjs "$env:TAG"
 
+      # Confere só se o segredo existe; o valor nunca é impresso.
+      - name: Conferir a chave de assinatura das atualizações
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::O segredo TAURI_SIGNING_PRIVATE_KEY não está cadastrado. Veja specs/001-installable-skeleton/quickstart.md, Pré-requisitos 2 e 3."
+            exit 1
+          fi
+          echo "Chave de assinatura encontrada."
+
       - name: Criar a tag (só pelo botão)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
@@ -59,23 +71,14 @@ jobs:
             fi
             echo "A tag $TAG existe mas não foi publicada; ela será movida para $(git rev-parse --short HEAD)."
             force="--force"
+            # Rascunho deixado pelo run que falhou: apagado para o tauri-action
+            # não criar um segundo rascunho com a mesma tag.
+            gh release delete "$TAG" --yes 2>/dev/null || true
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a ${force:+-f} "$TAG" -m "AI Notch $TAG"
           git push ${force:-} origin "refs/tags/$TAG"
-
-      # Confere só se o segredo existe; o valor nunca é impresso.
-      - name: Conferir a chave de assinatura das atualizações
-        shell: bash
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-        run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
-            echo "::error::O segredo TAURI_SIGNING_PRIVATE_KEY não está cadastrado. Veja specs/001-installable-skeleton/quickstart.md, Pré-requisitos 2 e 3."
-            exit 1
-          fi
-          echo "Chave de assinatura encontrada."
 
       - uses: dtolnay/rust-toolchain@stable
 

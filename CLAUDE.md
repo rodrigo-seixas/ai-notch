@@ -25,6 +25,14 @@ Idioma: **toda a documentação é em português (Brasil), sem exceção**: spec
 - Rust, dentro de `src-tauri/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - Testes do Node (scripts e hooks): `npm run test:node`
 - Ícones: `npm run tauri icon app-icon.png` (apague as pastas `android/` e `ios/` geradas; o alvo é só Windows)
+- Conferir versão antes de publicar: `node scripts/check-version.mjs vX.Y.Z`
+- Publicar uma versão: subir a versão em `package.json` e `src-tauri/Cargo.toml` (e os lockfiles) num PR; depois do merge, aba Actions → Release → Run workflow com `X.Y.Z` (ou push da tag `vX.Y.Z`). O ambiente de nuvem do Claude não consegue criar tags: quem aperta o botão é o Rodrigo.
+- No Linux (ambiente de nuvem), o `cargo clippy`/`cargo test` precisa de `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev` e `librsvg2-dev`; o instalador só é gerado no CI do Windows (artefato `instalador-nsis`).
+
+## Chave do updater
+
+- A chave privada e a senha ficam só com o Rodrigo e nos segredos `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. A pública está em `src-tauri/tauri.conf.json` → `plugins.updater.pubkey`.
+- Trocar a chave quebra a atualização de quem já instalou: só com uma spec própria.
 
 ## Fluxo de trabalho
 

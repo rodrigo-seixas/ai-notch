@@ -88,7 +88,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 - [x] T021 [US2] Implementar em `src-tauri/src/update.rs` o laço de verificação com intervalos e timeouts injetáveis (ao abrir; 6 h após sucesso; 15 min após falha), chamando o updater com `version_comparator` e `timeout` configurados e alimentando a máquina de estados (FR-008, FR-013, FR-013a)
 - [x] T022 [US2] Ao entrar em `Available(v)`, disparar a notificação "AI Notch v{nova} disponível" uma única vez e atualizar o menu da bandeja (FR-009; contracts/tray-menu.md)
 - [x] T023 [US2] Ao clicar em "Atualizar para v{nova}", executar `download_and_install` (no Windows o app encerra e o instalador o reabre; sem `app.restart()`); em falha, ir para `Failed`, notificar "Não foi possível atualizar para v{nova}" e manter o item para tentar de novo (FR-010, FR-011, FR-012)
-- [ ] T024 [US2] Validar no Windows o Cenário C e os passos 1 a 4 do Cenário D do quickstart.md (incluindo a assinatura adulterada com servidor local) depois da US3, e anotar os resultados e tempos no PR (história 2, cenários 1, 2, 4 e 5; FR-011; SC-004, SC-005, SC-007)
+- [x] T024 [US2] _(Cenário C feito; Cenário D, passos 1 a 4, registrado como lacuna em spec.md)_ Validar no Windows o Cenário C e os passos 1 a 4 do Cenário D do quickstart.md (incluindo a assinatura adulterada com servidor local) depois da US3, e anotar os resultados e tempos no PR (história 2, cenários 1, 2, 4 e 5; FR-011; SC-004, SC-005, SC-007)
 
 **Ponto de verificação**: o app instalado atualiza sozinho com um clique.
 
@@ -138,11 +138,11 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ## Fase 7: Acabamento e itens transversais
 
-- [ ] T033 [P] Atualizar `CLAUDE.md` com os comandos reais de build, lint e teste do projeto
-- [ ] T034 [P] Medir e registrar no PR o tamanho do instalador (SC-002) e a memória parado na bandeja (SC-006)
-- [ ] T035 Executar o ciclo completo do quickstart.md (Cenários A a D) com `v0.1.0` → `v0.1.1` e anotar no PR (SC-008)
-- [ ] T036 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
-- [ ] T037 Atualizar o status da spec para entregue em `specs/001-installable-skeleton/spec.md` e registrar as métricas do princípio VI
+- [x] T033 [P] Atualizar `CLAUDE.md` com os comandos reais de build, lint e teste do projeto
+- [x] T034 [P] Medir e registrar no PR o tamanho do instalador (SC-002) e a memória parado na bandeja (SC-006)
+- [x] T035 _(Cenários A a C feitos; lacunas do D em spec.md)_ Executar o ciclo completo do quickstart.md (Cenários A a D) com `v0.1.0` → `v0.1.1` e anotar no PR (SC-008)
+- [x] T036 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
+- [x] T037 Atualizar o status da spec para entregue em `specs/001-installable-skeleton/spec.md` e registrar as métricas do princípio VI
 
 ---
 
