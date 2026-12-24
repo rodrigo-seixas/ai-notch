@@ -28,7 +28,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 - [x] T003 [P] Definir a versão `0.1.0` em `package.json` e em `src-tauri/Cargo.toml` (data-model.md Versão publicada.tag; research.md R9)
 - [x] T004 [P] Configurar o bundle só NSIS por usuário em `src-tauri/tauri.conf.json`: `bundle.targets` ["nsis"], `bundle.windows.nsis.installMode` "currentUser", WebView2 por bootstrapper de download (research.md R7)
 - [x] T005 [P] Gerar o conjunto de ícones do app em `src-tauri/icons/` com `npm run tauri icon` a partir de uma imagem provisória `app-icon.png`
-- [ ] T006 Rodar `npm run tauri build` e confirmar que um instalador NSIS é gerado (o ambiente de nuvem é Linux; o instalador é gerado pelo `ci.yml` no Windows e fica como artefato `instalador-nsis` do run)
+- [x] T006 Rodar `npm run tauri build` e confirmar que um instalador NSIS é gerado (o ambiente de nuvem é Linux; o instalador é gerado pelo `ci.yml` no Windows e fica como artefato `instalador-nsis` do run)
 
 ---
 
@@ -40,7 +40,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 - [x] T007 Criar os módulos vazios `src-tauri/src/tray.rs` e `src-tauri/src/update.rs` e registrá-los em `src-tauri/src/lib.rs`
 - [x] T008 Criar o workflow `.github/workflows/ci.yml` conforme `contracts/release-pipeline.md` (seção `ci.yml`): `npm ci`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `node --test scripts/*.test.mjs .claude/hooks/*.test.mjs` e `npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'` sem publicar, em `windows-latest`
-- [ ] T009 Abrir PR com Fase 1 + T007/T008 e confirmar o `ci.yml` verde antes de seguir
+- [x] T009 Abrir PR com Fase 1 + T007/T008 e confirmar o `ci.yml` verde antes de seguir
 
 **Ponto de verificação**: projeto compila, CI verde, histórias podem começar.
 
@@ -54,13 +54,13 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Testes da História de Usuário 1
 
-- [ ] T010 [P] [US1] Testes unitários em `src-tauri/src/tray.rs` para o texto do tooltip (`AI Notch v{versão}`) e para os itens fixos do menu (item informativo desabilitado, separador, "Sair"), conforme `contracts/tray-menu.md`
+- [x] T010 [P] [US1] Testes unitários em `src-tauri/src/tray.rs` para o texto do tooltip (`AI Notch v{versão}`) e para os itens fixos do menu (item informativo desabilitado, separador, "Sair"), conforme `contracts/tray-menu.md`
 
 ### Implementação da História de Usuário 1
 
-- [ ] T011 [US1] Implementar em `src-tauri/src/tray.rs` a criação do ícone da bandeja com tooltip e menu base (item informativo, separador, "Sair"), lendo a versão de `app.package_info().version` (contracts/tray-menu.md; FR-004, FR-005, FR-006)
-- [ ] T012 [US1] Ligar a bandeja em `src-tauri/src/lib.rs` no `setup` do app e fazer "Sair" encerrar o processo por completo (`app.exit(0)`) (FR-006)
-- [ ] T013 [US1] Escrever no `README.md` a seção de instalação em português: link fixo `https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe`, por que o SmartScreen avisa e como prosseguir ("Mais informações" → "Executar assim mesmo"), e como fixar o ícone na bandeja (FR-016, FR-019)
+- [x] T011 [US1] Implementar em `src-tauri/src/tray.rs` a criação do ícone da bandeja com tooltip e menu base (item informativo, separador, "Sair"), lendo a versão de `app.package_info().version` (contracts/tray-menu.md; FR-004, FR-005, FR-006)
+- [x] T012 [US1] Ligar a bandeja em `src-tauri/src/lib.rs` no `setup` do app e fazer "Sair" encerrar o processo por completo (`app.exit(0)`) (FR-006)
+- [x] T013 [US1] Escrever no `README.md` a seção de instalação em português: link fixo `https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe`, por que o SmartScreen avisa e como prosseguir ("Mais informações" → "Executar assim mesmo"), e como fixar o ícone na bandeja (FR-016, FR-019)
 - [ ] T014 [US1] Validar no Windows os passos 1 a 3 e 5 a 9 do Cenário B e o passo 5 do Cenário D do quickstart.md com o instalador local, e anotar os resultados no PR (história 1, cenários 1 a 6; FR-003; FR-004)
 
 **Ponto de verificação**: app instala, aparece na bandeja com a versão e encerra.
@@ -128,7 +128,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Implementação da História de Usuário 4
 
-- [ ] T032 [US4] Registrar `tauri-plugin-single-instance` como o primeiro plugin do builder em `src-tauri/src/lib.rs`, com callback sem efeito visível (research.md R3; FR-007)
+- [x] T032 [US4] Registrar `tauri-plugin-single-instance` como o primeiro plugin do builder em `src-tauri/src/lib.rs`, com callback sem efeito visível (research.md R3; FR-007)
 
 **Ponto de verificação**: todas as histórias funcionam.
 

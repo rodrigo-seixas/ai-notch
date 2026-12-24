@@ -1,9 +1,10 @@
 <!--
 Relatório de Impacto de Sincronização:
-- Versão: (template) → 0.1.0 (rascunho inicial, aguardando revisão do Rodrigo)
-- Princípios criados: I a VI
-- Seções adicionadas: Restrições de stack e plataforma; Fluxo de desenvolvimento e gates de qualidade
-- TODOs de acompanhamento: revisar e ratificar com /speckit-constitution
+- Versão: 0.1.0 → 0.2.0 (MINOR: princípio adicionado)
+- Princípio adicionado: VII. Personalização como diferencial
+- Origem: levantamento de personalização do Rodrigo em 24/12/2026 (docs/personalizacao.md)
+- Specs afetadas: nenhuma aberta (a spec 001 não tem layout); a spec 002 (notch) deve nascer conforme o princípio VII
+- TODOs de acompanhamento: ratificar a constituição
 -->
 
 # Constituição do AI Notch
@@ -43,6 +44,14 @@ Este projeto também é um case de portfólio.
 - Cada spec entregue registra decisões, trade-offs e métricas (tempo de spec até release, tamanho do instalador, uso de memória, bugs pegos antes do merge).
 - Decisão de produto ou arquitetura relevante vira um registro curto no plan ou em `docs/`.
 
+### VII. Personalização como diferencial
+A personalização do notch é o principal diferencial do produto em relação às ferramentas existentes.
+- Nenhum valor visual ou de comportamento do notch fica fixo no código: visibilidade, efeitos de entrada e saída, tamanho, posição, forma, ícones, fontes e cores vêm de uma configuração de aparência (tema).
+- A aparência padrão é só um tema entre outros, carregado pelo mesmo caminho que um tema do usuário.
+- Toda escolha do usuário (posição arrastada, tamanho, tema) é salva e sobrevive a reinícios e atualizações.
+- Uma opção de personalização só entra com critério de aceitação próprio e não pode quebrar os princípios III (o percentual sempre legível) e V (contraste e acessibilidade): o app avisa quando uma combinação escolhida deixa o consumo ilegível.
+- Recursos importados pelo usuário (ícones, fontes) ficam na pasta de dados do app, são validados no momento da importação e nunca são enviados para fora da máquina.
+
 ## Restrições de stack e plataforma
 
 - **Plataforma alvo:** Windows 10/11. Outras plataformas ficam fora do escopo até uma spec dizer o contrário.
@@ -62,4 +71,4 @@ Este projeto também é um case de portfólio.
 
 Esta constituição prevalece sobre preferências de implementação. Uma mudança exige: o motivo, o impacto nas specs abertas e o aumento de versão (MAJOR para remover ou redefinir princípio, MINOR para adicionar, PATCH para redação). O `CLAUDE.md` é o guia operacional do dia a dia e não pode contradizer esta constituição.
 
-**Versão**: 0.1.0 | **Ratificada em**: pendente (aguardando revisão do Rodrigo) | **Última alteração**: 2026-12-24
+**Versão**: 0.2.0 | **Ratificada em**: pendente (aguardando revisão do Rodrigo) | **Última alteração**: 2026-12-24
