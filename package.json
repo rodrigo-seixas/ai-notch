@@ -8,7 +8,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test:node": "node --test .claude/hooks/block-credentials.test.mjs"
+    "test:node": "node --test scripts/check-version.test.mjs .claude/hooks/block-credentials.test.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",
