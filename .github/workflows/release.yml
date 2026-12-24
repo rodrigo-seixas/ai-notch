@@ -46,10 +46,25 @@ jobs:
       - name: Criar a tag (só pelo botão)
         if: github.event_name == 'workflow_dispatch'
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
-            echo "::error::A tag $TAG já existe. Suba a versão nos arquivos antes de publicar."
-            exit 1
+          # Se a tag já existe (por exemplo, de um run anterior que falhou depois
+          # de criá-la), ela só é reaproveitada se apontar para este mesmo commit
+          # e ainda não houver release público com ela.
+          remote=$(git ls-remote --tags origin "refs/tags/$TAG^{}" | cut -f1)
+          [ -z "$remote" ] && remote=$(git ls-remote --tags origin "refs/tags/$TAG" | cut -f1)
+          if [ -n "$remote" ]; then
+            if [ "$remote" != "$(git rev-parse HEAD)" ]; then
+              echo "::error::A tag $TAG já existe e aponta para outro commit. Suba a versão nos arquivos antes de publicar."
+              exit 1
+            fi
+            if gh release view "$TAG" --json isDraft --jq '.isDraft' 2>/dev/null | grep -qx false; then
+              echo "::error::A versão $TAG já foi publicada. Suba a versão nos arquivos antes de publicar de novo."
+              exit 1
+            fi
+            echo "A tag $TAG já existe neste commit e ainda não foi publicada; reaproveitando."
+            exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
