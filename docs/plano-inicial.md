@@ -120,6 +120,8 @@ Para o portfólio, publicar o harness (as skills e os agentes) como um plugin do
 
 **Hipótese:** consigo construir e distribuir um app desktop com agentes, e ele substitui o CodeNotch para o meu uso diário de Claude.
 
+> **Atualização de 24/12/2026:** a personalização do notch passou a ser o principal diferencial do produto (princípio VII da constituição). O levantamento e o novo plano de specs estão em [personalizacao.md](personalizacao.md). Onde este plano diz que temas ficam fora do MVP, vale o novo plano.
+
 **Escopo do MVP:** um provedor (Claude), notch com um anel e hover, tray, instalador NSIS, auto-update e release automático. **Fora do MVP:** Codex, Copilot e Grok (entram como specs seguintes, um de cada vez), temas, modo barra de tarefas, atividade em tempo real, MCP próprio, assinatura de código.
 
 ### Fase 0: fundação do harness (cerca de 1 dia)
