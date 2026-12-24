@@ -2,7 +2,7 @@
 
 App para Windows que mostra, num notch na borda da tela, quanto da cota de cada assistente de IA (Claude, Codex, Copilot, Grok) já foi usado e quando ela reinicia. Projeto de estudo e de portfólio do Rodrigo, construído do zero com Spec-Driven Development. O CodeNotch (github.com/vinzdg/codenotch) é só referência de comportamento: não copie código de lá.
 
-Idioma: escreva specs, docs, mensagens de commit e conversas em português (BR). Código, nomes de variáveis e identificadores ficam em inglês.
+Idioma: **toda a documentação é em português (Brasil), sem exceção**: specs, plans, tasks, checklists, research, contratos, quickstart, README, constituição, comentários de documentação, mensagens de commit, descrições de PR e conversas. Isso inclui os títulos de seção que as skills do Spec Kit geram (por exemplo, use "Esclarecimentos" e "Sessão AAAA-MM-DD" em vez de "Clarifications" e "Session"). Os modelos em português ficam em `.specify/templates/overrides/` e têm prioridade sobre os modelos padrão. Ficam em inglês apenas o código, os nomes de variáveis, os identificadores e os nomes próprios de ferramentas.
 
 ## Fonte da verdade
 

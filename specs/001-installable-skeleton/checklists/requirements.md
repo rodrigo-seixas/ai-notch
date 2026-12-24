@@ -1,35 +1,35 @@
-# Specification Quality Checklist: Esqueleto instalável (walking skeleton)
+# Checklist de Qualidade da Especificação: Esqueleto instalável (walking skeleton)
 
-**Purpose**: Validate specification completeness and quality before proceeding to planning
-**Created**: 2026-12-24
+**Objetivo**: validar a completude e a qualidade da especificação antes do planejamento
+**Criada em**: 2026-12-24
 **Feature**: [spec.md](../spec.md)
 
-## Content Quality
+## Qualidade do Conteúdo
 
-- [x] No implementation details (languages, frameworks, APIs)
-- [x] Focused on user value and business needs
-- [x] Written for non-technical stakeholders
-- [x] All mandatory sections completed
+- [x] Sem detalhes de implementação (linguagens, frameworks, APIs)
+- [x] Focada no valor para o usuário e nas necessidades do negócio
+- [x] Escrita para pessoas não técnicas
+- [x] Todas as seções obrigatórias preenchidas
 
-## Requirement Completeness
+## Completude dos Requisitos
 
-- [x] No [NEEDS CLARIFICATION] markers remain
-- [x] Requirements are testable and unambiguous
-- [x] Success criteria are measurable
-- [x] Success criteria are technology-agnostic (no implementation details)
-- [x] All acceptance scenarios are defined
-- [x] Edge cases are identified
-- [x] Scope is clearly bounded
-- [x] Dependencies and assumptions identified
+- [x] Nenhum marcador [NEEDS CLARIFICATION] pendente
+- [x] Requisitos testáveis e sem ambiguidade
+- [x] Critérios de sucesso mensuráveis
+- [x] Critérios de sucesso independentes de tecnologia (sem detalhes de implementação)
+- [x] Todos os cenários de aceitação definidos
+- [x] Casos de borda identificados
+- [x] Escopo claramente delimitado
+- [x] Dependências e premissas identificadas
 
-## Feature Readiness
+## Prontidão da Feature
 
-- [x] All functional requirements have clear acceptance criteria
-- [x] User scenarios cover primary flows
-- [x] Feature meets measurable outcomes defined in Success Criteria
-- [x] No implementation details leak into specification
+- [x] Todos os requisitos funcionais têm critérios de aceitação claros
+- [x] Os cenários de usuário cobrem os fluxos principais
+- [x] A feature atende aos resultados mensuráveis dos Critérios de Sucesso
+- [x] Nenhum detalhe de implementação vaza para a especificação
 
-## Notes
+## Notas
 
 - Validação feita em uma iteração, sem pendências.
 - A spec cita conceitos da plataforma Windows (bandeja do sistema, notificação, SmartScreen, menu Iniciar) porque o produto é um app Windows; não cita stack, linguagem nem ferramentas de build.

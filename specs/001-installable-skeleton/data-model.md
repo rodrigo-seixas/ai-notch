@@ -1,4 +1,4 @@
-# Data Model: Esqueleto instalável (walking skeleton)
+# Modelo de Dados: Esqueleto instalável (walking skeleton)
 
 Nenhum dado é persistido nesta feature. As entidades abaixo existem em memória no app ou como arquivos do release.
 

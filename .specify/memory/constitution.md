@@ -62,4 +62,4 @@ Este projeto também é um case de portfólio.
 
 Esta constituição prevalece sobre preferências de implementação. Uma mudança exige: o motivo, o impacto nas specs abertas e o aumento de versão (MAJOR para remover ou redefinir princípio, MINOR para adicionar, PATCH para redação). O `CLAUDE.md` é o guia operacional do dia a dia e não pode contradizer esta constituição.
 
-**Version**: 0.1.0 | **Ratified**: TODO(RATIFICATION_DATE): aguardando revisão do Rodrigo | **Last Amended**: 2026-12-24
+**Versão**: 0.1.0 | **Ratificada em**: pendente (aguardando revisão do Rodrigo) | **Última alteração**: 2026-12-24

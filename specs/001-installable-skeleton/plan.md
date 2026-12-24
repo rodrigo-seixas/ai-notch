@@ -1,36 +1,36 @@
-# Implementation Plan: Esqueleto instalável (walking skeleton)
+# Plano de Implementação: Esqueleto instalável (walking skeleton)
 
-**Branch**: `claude/project-thread-x2ezdt` | **Date**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
+**Branch**: `claude/project-thread-x2ezdt` | **Data**: 2026-12-24 | **Spec**: [spec.md](./spec.md)
 
-**Note**: This template is filled in by the `/speckit-plan` command; its definition describes the execution workflow.
+**Nota**: este documento é preenchido pelo comando `/speckit-plan`.
 
-## Summary
+## Resumo
 
 Criar o projeto Tauri 2 do AI Notch como um app só de bandeja (sem janela), com instância única, item "Sair" e tooltip com a versão, distribuído por instalador NSIS por usuário. A atualização usa o plugin oficial de updater do Tauri, com pacotes assinados pela chave do projeto e informações de atualização (`latest.json`) servidas pelo GitHub Releases. A lógica de bandeja e atualização fica em Rust, porque não há janela nesta feature para rodar o frontend; o frontend React + TypeScript é criado agora mas só ganha tela na spec 002. Dois workflows do GitHub Actions: CI em todo PR (build e testes) e release disparado por tag `vX.Y.Z`. Detalhes e fontes em [research.md](./research.md).
 
-## Technical Context
+## Contexto Técnico
 
-**Language/Version**: Rust estável (edição 2021) no backend; TypeScript 5 + React 19 no frontend (sem tela nesta feature); Node.js LTS para tooling.
+**Linguagem/Versão**: Rust estável (edição 2021) no backend; TypeScript 5 + React 19 no frontend (sem tela nesta feature); Node.js LTS para tooling.
 
-**Primary Dependencies**: Tauri 2 com a feature `tray-icon`; plugins oficiais `tauri-plugin-single-instance`, `tauri-plugin-updater`, `tauri-plugin-notification`; Vite como bundler do frontend; `tauri-apps/tauri-action@v1` no GitHub Actions.
+**Dependências principais**: Tauri 2 com a feature `tray-icon`; plugins oficiais `tauri-plugin-single-instance`, `tauri-plugin-updater`, `tauri-plugin-notification`; Vite como bundler do frontend; `tauri-apps/tauri-action@v1` no GitHub Actions.
 
-**Storage**: N/A. Nenhum estado persistido nesta feature.
+**Armazenamento**: N/A. Nenhum estado persistido nesta feature.
 
-**Testing**: `cargo test` para a lógica de atualização e de bandeja (funções puras e máquina de estados); `node --test` para o script de checagem de versão; validação manual de ponta a ponta pelo [quickstart.md](./quickstart.md) (instalar, atualizar), porque instalador, bandeja e SmartScreen não têm automação razoável nesta fase.
+**Testes**: `cargo test` para a lógica de atualização e de bandeja (funções puras e máquina de estados); `node --test` para o script de checagem de versão; validação manual de ponta a ponta pelo [quickstart.md](./quickstart.md) (instalar, atualizar), porque instalador, bandeja e SmartScreen não têm automação razoável nesta fase.
 
-**Target Platform**: Windows 10 e 11, x86_64.
+**Plataforma alvo**: Windows 10 e 11, x86_64.
 
-**Project Type**: desktop-app.
+**Tipo de projeto**: app desktop.
 
-**Performance Goals**: aviso de versão nova em até 1 minuto após abrir; atualização aplicada em menos de 1 minuto.
+**Metas de desempenho**: aviso de versão nova em até 1 minuto após abrir; atualização aplicada em menos de 1 minuto.
 
-**Constraints**: instalador < 15 MB; < 50 MB de memória parado na bandeja; instalação sem administrador; release sem passo manual em < 30 minutos.
+**Restrições**: instalador < 15 MB; < 50 MB de memória parado na bandeja; instalação sem administrador; release sem passo manual em < 30 minutos.
 
-**Scale/Scope**: um usuário, um app de bandeja, dois workflows de CI. Sem telas.
+**Escala/Escopo**: um usuário, um app de bandeja, dois workflows de CI. Sem telas.
 
-## Constitution Check
+## Verificação da Constituição
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+*GATE: precisa passar antes da pesquisa da Fase 0 e ser reavaliado depois do design da Fase 1.*
 
 | Princípio / gate | Situação | Como o plano atende |
 |---|---|---|
@@ -47,9 +47,9 @@ Criar o projeto Tauri 2 do AI Notch como um app só de bandeja (sem janela), com
 
 **Re-check pós-design**: ✅ sem violações. Uma observação sobre o princípio IV: a lógica de bandeja e atualização fica em Rust (e não no frontend, como a constituição sugere para lógica de apresentação) porque um app só de bandeja não tem webview rodando. É a forma mais simples de atender a feature e está registrada em research.md (R2).
 
-## Project Structure
+## Estrutura do Projeto
 
-### Documentation (this feature)
+### Documentação (desta feature)
 
 ```text
 specs/001-installable-skeleton/
@@ -66,7 +66,7 @@ specs/001-installable-skeleton/
 └── tasks.md             # Fase 2 (/speckit-tasks)
 ```
 
-### Source Code (repository root)
+### Código-fonte (raiz do repositório)
 
 ```text
 package.json             # Versão do app (fonte da verdade), scripts npm, deps do frontend
@@ -100,8 +100,8 @@ scripts/
 README.md                # Instalação, SmartScreen, fixar ícone na bandeja (FR-019)
 ```
 
-**Structure Decision**: estrutura padrão de um projeto Tauri 2 criado pelo `create-tauri-app` (frontend na raiz, backend em `src-tauri/`), mais `scripts/` para o tooling de release e `.github/workflows/`. A lógica nova fica em dois módulos Rust pequenos (`tray.rs` e `update.rs`) para que a próxima spec possa reaproveitá-los.
+**Decisão de estrutura**: estrutura padrão de um projeto Tauri 2 criado pelo `create-tauri-app` (frontend na raiz, backend em `src-tauri/`), mais `scripts/` para o tooling de release e `.github/workflows/`. A lógica nova fica em dois módulos Rust pequenos (`tray.rs` e `update.rs`) para que a próxima spec possa reaproveitá-los.
 
-## Complexity Tracking
+## Controle de Complexidade
 
 Nenhuma violação da constituição a justificar.

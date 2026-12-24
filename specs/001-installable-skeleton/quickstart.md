@@ -1,4 +1,4 @@
-# Quickstart: validar o esqueleto instalável
+# Guia rápido de validação: o esqueleto instalável
 
 Roteiro de validação de ponta a ponta. Os passos manuais rodam numa máquina Windows 10 ou 11 real. Anote o resultado de cada passo no PR da implementação.
 
