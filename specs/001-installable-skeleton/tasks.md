@@ -128,7 +128,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Implementação da História de Usuário 4
 
-- [ ] T032 [US4] Registrar `tauri-plugin-single-instance` como o primeiro plugin do builder em `src-tauri/src/lib.rs`, com callback sem efeito visível (research.md R3; FR-007)
+- [x] T032 [US4] Registrar `tauri-plugin-single-instance` como o primeiro plugin do builder em `src-tauri/src/lib.rs`, com callback sem efeito visível (research.md R3; FR-007)
 
 **Ponto de verificação**: todas as histórias funcionam.
 
