@@ -263,25 +263,25 @@ fn apply_effects<R: Runtime>(app: &AppHandle<R>, effects: &[Effect]) {
     }
 }
 
-async fn check_once<R: Runtime>(app: &AppHandle<R>, rt: &UpdateRuntime) -> CheckOutcome {
+async fn check_once<R: Runtime>(
+    app: &AppHandle<R>,
+    rt: &UpdateRuntime,
+) -> (CheckOutcome, Option<tauri_plugin_updater::Update>) {
     let updater = app
         .updater_builder()
         .version_comparator(|installed, remote| is_newer(&installed, &remote.version))
         .timeout(rt.schedule.check_timeout)
         .build();
     let Ok(updater) = updater else {
-        return CheckOutcome::Failed;
+        return (CheckOutcome::Failed, None);
     };
     match updater.check().await {
         Ok(Some(update)) => match Version::parse(&update.version) {
-            Ok(v) => {
-                *rt.pending.lock().unwrap() = Some(update);
-                CheckOutcome::Found(v)
-            }
-            Err(_) => CheckOutcome::Failed,
+            Ok(v) => (CheckOutcome::Found(v), Some(update)),
+            Err(_) => (CheckOutcome::Failed, None),
         },
-        Ok(None) => CheckOutcome::NoUpdate,
-        Err(_) => CheckOutcome::Failed,
+        Ok(None) => (CheckOutcome::NoUpdate, None),
+        Err(_) => (CheckOutcome::Failed, None),
     }
 }
 
@@ -292,8 +292,16 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
             let rt = app.state::<UpdateRuntime>();
             let started = rt.machine.lock().unwrap().begin_check();
             let outcome = if started {
-                let outcome = check_once(&app, &rt).await;
+                let (outcome, update) = check_once(&app, &rt).await;
                 let effects = rt.machine.lock().unwrap().finish_check(outcome.clone());
+                // Só guarda a atualização quando a máquina adotou a versão como
+                // novo alvo; assim o clique sempre baixa a versão do menu.
+                if effects
+                    .iter()
+                    .any(|e| matches!(e, Effect::NotifyAvailable(_)))
+                {
+                    *rt.pending.lock().unwrap() = update;
+                }
                 apply_effects(&app, &effects);
                 Some(outcome)
             } else {
@@ -324,6 +332,7 @@ pub fn start_install<R: Runtime>(app: &AppHandle<R>) {
                     // No Windows o instalador encerra o app e o reabre na versão nova.
                     Ok(Ok(())) => Ok(()),
                     Ok(Err(tauri_plugin_updater::Error::Minisign(_)))
+                    | Ok(Err(tauri_plugin_updater::Error::Base64(_)))
                     | Ok(Err(tauri_plugin_updater::Error::SignatureUtf8(_))) => {
                         Err(FailReason::Signature)
                     }

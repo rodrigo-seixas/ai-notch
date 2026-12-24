@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-24
 
-**Status**: Rascunho
+**Status**: Entregue em 2026-12-24 (v0.1.0 e v0.1.1 publicadas; ver "Resultado da entrega" no fim)
 
 **Entrada**: descrição do usuário: "Spec 001 do AI Notch: walking skeleton instalável. Um app vazio para Windows que instala por um instalador NSIS sem pedir administrador, abre como ícone na bandeja do sistema (com a opção Sair), roda em instância única e se atualiza sozinho quando uma versão nova é publicada no GitHub Releases. O release é gerado por GitHub Actions a partir de uma tag de versão. Objetivo: provar de ponta a ponta o ciclo de distribuição (empacotar, instalar, atualizar) antes de qualquer funcionalidade de consumo. Fora de escopo: notch, provedores, assinatura de código (o README explica o aviso do SmartScreen), início com o Windows, configurações. Ver docs/plano-inicial.md, Fase 1 (tasks 5 a 11)."
 
@@ -160,3 +160,32 @@ Se o usuário abrir o AI Notch de novo enquanto ele já está rodando, nada se d
 - A verificação a cada 6 horas é suficiente para um app de uso pessoal; o intervalo pode mudar em specs futuras.
 - Início automático com o Windows, notch, provedores de consumo e tela de configurações estão fora do escopo e entram em specs próprias.
 - A primeira versão publicada será `v0.1.0`.
+
+## Resultado da entrega
+
+_Registrado em 2026-12-24, depois da validação do Rodrigo no Windows 11._
+
+### Métricas (princípio VI)
+
+| Critério | Meta | Resultado |
+|---|---|---|
+| SC-002, tamanho do instalador | < 15 MB | **2,4 MB** |
+| SC-003, da publicação ao link fixo | < 30 min | **3 a 6 min** (v0.1.0: 6 min; v0.1.1: 3 min) |
+| SC-005, do clique em "Atualizar" ao app reaberto | < 1 min | **Poucos segundos** (rápido demais para cronometrar) |
+| SC-006, memória parado na bandeja | < 50 MB | **4,7 MB** (sem nenhuma janela WebView aberta; o número vai subir quando o notch existir) |
+| SC-008, ciclo completo v0.1.0 → v0.1.1 | 1 vez | **Feito** |
+| Problemas achados pelo `qa-engineer` | — | 4 bloqueadores e 10 riscos no plano; 4 riscos no código na revisão final (corrigidos) |
+
+### Validado manualmente no Windows
+
+Instalação sem administrador, tooltip com a versão, "Sair", instância única (o primeiro teste mostrou duplicação, que foi corrigida), publicação pelo botão Run workflow e atualização automática com notificação e item no menu.
+
+### Lacunas conhecidas
+
+- **FR-011 e SC-007 (assinatura adulterada):** sem teste manual. A garantia vem da verificação minisign do `tauri-plugin-updater` e dos testes do estado `Failed`. Fazer o Cenário D, passo 2, antes de qualquer mudança no updater.
+- **Cenário D, passos 1, 3 e 4** (sem internet, instalador cancelado, sair durante o download): não exercitados; cobertos só pelos testes da máquina de estados.
+- **Cenário A, passo 4** (tag divergente e chave ausente num fork): não exercitado no workflow; o `check-version.mjs` tem testes.
+- **FR-014 por `git push` de tag:** as duas versões saíram pelo botão Run workflow, que segue o mesmo caminho depois de criar a tag.
+- **FR-003 (WebView2 ausente):** depende do instalador do Tauri; não exercitado.
+- Actions de terceiros fixadas por tag, não por SHA. Fixar por SHA fica para uma spec de endurecimento do pipeline.
+
