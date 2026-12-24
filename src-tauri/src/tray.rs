@@ -6,11 +6,14 @@
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Runtime};
+use tauri::{AppHandle, Manager, Runtime};
+
+use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
 pub const TRAY_ID: &str = "main";
 pub const VERSION_ITEM_ID: &str = "version";
 pub const QUIT_ITEM_ID: &str = "quit";
+pub const UPDATE_ITEM_ID: &str = "update";
 
 /// Texto exibido ao passar o mouse no ícone (FR-005).
 pub fn tooltip(version: &str) -> String {
@@ -30,19 +33,30 @@ pub enum MenuEntry {
 
 /// Menu base: versão (informativa), separador e "Sair" (FR-006).
 pub fn base_menu(version: &str) -> Vec<MenuEntry> {
-    vec![
-        MenuEntry::Item {
-            id: VERSION_ITEM_ID,
-            label: tooltip(version),
-            enabled: false,
-        },
-        MenuEntry::Separator,
-        MenuEntry::Item {
-            id: QUIT_ITEM_ID,
-            label: "Sair".to_string(),
-            enabled: true,
-        },
-    ]
+    menu_entries(version, None)
+}
+
+/// Menu completo: versão, item de atualização (quando houver), separador e "Sair".
+pub fn menu_entries(version: &str, update: Option<UpdateMenuItem>) -> Vec<MenuEntry> {
+    let mut entries = vec![MenuEntry::Item {
+        id: VERSION_ITEM_ID,
+        label: tooltip(version),
+        enabled: false,
+    }];
+    if let Some(item) = update {
+        entries.push(MenuEntry::Item {
+            id: UPDATE_ITEM_ID,
+            label: item.label,
+            enabled: item.enabled,
+        });
+    }
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::Item {
+        id: QUIT_ITEM_ID,
+        label: "Sair".to_string(),
+        enabled: true,
+    });
+    entries
 }
 
 fn build_menu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::Result<Menu<R>> {
@@ -73,6 +87,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .on_menu_event(|app, event| {
             if event.id() == QUIT_ITEM_ID {
                 app.exit(0);
+            } else if event.id() == UPDATE_ITEM_ID {
+                update::start_install(app);
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -80,6 +96,20 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     }
     builder.build(app)?;
     Ok(())
+}
+
+/// Reconstrói o menu a partir do estado atual da atualização.
+pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
+    let version = app.package_info().version.to_string();
+    let item = app
+        .try_state::<UpdateRuntime>()
+        .and_then(|rt| rt.machine.lock().unwrap().menu_item());
+    let Some(tray) = app.tray_by_id(TRAY_ID) else {
+        return;
+    };
+    if let Ok(menu) = build_menu(app, &menu_entries(&version, item)) {
+        let _ = tray.set_menu(Some(menu));
+    }
 }
 
 #[cfg(test)]
@@ -123,6 +153,27 @@ mod tests {
             version_item,
             Some(MenuEntry::Item { enabled: false, .. })
         ));
+    }
+
+    #[test]
+    fn update_item_goes_between_version_and_separator() {
+        let menu = menu_entries(
+            "0.1.0",
+            Some(UpdateMenuItem {
+                label: "Atualizar para v0.1.1".into(),
+                enabled: true,
+            }),
+        );
+        assert_eq!(menu.len(), 4);
+        assert_eq!(
+            menu[1],
+            MenuEntry::Item {
+                id: UPDATE_ITEM_ID,
+                label: "Atualizar para v0.1.1".into(),
+                enabled: true,
+            }
+        );
+        assert_eq!(menu[2], MenuEntry::Separator);
     }
 
     #[test]
