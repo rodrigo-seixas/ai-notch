@@ -11,11 +11,12 @@ A personalização é o principal diferencial do AI Notch em relação ao CodeNo
 | P01 | Visibilidade | O notch pode ficar escondido e só aparecer ao passar o mouse num local específico da tela. |
 | P02 | Visibilidade | O notch pode ficar visível o tempo todo. |
 | P03 | Visibilidade | O notch pode aparecer por um atalho de teclado que o próprio usuário configura. |
-| P04 | Efeitos | Ao aparecer (e ao sumir), o notch pode ter vários efeitos à escolha do usuário: esmaecer, transparência, fade, dissolução, desvanecer etc. |
+| P04 | Efeitos | Ao aparecer (e ao sumir), o notch pode ter vários efeitos à escolha do usuário: fade, deslizar a partir da borda, zoom, desfoque e dissolução. |
+| P04a | Opacidade | O usuário escolhe a opacidade do notch em repouso (o que no levantamento aparecia como "transparência"). |
 | P05 | Tamanho | Com o notch visível, o usuário aumenta ou diminui o tamanho. |
 | P06 | Posição | O usuário arrasta o notch para qualquer lugar da tela, e a posição fica salva. |
 | P07 | Ícones | O ícone de cada IA pode ser o ícone oficial ou uma imagem escolhida pelo usuário. |
-| P08 | Forma | Várias formas: bolha d'água, pílula, pílula expandida, cartão expandido, gota (teardrop/waterdrop), furo na tela (punch-hole), dividido (split/dual pill) e líquido (gooey/metaball). |
+| P08 | Forma | Várias formas: pílula, pílula expandida, cartão expandido, gota (teardrop/waterdrop, que também cobre a "bolha d'água"), furo na tela (punch-hole), dividido (split/dual pill) e líquido (gooey/metaball). A primeira versão sai com menos formas, mas **todas precisam estar prontas antes do lançamento**. |
 | P09 | Fonte | A fonte do consumo pode ser escolhida entre algumas opções, e o usuário pode importar outras. |
 | P10 | Card de detalhes | Ao passar o mouse sobre uma IA, abre um card com informações detalhadas. |
 | P11 | Card de detalhes | O card também poderá ser personalizado no futuro. |
@@ -44,17 +45,21 @@ A ideia é que a personalização não vire uma reforma no fim do projeto. A spe
 | 001 | Esqueleto instalável (em andamento) | Nenhum (sem layout) |
 | 002 | Notch base com o **modelo de tema** completo por trás: tema padrão em forma de pílula, sempre visível, tamanho ajustável, arrastar e salvar posição | P02, P05, P06 e a base de todos os outros |
 | 003 | Primeiro provedor (Claude) e card de detalhes básico no hover | P10 |
-| 004 | Tela de aparência + visibilidade (hover numa área, atalho configurável) + efeitos de entrada e saída | P01, P03, P04 |
-| 005 | Formas do notch | P08 |
+| 004 | Tela de aparência + visibilidade (hover numa área, atalho configurável) + efeitos de entrada e saída + opacidade | P01, P03, P04, P04a |
+| 005 | Formas do notch (primeira leva: pílula, cartão expandido e gota; as demais até o lançamento) | P08 |
 | 006 | Ícones e fontes personalizados, com importação | P07, P09 |
 | Futuro | Personalização do card de detalhes, temas salvos e compartilháveis | P11 |
 
 Recomendação: fazer as specs 004 a 006 antes de adicionar Codex, Copilot e Grok, porque a personalização é o diferencial e um provedor já basta para validar o notch.
 
+## Decisões de 24/12/2026
+
+1. Bolha d'água e gota são a mesma forma: fica "gota" (teardrop/waterdrop).
+2. Os efeitos de entrada e saída são os visualmente distintos: fade, deslizar, zoom, desfoque e dissolução. Esmaecer e desvanecer ficam cobertos pelo fade.
+3. Transparência é só a opacidade do notch em repouso (P04a), não um efeito.
+4. A primeira versão pode ter menos formas; o conjunto completo é requisito para o lançamento.
+
 ## Perguntas em aberto
 
-1. **Bolha d'água e gota (teardrop/waterdrop):** são formas diferentes? Se forem, qual a diferença visual entre elas?
-2. **Efeitos:** esmaecer, fade e desvanecer são parecidos. Proposta de lista com efeitos visualmente distintos: fade (opacidade), deslizar a partir da borda, zoom (escala), desfoque, dissolução (pixels/ruído) e combinações. Serve?
-3. **Transparência:** é um efeito de entrada ou uma opção de opacidade do notch em repouso (por exemplo, 70% visível o tempo todo)?
-4. **Área de hover (P01):** qualquer ponto da borda, um canto, ou uma região que o próprio usuário desenha?
-5. **Tamanho (P05):** como ajustar? Arrastando a borda do notch, roda do mouse com uma tecla, ou um controle na tela de aparência?
+1. **Área de hover (P01):** qualquer ponto da borda, um canto, ou uma região que o próprio usuário desenha?
+2. **Tamanho (P05):** como ajustar? Arrastando a borda do notch, roda do mouse com uma tecla, ou um controle na tela de aparência?
