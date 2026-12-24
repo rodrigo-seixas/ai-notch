@@ -1,0 +1,69 @@
+# CI do AI Notch: roda em todo PR e em todo push na main.
+# Contrato: specs/001-installable-skeleton/contracts/release-pipeline.md (seção ci.yml).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-e-testes:
+    name: Build e testes (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Build do frontend
+        run: npm run build
+
+      - name: Formatação do Rust
+        working-directory: src-tauri
+        run: cargo fmt --check
+
+      - name: Lint do Rust
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+      - name: Testes do Rust
+        working-directory: src-tauri
+        run: cargo test
+
+      - name: Testes do Node (scripts e hooks)
+        run: npm run test:node
+
+      # PRs não recebem a chave privada do updater; por isso os artefatos de
+      # atualização ficam desligados aqui. Nada é publicado.
+      - name: Gerar o instalador (sem publicar)
+        shell: bash
+        run: npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'
+
+      - name: Guardar o instalador como artefato do run
+        uses: actions/upload-artifact@v4
+        with:
+          name: instalador-nsis
+          path: src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
