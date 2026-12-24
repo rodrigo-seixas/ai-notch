@@ -61,7 +61,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 - [x] T011 [US1] Implementar em `src-tauri/src/tray.rs` a criação do ícone da bandeja com tooltip e menu base (item informativo, separador, "Sair"), lendo a versão de `app.package_info().version` (contracts/tray-menu.md; FR-004, FR-005, FR-006)
 - [x] T012 [US1] Ligar a bandeja em `src-tauri/src/lib.rs` no `setup` do app e fazer "Sair" encerrar o processo por completo (`app.exit(0)`) (FR-006)
 - [x] T013 [US1] Escrever no `README.md` a seção de instalação em português: link fixo `https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe`, por que o SmartScreen avisa e como prosseguir ("Mais informações" → "Executar assim mesmo"), e como fixar o ícone na bandeja (FR-016, FR-019)
-- [ ] T014 [US1] Validar no Windows os passos 1 a 3 e 5 a 9 do Cenário B e o passo 5 do Cenário D do quickstart.md com o instalador local, e anotar os resultados no PR (história 1, cenários 1 a 6; FR-003; FR-004)
+- [x] T014 [US1] Validar no Windows os passos 1 a 3 e 5 a 9 do Cenário B e o passo 5 do Cenário D do quickstart.md com o instalador local, e anotar os resultados no PR (história 1, cenários 1 a 6; FR-003; FR-004)
 
 **Ponto de verificação**: app instala, aparece na bandeja com a versão e encerra.
 
@@ -102,15 +102,17 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Testes da História de Usuário 3
 
-- [ ] T025 [P] [US3] Testes em `scripts/check-version.test.mjs` (node --test) para o `check-version.mjs`: tag igual às três versões passa; `tauri.conf.json` com `"version": "../package.json"` é resolvido para a versão do `package.json`; tag sem `v`, tag não SemVer, ou qualquer arquivo com versão diferente falha com mensagem em português citando arquivo e versão (contracts/release-pipeline.md; data-model.md Versão publicada.tag)
+- [x] T025 [P] [US3] Testes em `scripts/check-version.test.mjs` (node --test) para o `check-version.mjs`: tag igual às três versões passa; `tauri.conf.json` com `"version": "../package.json"` é resolvido para a versão do `package.json`; tag sem `v`, tag não SemVer, ou qualquer arquivo com versão diferente falha com mensagem em português citando arquivo e versão (contracts/release-pipeline.md; data-model.md Versão publicada.tag)
 
 ### Implementação da História de Usuário 3
 
-- [ ] T026 [US3] Implementar `scripts/check-version.mjs` conforme contracts/release-pipeline.md (seção `scripts/check-version.mjs`), lendo `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, resolvendo a referência `../package.json` (FR-017)
+- [x] T026 [US3] Implementar `scripts/check-version.mjs` conforme contracts/release-pipeline.md (seção `scripts/check-version.mjs`), lendo `package.json`, `src-tauri/Cargo.toml` e `src-tauri/tauri.conf.json`, resolvendo a referência `../package.json` (FR-017)
 - [ ] T027 [US3] Gerar o par de chaves do updater e cadastrar os segredos `TAURI_SIGNING_PRIVATE_KEY` e `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` no repositório (tarefa do Rodrigo, guiada pelo quickstart.md, Pré-requisitos 2 e 3; data-model.md Chave de assinatura de atualizações.Privada + senha; FR-018)
-- [ ] T028 [US3] Criar `.github/workflows/release.yml` conforme contracts/release-pipeline.md (seção `release.yml`): gatilho em tags `v*.*.*`, checagem de versão, falha se a chave estiver vazia sem imprimir o valor, `tauri-apps/tauri-action@v1` com `releaseDraft: true`, `uploadUpdaterJson: true`, `updaterJsonPreferNsis: true` (data-model.md Versão publicada.name, Versão publicada.draft; FR-014, FR-015)
-- [ ] T029 [US3] Adicionar ao `release.yml` o passo que publica a cópia `AI-Notch-Setup.exe` no rascunho com `gh release upload --clobber` e, por último, `gh release edit <tag> --draft=false` (data-model.md Versão publicada.assets, Versão publicada.draft; FR-015, FR-016; research.md R8)
+- [x] T028 [US3] Criar `.github/workflows/release.yml` conforme contracts/release-pipeline.md (seção `release.yml`): gatilho em tags `v*.*.*`, checagem de versão, falha se a chave estiver vazia sem imprimir o valor, `tauri-apps/tauri-action@v1` com `releaseDraft: true`, `uploadUpdaterJson: true`, `updaterJsonPreferNsis: true` (data-model.md Versão publicada.name, Versão publicada.draft; FR-014, FR-015)
+- [x] T029 [US3] Adicionar ao `release.yml` o passo que publica a cópia `AI-Notch-Setup.exe` no rascunho com `gh release upload --clobber` e, por último, `gh release edit <tag> --draft=false` (data-model.md Versão publicada.assets, Versão publicada.draft; FR-015, FR-016; research.md R8)
 - [ ] T030 [US3] Executar o Cenário A do quickstart.md: publicar `v0.1.0` no repositório real e os dois testes negativos (tag divergente e chave ausente) **num fork**; anotar no PR o tempo da tag ao release (história 3, cenários 1 a 4; SC-003)
+
+> **Ajuste de ordem (24/12/2026):** a tag `v0.1.0` (T030) só será criada depois de T018 e T019 da história 2. Se a v0.1.0 sair sem o updater e a chave pública, quem instalá-la nunca vai receber a v0.1.1, e o Cenário C do quickstart não teria como ser validado. Os workflows e o script (T025 a T029) já ficam prontos e mergeados antes disso.
 
 **Ponto de verificação**: versões são publicadas só com uma tag.
 
@@ -124,7 +126,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Testes da História de Usuário 4
 
-- [ ] T031 [US4] Validar no Windows os passos 4 e 7 do Cenário B do quickstart.md e anotar no PR (o comportamento é do plugin oficial; não há lógica própria para teste unitário)
+- [x] T031 [US4] Validar no Windows os passos 4 e 7 do Cenário B do quickstart.md e anotar no PR (o comportamento é do plugin oficial; não há lógica própria para teste unitário)
 
 ### Implementação da História de Usuário 4
 
@@ -158,7 +160,7 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 ### Ordem recomendada para uma pessoa só
 
-Fase 1 → Fase 2 → US1 → US4 → US3 (publica `v0.1.0`) → US2 (implementa e publica `v0.1.1` para validar) → Acabamento.
+Fase 1 → Fase 2 → US1 → US4 → US3 (workflows prontos) → US2 (updater) → T030 publica `v0.1.0` → `v0.1.1` para validar a atualização → Acabamento.
 
 ### Dentro de cada história
 

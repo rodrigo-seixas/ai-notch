@@ -1,0 +1,92 @@
+# Release do AI Notch: uma tag vX.Y.Z gera e publica a versão, sem passos manuais.
+# Contrato: specs/001-installable-skeleton/contracts/release-pipeline.md (seção release.yml).
+#
+# Ordem pensada para nunca deixar um release pela metade como "latest":
+# tudo é montado num rascunho, e só o último passo o torna público.
+name: Release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Publicar ${{ github.ref_name }} (Windows)
+    runs-on: windows-latest
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - name: Conferir a versão da tag
+        run: node scripts/check-version.mjs "$env:TAG"
+
+      # Confere só se o segredo existe; o valor nunca é impresso.
+      - name: Conferir a chave de assinatura das atualizações
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::O segredo TAURI_SIGNING_PRIVATE_KEY não está cadastrado. Veja specs/001-installable-skeleton/quickstart.md, Pré-requisitos 2 e 3."
+            exit 1
+          fi
+          echo "Chave de assinatura encontrada."
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Gerar o instalador e criar o release em rascunho
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: ${{ github.ref_name }}
+          releaseName: "AI Notch ${{ github.ref_name }}"
+          releaseBody: "Baixe o AI-Notch-Setup.exe e veja o README para instalar. Quem já tem o app recebe esta versão pela atualização automática."
+          releaseDraft: true
+          prerelease: false
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+
+      # Cópia com nome fixo para o link do README:
+      # https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe
+      - name: Enviar o instalador com nome fixo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          shopt -s nullglob
+          files=(src-tauri/target/release/bundle/nsis/*-setup.exe)
+          if [ ${#files[@]} -ne 1 ]; then
+            echo "::error::Esperava 1 instalador NSIS, encontrei ${#files[@]}."
+            exit 1
+          fi
+          cp "${files[0]}" AI-Notch-Setup.exe
+          gh release upload "$TAG" AI-Notch-Setup.exe --clobber
+
+      - name: Tornar o release público
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "$TAG" --draft=false --latest
