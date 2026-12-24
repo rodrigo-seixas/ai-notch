@@ -23,12 +23,12 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 **Objetivo**: criar o projeto Tauri 2 e deixá-lo compilando.
 
-- [ ] T001 Criar o projeto com `create-tauri-app` (template React + TypeScript, npm) na raiz do repositório, preservando `.claude/`, `.specify/`, `docs/`, `specs/`, `CLAUDE.md`, `README.md` e `LICENSE` (research.md R1)
-- [ ] T002 Configurar identidade e versão em `src-tauri/tauri.conf.json`: `productName` "AI Notch", `identifier` "com.rodrigoseixas.ainotch", `version` "../package.json", `app.windows` vazio (research.md R2, R9)
-- [ ] T003 [P] Definir a versão `0.1.0` em `package.json` e em `src-tauri/Cargo.toml` (data-model.md Versão publicada.tag; research.md R9)
-- [ ] T004 [P] Configurar o bundle só NSIS por usuário em `src-tauri/tauri.conf.json`: `bundle.targets` ["nsis"], `bundle.windows.nsis.installMode` "currentUser", WebView2 por bootstrapper de download (research.md R7)
-- [ ] T005 [P] Gerar o conjunto de ícones do app em `src-tauri/icons/` com `npm run tauri icon` a partir de uma imagem provisória `app-icon.png`
-- [ ] T006 Rodar `npm run tauri build` localmente e confirmar que um instalador NSIS é gerado (documentar o caminho do arquivo no PR)
+- [x] T001 Criar o projeto com `create-tauri-app` (template React + TypeScript, npm) na raiz do repositório, preservando `.claude/`, `.specify/`, `docs/`, `specs/`, `CLAUDE.md`, `README.md` e `LICENSE` (research.md R1)
+- [x] T002 Configurar identidade e versão em `src-tauri/tauri.conf.json`: `productName` "AI Notch", `identifier` "com.rodrigoseixas.ainotch", `version` "../package.json", `app.windows` vazio (research.md R2, R9)
+- [x] T003 [P] Definir a versão `0.1.0` em `package.json` e em `src-tauri/Cargo.toml` (data-model.md Versão publicada.tag; research.md R9)
+- [x] T004 [P] Configurar o bundle só NSIS por usuário em `src-tauri/tauri.conf.json`: `bundle.targets` ["nsis"], `bundle.windows.nsis.installMode` "currentUser", WebView2 por bootstrapper de download (research.md R7)
+- [x] T005 [P] Gerar o conjunto de ícones do app em `src-tauri/icons/` com `npm run tauri icon` a partir de uma imagem provisória `app-icon.png`
+- [ ] T006 Rodar `npm run tauri build` e confirmar que um instalador NSIS é gerado (o ambiente de nuvem é Linux; o instalador é gerado pelo `ci.yml` no Windows e fica como artefato `instalador-nsis` do run)
 
 ---
 
@@ -38,8 +38,8 @@ Projeto Tauri 2 padrão: frontend na raiz (`src/`, `package.json`), backend em `
 
 **⚠️ CRÍTICO**: nenhuma história começa antes desta fase.
 
-- [ ] T007 Criar os módulos vazios `src-tauri/src/tray.rs` e `src-tauri/src/update.rs` e registrá-los em `src-tauri/src/lib.rs`
-- [ ] T008 Criar o workflow `.github/workflows/ci.yml` conforme `contracts/release-pipeline.md` (seção `ci.yml`): `npm ci`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `node --test scripts/*.test.mjs .claude/hooks/*.test.mjs` e `npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'` sem publicar, em `windows-latest`
+- [x] T007 Criar os módulos vazios `src-tauri/src/tray.rs` e `src-tauri/src/update.rs` e registrá-los em `src-tauri/src/lib.rs`
+- [x] T008 Criar o workflow `.github/workflows/ci.yml` conforme `contracts/release-pipeline.md` (seção `ci.yml`): `npm ci`, `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test`, `node --test scripts/*.test.mjs .claude/hooks/*.test.mjs` e `npm run tauri build -- --config '{"bundle":{"createUpdaterArtifacts":false}}'` sem publicar, em `windows-latest`
 - [ ] T009 Abrir PR com Fase 1 + T007/T008 e confirmar o `ci.yml` verde antes de seguir
 
 **Ponto de verificação**: projeto compila, CI verde, histórias podem começar.

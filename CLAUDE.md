@@ -14,7 +14,17 @@ Idioma: **toda a documentação é em português (Brasil), sem exceção**: spec
 
 - Tauri 2, frontend em React + TypeScript, backend em Rust mantido fino.
 - Alvo: Windows 10/11. Instalador NSIS por usuário, auto-update pelo plugin do Tauri, releases no GitHub Releases via GitHub Actions.
-- Ainda não há código de app. Os comandos de build, lint e teste entram aqui quando a spec 001 criar o projeto.
+- Identificador do app: `com.rodrigoseixas.ainotch`. Versão: `package.json` é a fonte; `src-tauri/Cargo.toml` repete o número.
+
+## Comandos
+
+- Instalar dependências: `npm ci`
+- Build do frontend (necessário antes de compilar o Rust): `npm run build`
+- Rodar em desenvolvimento: `npm run tauri dev`
+- Gerar o instalador: `npm run tauri build` (sem a chave do updater, use `-- --config '{"bundle":{"createUpdaterArtifacts":false}}'`)
+- Rust, dentro de `src-tauri/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
+- Testes do Node (scripts e hooks): `npm run test:node`
+- Ícones: `npm run tauri icon app-icon.png` (apague as pastas `android/` e `ios/` geradas; o alvo é só Windows)
 
 ## Fluxo de trabalho
 

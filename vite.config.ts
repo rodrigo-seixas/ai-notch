@@ -1,0 +1,31 @@
+import { defineConfig } from "vite";
+import react from "@vitejs/plugin-react";
+// @ts-expect-error tipos de node:process não estão instalados (@types/node)
+import process from "node:process";
+const host = process.env.TAURI_DEV_HOST;
+
+// https://vite.dev/config/
+export default defineConfig(() => ({
+  plugins: [react()],
+
+  // Opções do Vite pensadas para o Tauri, aplicadas só em `tauri dev` e `tauri build`:
+  // 1. não esconder os erros do Rust
+  clearScreen: false,
+  // 2. o Tauri espera uma porta fixa; falhar se ela estiver ocupada
+  server: {
+    port: 1420,
+    strictPort: true,
+    host: host || false,
+    hmr: host
+      ? {
+          protocol: "ws",
+          host,
+          port: 1421,
+        }
+      : undefined,
+    watch: {
+      // 3. o Vite não observa `src-tauri`
+      ignored: ["**/src-tauri/**"],
+    },
+  },
+}));

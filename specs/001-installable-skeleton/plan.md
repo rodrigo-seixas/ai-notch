@@ -10,7 +10,7 @@ Criar o projeto Tauri 2 do AI Notch como um app só de bandeja (sem janela), com
 
 ## Contexto Técnico
 
-**Linguagem/Versão**: Rust estável (edição 2021) no backend; TypeScript 5 + React 19 no frontend (sem tela nesta feature); Node.js LTS para tooling.
+**Linguagem/Versão**: Rust estável (edição 2024, padrão do `create-tauri-app`) no backend; TypeScript 5 + React 19 no frontend (sem tela nesta feature); Node.js LTS para tooling.
 
 **Dependências principais**: Tauri 2 com a feature `tray-icon`; plugins oficiais `tauri-plugin-single-instance`, `tauri-plugin-updater`, `tauri-plugin-notification`; Vite como bundler do frontend; `tauri-apps/tauri-action@v1` no GitHub Actions.
 

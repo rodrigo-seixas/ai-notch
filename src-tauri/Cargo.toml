@@ -1,0 +1,28 @@
+[package]
+name = "ai-notch"
+version = "0.1.0"
+description = "Notch para Windows que mostra o consumo de cota dos assistentes de IA"
+authors = ["Rodrigo Seixas"]
+license = "MIT"
+repository = "https://github.com/rodrigo-seixas/ai-notch"
+edition = "2024"
+
+[lib]
+# O sufixo `_lib` evita conflito de nome entre a lib e o binário no Windows
+# (https://github.com/rust-lang/cargo/issues/8519).
+name = "ai_notch_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+
+# Otimizações de tamanho: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true
