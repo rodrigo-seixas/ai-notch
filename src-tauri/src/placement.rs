@@ -8,12 +8,14 @@ use crate::theme::Theme;
 /// Margem mínima em volta da pílula: é a alça para redimensionar pela borda.
 pub const MIN_MARGIN: f64 = 6.0;
 
+/// Retângulo da pílula com o raio dos cantos já escalado.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
-pub struct Rect {
+pub struct Pill {
     pub x: f64,
     pub y: f64,
     pub width: f64,
     pub height: f64,
+    pub radius: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -27,7 +29,7 @@ pub struct WindowSize {
 #[serde(rename_all = "camelCase")]
 pub struct Layout {
     pub window_size: WindowSize,
-    pub pill: Rect,
+    pub pill: Pill,
     pub margin: f64,
 }
 
@@ -52,11 +54,12 @@ pub fn layout(theme: &Theme, scale: f64) -> Layout {
             width: width + 2.0 * margin,
             height: height + 2.0 * margin,
         },
-        pill: Rect {
+        pill: Pill {
             x: margin,
             y: margin,
             width,
             height,
+            radius: (theme.corner_radius * scale).min(height / 2.0),
         },
         margin,
     }
@@ -74,11 +77,12 @@ mod tests {
         assert_eq!(layout.margin, 10.0);
         assert_eq!(
             layout.pill,
-            Rect {
+            Pill {
                 x: 10.0,
                 y: 10.0,
                 width: 200.0,
-                height: 36.0
+                height: 36.0,
+                radius: 18.0
             }
         );
         assert_eq!(
@@ -114,6 +118,7 @@ mod tests {
         let layout = layout(&default_theme(), 1.5);
         assert_eq!(layout.pill.width, 300.0);
         assert_eq!(layout.pill.height, 54.0);
+        assert_eq!(layout.pill.radius, 27.0);
         assert_eq!(layout.margin, 10.0);
         assert_eq!(layout.window_size.width, 320.0);
     }

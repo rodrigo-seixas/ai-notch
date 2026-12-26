@@ -146,6 +146,8 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
     if text.len() as u64 > MAX_THEME_BYTES {
         return Err(ThemeError::TooLarge);
     }
+    // O Bloco de Notas e o PowerShell 5.1 costumam gravar UTF-8 com BOM.
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
     let value: serde_json::Value = serde_json::from_str(text).map_err(|_| ThemeError::NotJson)?;
     match value.get("formatVersion").and_then(|v| v.as_u64()) {
         Some(1) => {}
@@ -266,6 +268,9 @@ fn composite(top: [f64; 3], alpha: f64, under: [f64; 3]) -> [f64; 3] {
 /// Contraste do tema no pior caso: o notch é transparente e pode estar sobre
 /// qualquer coisa, então compõe o fundo sobre preto e sobre branco, compõe o
 /// texto sobre cada resultado e fica com o menor (data-model.md, Tema).
+/// Com `opacity` < 1 o navegador esmaece o elemento inteiro; compor o texto
+/// sobre o fundo já esmaecido é uma aproximação que erra para o lado seguro
+/// (dá contraste menor ou igual ao real).
 pub fn theme_contrast(theme: &Theme) -> f64 {
     let bg = parse_color(&theme.colors.background).unwrap_or([0.0, 0.0, 0.0, 1.0]);
     let fg = parse_color(&theme.colors.text).unwrap_or([255.0, 255.0, 255.0, 1.0]);
@@ -327,10 +332,14 @@ pub fn load_active(active_id: &str, themes_dir: &Path) -> LoadedTheme {
             };
             LoadedTheme { theme, warnings }
         }
-        Err(_) => LoadedTheme {
-            theme: default_theme(),
-            warnings: vec![ThemeWarning::ThemeInvalid],
-        },
+        Err(error) => {
+            // Só o motivo, nunca o conteúdo do arquivo.
+            eprintln!("AI Notch: tema \"{active_id}\" inválido ({error}); usando o padrão");
+            LoadedTheme {
+                theme: default_theme(),
+                warnings: vec![ThemeWarning::ThemeInvalid],
+            }
+        }
     }
 }
 
@@ -551,6 +560,30 @@ mod tests {
         let loaded = load_active("contraste-baixo", &dir.0);
         assert_eq!(loaded.theme.id, "contraste-baixo");
         assert_eq!(loaded.warnings, vec![ThemeWarning::LowContrast]);
+    }
+
+    #[test]
+    fn load_active_falls_back_on_invalid_content_and_large_file() {
+        let dir = TempThemes::new("invalido");
+        dir.copy("cor-invalida.json", "cor-invalida.json");
+        dir.copy("nao-e-json.txt", "nao-e-json.json");
+        let mut big = fixture("valido-azul.json").replace("valido-azul", "grande");
+        big.push_str(&" ".repeat(MAX_THEME_BYTES as usize));
+        std::fs::write(dir.0.join("grande.json"), big).unwrap();
+        for id in ["cor-invalida", "nao-e-json", "grande"] {
+            let loaded = load_active(id, &dir.0);
+            assert_eq!(loaded.theme.id, DEFAULT_THEME_ID, "{id}");
+            assert_eq!(loaded.warnings, vec![ThemeWarning::ThemeInvalid], "{id}");
+        }
+    }
+
+    #[test]
+    fn theme_saved_with_bom_is_accepted() {
+        assert!(fixture("com-bom.json").starts_with('\u{FEFF}'));
+        assert_eq!(
+            parse_and_validate(&fixture("com-bom.json")).unwrap().id,
+            "com-bom"
+        );
     }
 
     #[test]

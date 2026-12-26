@@ -19,6 +19,6 @@ export interface NotchState {
   theme: Theme;
   scale: number;
   windowSize: { width: number; height: number };
-  pill: { x: number; y: number; width: number; height: number };
+  pill: { x: number; y: number; width: number; height: number; radius: number };
   margin: number;
 }

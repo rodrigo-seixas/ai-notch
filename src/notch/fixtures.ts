@@ -18,6 +18,6 @@ export const defaultState: NotchState = {
   },
   scale: 1,
   windowSize: { width: 220, height: 56 },
-  pill: { x: 10, y: 10, width: 200, height: 36 },
+  pill: { x: 10, y: 10, width: 200, height: 36, radius: 18 },
   margin: 10,
 };

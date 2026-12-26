@@ -22,7 +22,7 @@ export function themeToCss(state: NotchState): NotchCssVars {
   return {
     "--notch-width": px(pill.width),
     "--notch-height": px(pill.height),
-    "--notch-radius": px(theme.cornerRadius * scale),
+    "--notch-radius": px(pill.radius),
     "--notch-bg": theme.colors.background,
     "--notch-fg": theme.colors.text,
     "--notch-border-color": theme.colors.border,

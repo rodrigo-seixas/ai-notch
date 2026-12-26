@@ -12,7 +12,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
-use crate::placement::{self, Rect, WindowSize};
+use crate::placement::{self, Pill, WindowSize};
 use crate::preferences;
 use crate::theme::{self, LoadedTheme, Theme, ThemeWarning};
 
@@ -50,7 +50,7 @@ pub struct NotchState {
     pub theme: Theme,
     pub scale: f64,
     pub window_size: WindowSize,
-    pub pill: Rect,
+    pub pill: Pill,
     pub margin: f64,
 }
 

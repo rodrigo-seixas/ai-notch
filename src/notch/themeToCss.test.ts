@@ -29,7 +29,7 @@ describe("themeToCss", () => {
     const state: NotchState = {
       ...defaultState,
       scale: 1.5,
-      pill: { x: 10, y: 10, width: 300, height: 54 },
+      pill: { x: 10, y: 10, width: 300, height: 54, radius: 27 },
     };
     const vars = themeToCss(state);
     expect(vars["--notch-width"]).toBe("300px");

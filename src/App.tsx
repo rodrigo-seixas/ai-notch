@@ -16,7 +16,9 @@ function App() {
         applyCssVars(themeToCss(state));
         setReady(true);
       })
-      .catch(() => setReady(false));
+      // Sem estado não há como desenhar a pílula: esconde a janela para ela
+      // não virar uma área invisível que segura os cliques. A bandeja segue.
+      .catch(() => void getCurrentWindow().hide());
   }, []);
 
   if (!ready) {
