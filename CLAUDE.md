@@ -24,6 +24,7 @@ Idioma: **toda a documentação é em português (Brasil), sem exceção**: spec
 - Gerar o instalador: `npm run tauri build` (sem a chave do updater, use `-- --config '{"bundle":{"createUpdaterArtifacts":false}}'`)
 - Rust, dentro de `src-tauri/`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`
 - Testes do Node (scripts e hooks): `npm run test:node`
+- Testes do frontend (Vitest, jsdom): `npm test`
 - Ícones: `npm run tauri icon app-icon.png` (apague as pastas `android/` e `ios/` geradas; o alvo é só Windows)
 - Conferir versão antes de publicar: `node scripts/check-version.mjs vX.Y.Z`
 - Publicar uma versão: subir a versão em `package.json` e `src-tauri/Cargo.toml` (e os lockfiles) num PR; depois do merge, aba Actions → Release → Run workflow com `X.Y.Z` (ou push da tag `vX.Y.Z`). O ambiente de nuvem do Claude não consegue criar tags: quem aperta o botão é o Rodrigo.

@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 // @ts-expect-error tipos de node:process não estão instalados (@types/node)
@@ -7,6 +8,12 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+
+  test: {
+    environment: "jsdom",
+    // Só os testes do frontend; scripts/ e .claude/hooks/ rodam no node --test.
+    include: ["src/**/*.test.{ts,tsx}"],
+  },
 
   // Opções do Vite pensadas para o Tauri, aplicadas só em `tauri dev` e `tauri build`:
   // 1. não esconder os erros do Rust
