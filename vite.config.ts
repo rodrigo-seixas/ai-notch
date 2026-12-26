@@ -11,6 +11,8 @@ export default defineConfig(() => ({
 
   test: {
     environment: "jsdom",
+    // Só os testes do frontend; scripts/ e .claude/hooks/ rodam no node --test.
+    include: ["src/**/*.test.{ts,tsx}"],
   },
 
   // Opções do Vite pensadas para o Tauri, aplicadas só em `tauri dev` e `tauri build`:
