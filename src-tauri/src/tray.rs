@@ -11,7 +11,7 @@ use tauri::{AppHandle, Manager, Runtime};
 use std::sync::Mutex;
 
 use crate::notch_window::NotchRuntime;
-use crate::theme::ThemeWarning;
+use crate::theme::{ThemeError, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
 pub const TRAY_ID: &str = "main";
@@ -55,12 +55,14 @@ pub fn menu_entries(
         label: tooltip(version),
         enabled: false,
     }];
-    if theme_warnings.contains(&ThemeWarning::ThemeInvalid) {
-        entries.push(MenuEntry::Item {
-            id: THEME_INVALID_ITEM_ID,
-            label: "Tema com erro: usando o padrão".to_string(),
-            enabled: false,
-        });
+    for warning in theme_warnings {
+        if let ThemeWarning::ThemeInvalid(error) = warning {
+            entries.push(MenuEntry::Item {
+                id: THEME_INVALID_ITEM_ID,
+                label: theme_invalid_label(*error),
+                enabled: false,
+            });
+        }
     }
     if theme_warnings.contains(&ThemeWarning::LowContrast) {
         entries.push(MenuEntry::Item {
@@ -83,6 +85,12 @@ pub fn menu_entries(
         enabled: true,
     });
     entries
+}
+
+/// Texto do item 2a, com o motivo entre parênteses para o usuário saber o
+/// que corrigir no arquivo (o motivo nunca inclui o conteúdo do arquivo).
+pub fn theme_invalid_label(error: ThemeError) -> String {
+    format!("Tema com erro ({error}): usando o padrão")
 }
 
 fn build_menu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::Result<Menu<R>> {
@@ -227,12 +235,24 @@ mod tests {
         };
         assert_eq!(ids(&[]), vec![VERSION_ITEM_ID, QUIT_ITEM_ID]);
         assert_eq!(
-            ids(&[ThemeWarning::ThemeInvalid]),
+            ids(&[ThemeWarning::ThemeInvalid(ThemeError::NotFound)]),
             vec![VERSION_ITEM_ID, THEME_INVALID_ITEM_ID, QUIT_ITEM_ID]
         );
         assert_eq!(
             ids(&[ThemeWarning::LowContrast]),
             vec![VERSION_ITEM_ID, LOW_CONTRAST_ITEM_ID, QUIT_ITEM_ID]
+        );
+    }
+
+    #[test]
+    fn theme_invalid_label_says_the_reason() {
+        assert_eq!(
+            theme_invalid_label(ThemeError::NotFound),
+            "Tema com erro (arquivo não encontrado): usando o padrão"
+        );
+        assert_eq!(
+            theme_invalid_label(ThemeError::Field("colors.text")),
+            "Tema com erro (valor inválido em colors.text): usando o padrão"
         );
     }
 

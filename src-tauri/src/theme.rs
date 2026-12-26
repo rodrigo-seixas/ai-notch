@@ -95,7 +95,7 @@ struct RawFont {
 
 /// Motivo de um tema ser inválido. As mensagens não incluem o conteúdo do
 /// arquivo, só o campo com problema.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeError {
     TooLarge,
     NotJson,
@@ -115,7 +115,7 @@ impl fmt::Display for ThemeError {
             ThemeError::Format => write!(f, "campo obrigatório ausente ou com tipo errado"),
             ThemeError::Field(campo) => write!(f, "valor inválido em {campo}"),
             ThemeError::IdMismatch => write!(f, "o id não corresponde ao nome do arquivo"),
-            ThemeError::NotFound => write!(f, "tema não encontrado"),
+            ThemeError::NotFound => write!(f, "arquivo não encontrado"),
         }
     }
 }
@@ -287,7 +287,8 @@ pub fn theme_contrast(theme: &Theme) -> f64 {
 /// Aviso mostrado no menu da bandeja (contracts/tray-menu.md, itens 2a e 2b).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThemeWarning {
-    ThemeInvalid,
+    /// Com o motivo, para o menu dizer o que houve (sem o conteúdo do arquivo).
+    ThemeInvalid(ThemeError),
     LowContrast,
 }
 
@@ -337,7 +338,7 @@ pub fn load_active(active_id: &str, themes_dir: &Path) -> LoadedTheme {
             eprintln!("AI Notch: tema \"{active_id}\" inválido ({error}); usando o padrão");
             LoadedTheme {
                 theme: default_theme(),
-                warnings: vec![ThemeWarning::ThemeInvalid],
+                warnings: vec![ThemeWarning::ThemeInvalid(error)],
             }
         }
     }
@@ -541,7 +542,10 @@ mod tests {
         let dir = TempThemes::new("ausente");
         let loaded = load_active("nao-existe", &dir.0);
         assert_eq!(loaded.theme.id, DEFAULT_THEME_ID);
-        assert_eq!(loaded.warnings, vec![ThemeWarning::ThemeInvalid]);
+        assert_eq!(
+            loaded.warnings,
+            vec![ThemeWarning::ThemeInvalid(ThemeError::NotFound)]
+        );
     }
 
     #[test]
@@ -550,7 +554,10 @@ mod tests {
         dir.copy("valido-azul.json", "outro-nome.json");
         let loaded = load_active("outro-nome", &dir.0);
         assert_eq!(loaded.theme.id, DEFAULT_THEME_ID);
-        assert_eq!(loaded.warnings, vec![ThemeWarning::ThemeInvalid]);
+        assert_eq!(
+            loaded.warnings,
+            vec![ThemeWarning::ThemeInvalid(ThemeError::IdMismatch)]
+        );
     }
 
     #[test]
@@ -570,10 +577,19 @@ mod tests {
         let mut big = fixture("valido-azul.json").replace("valido-azul", "grande");
         big.push_str(&" ".repeat(MAX_THEME_BYTES as usize));
         std::fs::write(dir.0.join("grande.json"), big).unwrap();
-        for id in ["cor-invalida", "nao-e-json", "grande"] {
+        let cases = [
+            ("cor-invalida", ThemeError::Field("colors.background")),
+            ("nao-e-json", ThemeError::NotJson),
+            ("grande", ThemeError::TooLarge),
+        ];
+        for (id, error) in cases {
             let loaded = load_active(id, &dir.0);
             assert_eq!(loaded.theme.id, DEFAULT_THEME_ID, "{id}");
-            assert_eq!(loaded.warnings, vec![ThemeWarning::ThemeInvalid], "{id}");
+            assert_eq!(
+                loaded.warnings,
+                vec![ThemeWarning::ThemeInvalid(error)],
+                "{id}"
+            );
         }
     }
 

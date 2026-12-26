@@ -5,7 +5,7 @@ Amplia o menu da spec 001 ([contrato anterior](../../001-installable-skeleton/co
 | Ordem | Item | Quando aparece | Estado | Ação |
 |---|---|---|---|---|
 | 1 | `AI Notch v{versão}` | sempre | desabilitado | — |
-| 2a | **`Tema com erro: usando o padrão`** | tema do usuário inválido | desabilitado | — |
+| 2a | **`Tema com erro ({motivo}): usando o padrão`** (o motivo vem da validação, por exemplo "arquivo não encontrado"; nunca inclui o conteúdo do arquivo) | tema do usuário inválido | desabilitado | — |
 | 2b | **`Tema com contraste baixo: o texto pode ficar ilegível`** | contraste < 4,5:1 no tema em uso | desabilitado | — |
 | 3 | `Atualizar para v{nova}` / `Atualizando…` | conforme spec 001 | conforme spec 001 | conforme spec 001 |
 | 4 | separador | sempre | — | — |

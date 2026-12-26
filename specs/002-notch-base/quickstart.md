@@ -47,7 +47,7 @@ npm test            # Vitest (frontend)
 ## Cenário D: tema (história 4)
 
 1. Copiar o tema padrão (contracts/theme-format.md) para `%APPDATA%\com.rodrigoseixas.ainotch\themes\teste.json`, trocar `id` para `teste` e `colors.background` para `#1E3A8AF2`, e colocar `"activeTheme": "teste"` no `preferences.json`. Reabrir. Esperado: pílula azul (SC-006).
-2. Apagar uma chave obrigatória do tema e reabrir. Esperado: tema padrão e aviso "Tema com erro: usando o padrão" no menu.
+2. Apagar uma chave obrigatória do tema e reabrir. Esperado: tema padrão e aviso "Tema com erro (motivo): usando o padrão" no menu.
 3. Trocar `colors.text` para `#222222`. Esperado: tema aplicado e aviso de contraste baixo.
 
 ## Cenário E: iniciar com o Windows (história 5)
