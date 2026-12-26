@@ -93,7 +93,7 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 1. **Dado** o app recém-instalado, **Quando** ele abre, **Então** a pílula usa o tema padrão, que vem junto com o app.
 2. **Dado** um tema do usuário válido na pasta de dados do app e marcado como ativo, **Quando** o app abre, **Então** a pílula usa as cores, medidas e cantos desse tema.
 3. **Dado** um tema do usuário com erro (arquivo ilegível, campo obrigatório faltando ou valor fora do permitido), **Quando** o app abre, **Então** o notch usa o tema padrão e o menu da bandeja mostra um aviso informativo "Tema com erro: usando o padrão", sem fechar o app.
-4. **Dado** um tema do usuário que deixa o texto do notch com contraste abaixo do mínimo de acessibilidade, **Quando** o app carrega esse tema, **Então** o tema é aplicado e o mesmo aviso do menu informa que o conteúdo pode ficar ilegível (princípio VII).
+4. **Dado** um tema do usuário que deixa o texto do notch com contraste abaixo do mínimo de acessibilidade, **Quando** o app carrega esse tema, **Então** o tema é aplicado e o menu da bandeja mostra o aviso informativo "Tema com contraste baixo: o texto pode ficar ilegível" (princípio VII).
 5. **Dado** uma atualização do app que muda o tema padrão, **Quando** o usuário tem um tema próprio ativo, **Então** o tema dele continua sendo usado e não é sobrescrito.
 
 ---
@@ -146,7 +146,7 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 - **FR-015**: O app DEVE calcular o contraste entre o texto e o fundo do tema ativo e avisar no menu da bandeja quando ficar abaixo do mínimo de acessibilidade (4,5:1).
 - **FR-016**: Uma atualização do app NUNCA PODE sobrescrever temas ou preferências do usuário.
 - **FR-017**: O notch DEVE respeitar a escala de exibição de cada monitor, sem ficar borrado nem mudar de tamanho visual ao passar de um monitor para outro.
-- **FR-018**: Nesta feature, a pílula mostra apenas a identidade do app (ícone e nome "AI Notch", conforme o tema), sem dados de consumo.
+- **FR-018**: Nesta feature, a pílula mostra apenas a identidade do app (nome "AI Notch" e, se o tema pedir, o ícone do app), sem dados de consumo.
 - **FR-019**: O app DEVE se registrar para abrir no login do usuário do Windows na primeira execução depois de instalado, sem pedir administrador, e o menu da bandeja DEVE ter o item marcável "Iniciar com o Windows", que liga e desliga esse registro e mostra o estado real.
 - **FR-020**: A escolha do usuário sobre iniciar com o Windows DEVE sobreviver a atualizações, e a desinstalação DEVE remover o registro.
 
@@ -159,7 +159,7 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 
 ### Resultados Mensuráveis
 
-- **SC-001**: Com o notch visível e parado, o app inteiro (incluindo os processos da interface) usa menos de 50 MB de memória no Gerenciador de Tarefas do Windows.
+- **SC-001**: Com o notch visível e parado, o app inteiro (incluindo os processos da interface) usa menos de 50 MB na coluna "Memória" da aba Processos do Gerenciador de Tarefas do Windows, somando o grupo "AI Notch".
 - **SC-002**: Com o notch visível e parado, o app usa menos de 1% de CPU em média ao longo de 1 minuto.
 - **SC-003**: O notch aparece na tela em menos de 2 segundos depois de o usuário abrir o app.
 - **SC-004**: Em 100% das reaberturas, reinícios e atualizações testados, o notch volta na posição e no tamanho salvos (ou na posição padrão, se o monitor salvo não existir).

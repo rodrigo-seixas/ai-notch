@@ -16,7 +16,8 @@ Arquivo JSON em UTF-8. Temas do usuário ficam em `%APPDATA%\com.rodrigoseixas.a
   "borderWidth": 1,
   "shadow": { "x": 0, "y": 2, "blur": 8, "color": "#00000059" },
   "font": { "family": "Segoe UI Variable", "size": 13, "weight": 600 },
-  "opacity": 1
+  "opacity": 1,
+  "showIcon": true
 }
 ```
 
@@ -40,3 +41,5 @@ Os valores acima são proposta para o visual inicial; mudá-los é só editar es
 | `shadow` | `--notch-shadow` |
 | `font.family` / `font.size × scale` / `font.weight` | `--notch-font-family` / `--notch-font-size` / `--notch-font-weight` |
 | `opacity` | `--notch-opacity` |
+| `showIcon` | `--notch-icon-display` (`inline-block` ou `none`) |
+| margem da janela (calculada pelo Rust) | `--notch-margin` |

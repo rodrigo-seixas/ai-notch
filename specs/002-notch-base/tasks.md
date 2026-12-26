@@ -32,8 +32,8 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 **Objetivo**: provar que uma janela transparente com WebView2 cabe na meta de memória antes de construir o resto ([research.md, R6](./research.md#r6-memória-abaixo-de-50-mb-risco-principal)).
 
-- [ ] T003 Criar em `src-tauri/src/notch_window.rs` a janela do notch conforme research.md R1 (sem moldura, transparente, sempre por cima, fora da barra de tarefas, sem sombra, não focável, sem redimensionamento nativo), com tamanho fixo provisório de 200×36 e uma pílula estática em `index.html`/`src/App.tsx`; criar a janela no `setup` de `src-tauri/src/lib.rs` e liberar só `core:window:allow-start-dragging` e o necessário em `src-tauri/capabilities/default.json`
-- [ ] T004 **Gate**: abrir PR de rascunho só com T001 a T003, gerar o instalador pelo CI e pedir ao Rodrigo o Cenário 0 do quickstart.md (memória somada dos processos do AI Notch e CPU parada). Registrar o resultado em `specs/002-notch-base/research.md`, R6. Se passar de 50 MB, aplicar a mitigação 1 de R6 e medir de novo; se ainda passar, parar e levar a decisão ao Rodrigo (SC-001, SC-002)
+- [ ] T003 Criar em `src-tauri/src/notch_window.rs` a janela do notch conforme research.md R1 (sem moldura, transparente, sempre por cima, fora da barra de tarefas, sem sombra, sem foco ao aparecer, sem redimensionamento nativo), com tamanho fixo provisório de 200×36 e uma pílula estática em React (`src/App.tsx`), arrastável por `startDragging()`; criar a janela no `setup` de `src-tauri/src/lib.rs` e liberar só `core:window:allow-start-dragging` e o necessário em `src-tauri/capabilities/default.json`
+- [ ] T004 **Gate**: abrir PR de rascunho só com T001 a T003, gerar o instalador pelo CI e pedir ao Rodrigo o Cenário 0 do quickstart.md (memória somada na coluna "Memória", CPU parada, Alt+Tab, foco e arraste). Se a janela aparecer no Alt+Tab ou roubar o foco, aplicar a correção de research.md R1 antes de seguir. Registrar o resultado em `specs/002-notch-base/research.md`, R6. Se passar de 50 MB, aplicar a mitigação 1 de R6 e medir de novo; se ainda passar, parar e levar a decisão ao Rodrigo (SC-001, SC-002)
 
 **Ponto de verificação**: memória medida e dentro da meta (ou decisão do Rodrigo registrada) antes de seguir.
 
@@ -48,16 +48,18 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 ### Testes da História de Usuário 4
 
 - [ ] T005 [P] [US4] Fixtures em `tests/fixtures/themes/`: `valido-azul.json`, `sem-campo-obrigatorio.json`, `cor-invalida.json`, `fora-da-faixa.json`, `versao-futura.json`, `contraste-baixo.json`, `campo-desconhecido.json`, `nao-e-json.txt` e um arquivo maior que 64 KB gerado no teste (contracts/theme-format.md, Validação)
-- [ ] T006 [P] [US4] Testes em `src-tauri/src/theme.rs`: o tema padrão embutido é válido; cada fixture inválida é rejeitada com motivo; campo desconhecido é ignorado; padrões de `cornerRadius`, `borderWidth`, `font.weight` e `opacity` aplicados; contraste WCAG correto para pares conhecidos (preto/branco = 21:1; `#777777`/branco ≈ 4,48) e transparência considerada sobre preto (data-model.md Tema.contrastRatio; FR-013, FR-014, FR-015)
+- [ ] T006 [P] [US4] Testes em `src-tauri/src/theme.rs`: o tema padrão embutido é válido; cada fixture inválida é rejeitada com motivo; campo desconhecido é ignorado; padrões de `cornerRadius`, `borderWidth`, `font.weight` e `opacity` aplicados; contraste WCAG correto para pares conhecidos (preto/branco = 21:1; `#777777`/branco ≈ 4,48); com fundo semitransparente, o resultado é o menor entre compor sobre preto e sobre branco; `opacity` e alfa do texto entram no cálculo (data-model.md Tema.contrastRatio; FR-013, FR-014, FR-015)
 - [ ] T007 [P] [US4] Testes em `src/notch/themeToCss.test.ts`: cada campo vira a variável de contracts/theme-format.md (Mapeamento), multiplicando medidas pela escala; nenhuma variável fica sem valor (FR-012)
-- [ ] T008 [P] [US4] Teste em `src/notch/Notch.test.tsx` que falha se `notch.css` ou `Notch.tsx` contiver cor (`#`, `rgb(`, `hsl(`) ou medida em px fora de `var(--notch-...)` (guarda do princípio VII; FR-012)
+- [ ] T008 [P] [US4] Teste em `src/notch/Notch.test.tsx` que falha se `notch.css`, `Notch.tsx`, `index.html` ou qualquer CSS global contiver cor (`#`, `rgb(`, `hsl(`) ou medida em px fora de `var(--notch-...)` (guarda do princípio VII; FR-012)
+
+- [ ] T006a [P] [US4] Testes de `load_active` em `src-tauri/src/theme.rs`: `activeTheme` válido é carregado; `activeTheme` inexistente → padrão com aviso; arquivo cujo `id` interno difere do nome do arquivo → inválido; tema do usuário com contraste baixo → aplicado com aviso; a função nunca grava na pasta `themes/` (o teste confere o conteúdo e a data dos arquivos antes e depois) (US4 cenários 2 a 5; FR-014, FR-016)
 
 ### Implementação da História de Usuário 4
 
 - [ ] T009 [US4] Criar `src-tauri/src/themes/padrao.json` com o tema de contracts/theme-format.md e implementar em `src-tauri/src/theme.rs` `parse_and_validate`, os padrões, o limite de 64 KB e `contrast_ratio`, com `serde` (data-model.md Tema; contracts/theme-format.md)
 - [ ] T010 [US4] Implementar em `src-tauri/src/theme.rs` `load_active(prefs, themes_dir)`: devolve o tema ativo ou o padrão, mais os avisos `ThemeInvalid` e `LowContrast`; temas do usuário nunca são sobrescritos (FR-014, FR-016)
 - [ ] T011 [US4] Implementar `src/notch/themeToCss.ts`, `src/notch/Notch.tsx` e `src/notch/notch.css` usando só variáveis CSS; a pílula mostra ícone e nome "AI Notch" (FR-012, FR-018)
-- [ ] T012 [US4] Comando `get_notch_state` em `src-tauri/src/notch_window.rs` (contracts/ipc.md) e `src/App.tsx` aplicando o estado; avisos de tema no menu em `src-tauri/src/tray.rs` (contracts/tray-menu.md, itens 2)
+- [ ] T012 [US4] Cálculo do tamanho da janela e da margem (maior entre 6 px e o alcance da sombra) em `src-tauri/src/placement.rs`, com teste; comando `get_notch_state` em `src-tauri/src/notch_window.rs` (contracts/ipc.md) e `src/App.tsx` aplicando o estado sem recalcular tamanhos; avisos de tema no menu em `src-tauri/src/tray.rs` (contracts/tray-menu.md, itens 2a e 2b)
 
 **Ponto de verificação**: Cenário D do quickstart passa com fixtures copiadas para a pasta de temas.
 
@@ -74,13 +76,14 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [ ] T013 [P] [US1] Testes em `src-tauri/src/preferences.rs`: arquivo ausente → padrões; arquivo corrompido → padrões e regravação; campos ausentes → padrão do campo; gravação atômica (temporário + renomear) preserva o arquivo anterior se a escrita falhar; campos desconhecidos preservados ao regravar (data-model.md Preferências; caso de borda "arquivo de preferências corrompido")
 - [ ] T014 [P] [US1] Testes em `src-tauri/src/placement.rs` para a posição padrão: centro do topo da área útil da tela principal, descontando barra de tarefas no topo (data-model.md Decisão de posição, passo 1; FR-001; caso de borda "barra de tarefas no topo")
 - [ ] T015 [P] [US1] Testes em `src-tauri/src/tray.rs`: item "Esconder notch"/"Mostrar notch" conforme o estado; avisos de tema só quando há aviso; ordem completa do menu de contracts/tray-menu.md
+- [ ] T015a [P] [US1] Teste da função pura `on_second_instance(prefs) -> prefs` em `src-tauri/src/preferences.rs`: devolve `visible: true` sem mudar os outros campos (FR-005)
 
 ### Implementação da História de Usuário 1
 
 - [ ] T016 [US1] Implementar `src-tauri/src/preferences.rs` (leitura, padrões, gravação atômica em `app_config_dir`) (data-model.md Preferências; FR-016)
 - [ ] T017 [US1] Implementar a posição padrão em `src-tauri/src/placement.rs` e posicionar a janela no `setup` com o tamanho do tema × escala (FR-001)
 - [ ] T018 [US1] Item "Esconder notch"/"Mostrar notch" em `src-tauri/src/tray.rs`, salvando `visible`; respeitar `visible` ao abrir (FR-004)
-- [ ] T019 [US1] No callback do `tauri-plugin-single-instance` em `src-tauri/src/lib.rs`, mostrar o notch e salvar `visible: true` (FR-005)
+- [ ] T019 [US1] No callback do `tauri-plugin-single-instance` em `src-tauri/src/lib.rs`, aplicar `on_second_instance`, mostrar o notch sem roubar o foco e salvar (FR-005)
 - [ ] T020 [US1] Validar no Windows o Cenário A do quickstart.md e anotar no PR (história 1, cenários 1 a 6; FR-002, FR-003; SC-003)
 
 **Ponto de verificação**: notch aparece, fica por cima sem foco e esconde/mostra pelo menu.
@@ -95,15 +98,16 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 2
 
-- [ ] T021 [P] [US2] Testes em `src-tauri/src/placement.rs`: monitor salvo presente → posição salva; monitor ausente → padrão; área útil com outro tamanho → posição proporcional; pílula parcialmente fora → ajustada para dentro do monitor mais próximo; solta fora de todos os monitores → monitor mais próximo; escalas 100%/150% com coordenadas lógicas (data-model.md Decisão de posição, passos 2 e 3; FR-007, FR-008, FR-009, FR-017)
+- [ ] T021 [P] [US2] Testes em `src-tauri/src/placement.rs`, com monitores em px físicos: monitor salvo achado pelo nome → posição salva; nome mudou mas o retângulo é o mesmo → achado pelo retângulo; monitor ausente → padrão; área útil com outro tamanho → posição proporcional (fração); pílula parcialmente fora → ajustada para dentro; solta fora de todos os monitores → monitor mais próximo; monitores com escalas 100% e 150% lado a lado → medidas do tema convertidas pela escala do monitor certo; ida e volta salvar → carregar devolve a mesma posição (data-model.md Decisão de posição; FR-007, FR-008, FR-009, FR-017)
 - [ ] T022 [P] [US2] Testes em `src/notch/pointer.test.ts`: apertar no meio e mover mais de 4 px → arrastar; mover menos de 4 px → clique sem efeito; apertar na margem → redimensionar (research.md R2; caso de borda "clique simples")
 
 ### Implementação da História de Usuário 2
 
 - [ ] T023 [US2] Implementar a decisão de posição completa em `src-tauri/src/placement.rs` e usá-la no `setup` (FR-008, FR-009)
-- [ ] T024 [US2] Implementar `src/notch/pointer.ts` e ligar ao `Notch.tsx`: arrastar pelo meio chama `startDragging()`; ao soltar, chamar `drag_finished` (contracts/ipc.md)
-- [ ] T025 [US2] Comando `drag_finished` em `src-tauri/src/notch_window.rs`: lê a posição da janela, ajusta para dentro do monitor mais próximo, move se precisar e salva `position` (FR-007, FR-008)
-- [ ] T026 [US2] Validar no Windows o Cenário B do quickstart.md (com dois monitores e escalas diferentes, se disponíveis) e anotar no PR (história 2, cenários 1 a 6; SC-004, SC-005)
+- [ ] T024 [US2] Implementar `src/notch/pointer.ts` e ligar ao `Notch.tsx`: arrastar pelo meio chama `startDragging()` (research.md R2)
+- [ ] T025 [US2] Em `src-tauri/src/notch_window.rs`, tratar `WindowEvent::Moved` com 300 ms de espera: ajusta para dentro do monitor mais próximo, move se precisar e salva `position`; tratar `WindowEvent::ScaleFactorChanged` e mudança de monitores recalculando tamanho e posição e emitindo `notch://state-changed` (FR-007, FR-008, FR-017; caso de borda "resolução ou escala mudada com o app aberto")
+- [ ] T025a [P] [US2] Teste em `src-tauri/src/placement.rs` da reação a mudança de escala: com a escala do monitor indo de 1,0 para 1,25, o tamanho físico da janela é recalculado e a pílula continua inteira na área útil (caso de borda; FR-017)
+- [ ] T026 [US2] Validar no Windows o Cenário B do quickstart.md, incluindo 4a (escala mudada com o app aberto) e 4b (arraste a 60 Hz), com dois monitores e escalas diferentes se disponíveis, e anotar no PR (história 2, cenários 1 a 6; SC-004, SC-005)
 
 **Ponto de verificação**: posição sobrevive a reabrir e a monitor desconectado.
 
@@ -118,13 +122,13 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 ### Testes da História de Usuário 3
 
 - [ ] T027 [P] [US3] Testes em `src-tauri/src/placement.rs` para a escala: limites 0,5 e 2,0; passos de 0,1 pelo menu sem erro de arredondamento (ex.: 1,0 → 1,1 → 1,2); escala do arraste arredondada a 0,01; centro mantido; ajuste para dentro da tela ao crescer perto da borda (data-model.md Preferências.scale; FR-010, FR-011; história 3, cenários 4 e 6)
-- [ ] T028 [P] [US3] Testes em `src/notch/pointer.test.ts` para o cálculo da escala pela distância do cursor ao centro, mantendo a proporção (research.md R2)
+- [ ] T028 [P] [US3] Testes em `src/notch/pointer.test.ts` para o cálculo da escala pela distância do cursor ao centro em coordenadas de tela, mantendo a proporção; durante o movimento só `commit: false`, no máximo uma chamada por quadro; ao soltar, uma única chamada com `commit: true` (research.md R2)
 - [ ] T029 [P] [US3] Testes em `src-tauri/src/tray.rs`: submenu "Tamanho" com "Aumentar" desabilitado em 200% e "Diminuir" em 50% (contracts/tray-menu.md, item 6)
 
 ### Implementação da História de Usuário 3
 
-- [ ] T030 [US3] Implementar a escala em `src-tauri/src/placement.rs` e o comando `set_scale` em `src-tauri/src/notch_window.rs` (redimensiona a janela mantendo o centro, ajusta à tela, salva `scale`) (contracts/ipc.md)
-- [ ] T031 [US3] Alça de redimensionar na margem de 6 px em `src/notch/Notch.tsx` (cursor de redimensionar, cálculo de T028, chamada a `set_scale`)
+- [ ] T030 [US3] Implementar a escala em `src-tauri/src/placement.rs` e o comando `set_scale` em `src-tauri/src/notch_window.rs` (redimensiona mantendo o centro; com `commit: true`, ajusta à tela e salva `scale`) (contracts/ipc.md)
+- [ ] T031 [US3] Alça de redimensionar na margem em `src/notch/Notch.tsx` (cursor de redimensionar, `setPointerCapture`, cálculo de T028, chamadas a `set_scale`)
 - [ ] T032 [US3] Submenu "Tamanho" em `src-tauri/src/tray.rs`, emitindo `notch://state-changed` para o frontend (contracts/tray-menu.md; contracts/ipc.md)
 - [ ] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6)
 
@@ -138,15 +142,15 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 5
 
-- [ ] T034 [P] [US5] Testes em `src-tauri/src/autostart.rs` da regra da primeira execução: `autostartInitialized` falso → liga e marca; verdadeiro → não mexe, mesmo se estiver desligado (atualização não religa) (research.md R5; FR-019, FR-020; história 5, cenário 3)
+- [ ] T034 [P] [US5] Testes em `src-tauri/src/autostart.rs` da regra da primeira execução: `autostartInitialized` falso → liga e marca; verdadeiro → não mexe, mesmo se estiver desligado (atualização não religa); estado real = entrada existe **e** não está desativada em StartupApproved (função pura sobre os dois valores lidos) (research.md R5; FR-019, FR-020; história 5, cenários 3 e 4)
 - [ ] T035 [P] [US5] Teste em `src-tauri/src/tray.rs`: item "Iniciar com o Windows" marcado conforme o estado informado (contracts/tray-menu.md, item 7)
 
 ### Implementação da História de Usuário 5
 
-- [ ] T036 [US5] Registrar `tauri-plugin-autostart` e implementar `src-tauri/src/autostart.rs` (regra de T034 sobre o plugin) (FR-019)
+- [ ] T036 [US5] Registrar `tauri-plugin-autostart` e implementar `src-tauri/src/autostart.rs` (regra de T034 sobre o plugin; leitura e limpeza da marca de desativado em `StartupApproved\Run` pelo `windows-sys`) (FR-019)
 - [ ] T037 [US5] Item marcável "Iniciar com o Windows" em `src-tauri/src/tray.rs`, lendo `is_enabled()` ao montar o menu e alternando ao clicar (história 5, cenários 2 e 4)
-- [ ] T038 [US5] Criar `src-tauri/windows/hooks.nsh` com `NSIS_HOOK_POSTUNINSTALL` removendo a entrada do início automático e apontar `bundle.windows.nsis.installerHooks` em `src-tauri/tauri.conf.json` (FR-020; história 5, cenário 5)
-- [ ] T039 [US5] Validar no Windows o Cenário E do quickstart.md (reiniciando o computador) e anotar no PR (história 5, cenários 1 a 5)
+- [ ] T038 [US5] Criar `src-tauri/windows/hooks.nsh` com `NSIS_HOOK_POSTUNINSTALL` removendo a entrada do início automático **só quando não for uma atualização** (conferir no template NSIS do Tauri a variável do modo de atualização) e apontar `bundle.windows.nsis.installerHooks` em `src-tauri/tauri.conf.json` (FR-020; história 5, cenários 3 e 5)
+- [ ] T039 [US5] Validar no Windows o Cenário E do quickstart.md (reiniciando o computador e passando por uma atualização) e anotar no PR (história 5, cenários 1 a 5)
 
 ---
 
@@ -154,7 +158,7 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 - [ ] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI)
 - [ ] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
-- [ ] T042 Subir a versão para `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles, e publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza e mantém posição e tema (história 2, cenário 3)
+- [ ] T042 Subir a versão para `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles, e publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
 - [ ] T043 Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue
 
 ---
@@ -216,4 +220,4 @@ T008 guarda de valores fixos em src/notch/Notch.test.tsx
 
 ### Critério de pronto
 
-- Cada critério de aceitação da spec coberto por teste automatizado (T006 a T008, T013 a T015, T021, T022, T027 a T029, T034, T035) ou por passo do quickstart anotado no PR (T020, T026, T033, T039, T040).
+- Cada critério de aceitação da spec coberto por teste automatizado (T006 a T008, T006a, T013 a T015a, T021, T022, T025a, T027 a T029, T034, T035) ou por passo do quickstart anotado no PR (T020, T026, T033, T039, T040).
