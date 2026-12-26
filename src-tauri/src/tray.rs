@@ -8,12 +8,18 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Manager, Runtime};
 
+use std::sync::Mutex;
+
+use crate::notch_window::NotchRuntime;
+use crate::theme::ThemeWarning;
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
 pub const TRAY_ID: &str = "main";
 pub const VERSION_ITEM_ID: &str = "version";
 pub const QUIT_ITEM_ID: &str = "quit";
 pub const UPDATE_ITEM_ID: &str = "update";
+pub const THEME_INVALID_ITEM_ID: &str = "theme-invalid";
+pub const LOW_CONTRAST_ITEM_ID: &str = "theme-low-contrast";
 
 /// Texto exibido ao passar o mouse no ícone (FR-005).
 pub fn tooltip(version: &str) -> String {
@@ -32,17 +38,37 @@ pub enum MenuEntry {
 }
 
 /// Menu base: versão (informativa), separador e "Sair" (FR-006).
-pub fn base_menu(version: &str) -> Vec<MenuEntry> {
-    menu_entries(version, None)
+#[cfg(test)]
+fn base_menu(version: &str) -> Vec<MenuEntry> {
+    menu_entries(version, &[], None)
 }
 
-/// Menu completo: versão, item de atualização (quando houver), separador e "Sair".
-pub fn menu_entries(version: &str, update: Option<UpdateMenuItem>) -> Vec<MenuEntry> {
+/// Menu completo: versão, avisos de tema (spec 002, itens 2a e 2b), item de
+/// atualização (quando houver), separador e "Sair".
+pub fn menu_entries(
+    version: &str,
+    theme_warnings: &[ThemeWarning],
+    update: Option<UpdateMenuItem>,
+) -> Vec<MenuEntry> {
     let mut entries = vec![MenuEntry::Item {
         id: VERSION_ITEM_ID,
         label: tooltip(version),
         enabled: false,
     }];
+    if theme_warnings.contains(&ThemeWarning::ThemeInvalid) {
+        entries.push(MenuEntry::Item {
+            id: THEME_INVALID_ITEM_ID,
+            label: "Tema com erro: usando o padrão".to_string(),
+            enabled: false,
+        });
+    }
+    if theme_warnings.contains(&ThemeWarning::LowContrast) {
+        entries.push(MenuEntry::Item {
+            id: LOW_CONTRAST_ITEM_ID,
+            label: "Tema com contraste baixo: o texto pode ficar ilegível".to_string(),
+            enabled: false,
+        });
+    }
     if let Some(item) = update {
         entries.push(MenuEntry::Item {
             id: UPDATE_ITEM_ID,
@@ -78,7 +104,7 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::R
 /// Cria o ícone da bandeja com tooltip e menu base (FR-004, FR-005, FR-006).
 pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let version = app.package_info().version.to_string();
-    let menu = build_menu(app, &base_menu(&version))?;
+    let menu = build_menu(app, &menu_entries(&version, &theme_warnings(app), None))?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(tooltip(&version))
@@ -98,7 +124,13 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Reconstrói o menu a partir do estado atual da atualização.
+fn theme_warnings<R: Runtime>(app: &AppHandle<R>) -> Vec<ThemeWarning> {
+    app.try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().warnings())
+        .unwrap_or_default()
+}
+
+/// Reconstrói o menu a partir do estado atual da atualização e do tema.
 pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
     let version = app.package_info().version.to_string();
     let item = app
@@ -107,7 +139,7 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
-    if let Ok(menu) = build_menu(app, &menu_entries(&version, item)) {
+    if let Ok(menu) = build_menu(app, &menu_entries(&version, &theme_warnings(app), item)) {
         let _ = tray.set_menu(Some(menu));
     }
 }
@@ -159,6 +191,7 @@ mod tests {
     fn update_item_goes_between_version_and_separator() {
         let menu = menu_entries(
             "0.1.0",
+            &[],
             Some(UpdateMenuItem {
                 label: "Atualizar para v0.1.1".into(),
                 enabled: true,
@@ -174,6 +207,47 @@ mod tests {
             }
         );
         assert_eq!(menu[2], MenuEntry::Separator);
+    }
+
+    #[test]
+    fn theme_warnings_appear_after_version_only_when_present() {
+        let ids = |warnings: &[ThemeWarning]| -> Vec<&'static str> {
+            menu_entries("0.1.0", warnings, None)
+                .into_iter()
+                .filter_map(|e| match e {
+                    MenuEntry::Item { id, enabled, .. } => {
+                        if id != VERSION_ITEM_ID && id != QUIT_ITEM_ID {
+                            assert!(!enabled, "aviso {id} deve ser desabilitado");
+                        }
+                        Some(id)
+                    }
+                    MenuEntry::Separator => None,
+                })
+                .collect()
+        };
+        assert_eq!(ids(&[]), vec![VERSION_ITEM_ID, QUIT_ITEM_ID]);
+        assert_eq!(
+            ids(&[ThemeWarning::ThemeInvalid]),
+            vec![VERSION_ITEM_ID, THEME_INVALID_ITEM_ID, QUIT_ITEM_ID]
+        );
+        assert_eq!(
+            ids(&[ThemeWarning::LowContrast]),
+            vec![VERSION_ITEM_ID, LOW_CONTRAST_ITEM_ID, QUIT_ITEM_ID]
+        );
+    }
+
+    #[test]
+    fn update_item_comes_after_theme_warnings() {
+        let menu = menu_entries(
+            "0.1.0",
+            &[ThemeWarning::LowContrast],
+            Some(UpdateMenuItem {
+                label: "Atualizar para v0.1.1".into(),
+                enabled: true,
+            }),
+        );
+        assert!(matches!(&menu[1], MenuEntry::Item { id, .. } if *id == LOW_CONTRAST_ITEM_ID));
+        assert!(matches!(&menu[2], MenuEntry::Item { id, .. } if *id == UPDATE_ITEM_ID));
     }
 
     #[test]

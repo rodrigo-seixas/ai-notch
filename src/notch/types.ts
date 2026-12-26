@@ -1,0 +1,24 @@
+// Formato que o Rust entrega em `get_notch_state` (specs/002-notch-base/contracts/ipc.md).
+
+export interface Theme {
+  formatVersion: number;
+  id: string;
+  name: string;
+  shape: "pill";
+  size: { width: number; height: number };
+  cornerRadius: number;
+  colors: { background: string; text: string; border: string };
+  borderWidth: number;
+  shadow: { x: number; y: number; blur: number; color: string } | null;
+  font: { family: string; size: number; weight: number };
+  opacity: number;
+  showIcon: boolean;
+}
+
+export interface NotchState {
+  theme: Theme;
+  scale: number;
+  windowSize: { width: number; height: number };
+  pill: { x: number; y: number; width: number; height: number };
+  margin: number;
+}
