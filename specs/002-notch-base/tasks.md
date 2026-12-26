@@ -23,8 +23,8 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 **Objetivo**: dependências e ferramentas de teste.
 
-- [ ] T001 Adicionar `serde` (com `derive`) e `tauri-plugin-autostart` 2.x em `src-tauri/Cargo.toml`; Vitest e jsdom como dependências de desenvolvimento em `package.json`, com o script `npm test` (`vitest run`) e a configuração em `vite.config.ts`
-- [ ] T002 [P] Incluir `npm test` no `.github/workflows/ci.yml` (depois de `npm run test:node`) e em `CLAUDE.md`, seção Comandos
+- [x] T001 _(o `tauri-plugin-autostart` entra só na T036, para não pesar na medição do gate)_ Adicionar `serde` (com `derive`) e `tauri-plugin-autostart` 2.x em `src-tauri/Cargo.toml`; Vitest e jsdom como dependências de desenvolvimento em `package.json`, com o script `npm test` (`vitest run`) e a configuração em `vite.config.ts`
+- [x] T002 [P] Incluir `npm test` no `.github/workflows/ci.yml` (depois de `npm run test:node`) e em `CLAUDE.md`, seção Comandos
 
 ---
 
@@ -32,7 +32,7 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 **Objetivo**: provar que uma janela transparente com WebView2 cabe na meta de memória antes de construir o resto ([research.md, R6](./research.md#r6-memória-abaixo-de-50-mb-risco-principal)).
 
-- [ ] T003 Criar em `src-tauri/src/notch_window.rs` a janela do notch conforme research.md R1 (sem moldura, transparente, sempre por cima, fora da barra de tarefas, sem sombra, sem foco ao aparecer, sem redimensionamento nativo), com tamanho fixo provisório de 200×36 e uma pílula estática em React (`src/App.tsx`), arrastável por `startDragging()`; criar a janela no `setup` de `src-tauri/src/lib.rs` e liberar só `core:window:allow-start-dragging` e o necessário em `src-tauri/capabilities/default.json`
+- [x] T003 Criar em `src-tauri/src/notch_window.rs` a janela do notch conforme research.md R1 (sem moldura, transparente, sempre por cima, fora da barra de tarefas, sem sombra, sem foco ao aparecer, sem redimensionamento nativo), com tamanho fixo provisório de 200×36 e uma pílula estática em React (`src/App.tsx`), arrastável por `startDragging()`; criar a janela no `setup` de `src-tauri/src/lib.rs` e liberar só `core:window:allow-start-dragging` e o necessário em `src-tauri/capabilities/default.json`
 - [ ] T004 **Gate**: abrir PR de rascunho só com T001 a T003, gerar o instalador pelo CI e pedir ao Rodrigo o Cenário 0 do quickstart.md (memória somada na coluna "Memória", CPU parada, Alt+Tab, foco e arraste). Se a janela aparecer no Alt+Tab ou roubar o foco, aplicar a correção de research.md R1 antes de seguir. Registrar o resultado em `specs/002-notch-base/research.md`, R6. Se passar de 50 MB, aplicar a mitigação 1 de R6 e medir de novo; se ainda passar, parar e levar a decisão ao Rodrigo (SC-001, SC-002)
 
 **Ponto de verificação**: memória medida e dentro da meta (ou decisão do Rodrigo registrada) antes de seguir.

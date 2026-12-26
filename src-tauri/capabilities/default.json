@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissões padrão do app (sem janelas nesta feature)",
+  "description": "Permiss\u00f5es padr\u00e3o do app (sem janelas nesta feature)",
   "windows": [
-    "*"
+    "notch"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging"
   ]
 }

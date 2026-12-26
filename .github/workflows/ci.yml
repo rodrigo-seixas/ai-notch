@@ -55,6 +55,9 @@ jobs:
       - name: Testes do Node (scripts e hooks)
         run: npm run test:node
 
+      - name: Testes do frontend (Vitest)
+        run: npm test
+
       # PRs não recebem a chave privada do updater; por isso os artefatos de
       # atualização ficam desligados aqui. Nada é publicado.
       - name: Gerar o instalador (sem publicar)

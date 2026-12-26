@@ -1,5 +1,6 @@
 use tauri::Manager;
 
+mod notch_window;
 mod tray;
 mod update;
 
@@ -8,9 +9,10 @@ pub fn run() {
     tauri::Builder::default()
         // Precisa ser o primeiro plugin: uma segunda execução só avisa a
         // instância que já está aberta e encerra (FR-007; research.md R3).
-        // Por enquanto não há nada para mostrar; na spec 002 o callback
-        // vai exibir o notch.
-        .plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}))
+        // O callback mostra o notch, caso esteja escondido (spec 002, FR-005).
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            notch_window::show(app);
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
         .setup(|app| {
@@ -20,6 +22,7 @@ pub fn run() {
                 update::Schedule::default(),
             ));
             tray::create(app.handle())?;
+            notch_window::create(app.handle())?;
             update::spawn_loop(app.handle().clone());
             Ok(())
         })
