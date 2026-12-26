@@ -1,0 +1,42 @@
+# Contrato: formato do tema (versão 1)
+
+Arquivo JSON em UTF-8. Temas do usuário ficam em `%APPDATA%\com.rodrigoseixas.ainotch\themes\<id>.json`. Regras de cada campo em [data-model.md](../data-model.md#tema-theme).
+
+## Tema padrão (embutido)
+
+```json
+{
+  "formatVersion": 1,
+  "id": "padrao",
+  "name": "Padrão",
+  "shape": "pill",
+  "size": { "width": 200, "height": 36 },
+  "cornerRadius": 18,
+  "colors": { "background": "#111111F2", "text": "#F5F5F5", "border": "#FFFFFF1A" },
+  "borderWidth": 1,
+  "shadow": { "x": 0, "y": 2, "blur": 8, "color": "#00000059" },
+  "font": { "family": "Segoe UI Variable", "size": 13, "weight": 600 },
+  "opacity": 1
+}
+```
+
+Os valores acima são proposta para o visual inicial; mudá-los é só editar este arquivo.
+
+## Validação
+
+- Campo obrigatório ausente, tipo errado ou valor fora da faixa: o tema é **inválido** e o app usa o padrão (FR-014).
+- Campo desconhecido: ignorado (para temas de versões futuras abrirem nas antigas sem erro).
+- `formatVersion` maior que 1: o tema é inválido nesta versão do app.
+- Arquivo maior que 64 KB: inválido (evita carregar algo que não é um tema).
+
+## Mapeamento para variáveis CSS (frontend)
+
+| Campo | Variável |
+|---|---|
+| `size.width × scale` / `size.height × scale` | `--notch-width` / `--notch-height` |
+| `cornerRadius × scale` | `--notch-radius` |
+| `colors.background` / `colors.text` / `colors.border` | `--notch-bg` / `--notch-fg` / `--notch-border-color` |
+| `borderWidth` | `--notch-border-width` |
+| `shadow` | `--notch-shadow` |
+| `font.family` / `font.size × scale` / `font.weight` | `--notch-font-family` / `--notch-font-size` / `--notch-font-weight` |
+| `opacity` | `--notch-opacity` |
