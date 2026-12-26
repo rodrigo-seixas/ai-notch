@@ -5,7 +5,8 @@
 //! tema chegam nas histórias seguintes (specs/002-notch-base/tasks.md).
 
 use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindowBuilder,
+    AppHandle, LogicalSize, Manager, PhysicalPosition, Runtime, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder,
 };
 
 pub const NOTCH_LABEL: &str = "notch";
@@ -58,8 +59,37 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         window.set_position(PhysicalPosition::new(x, y))?;
     }
     window.show()?;
+    request_low_memory(&window);
     Ok(())
 }
+
+/// Mitigação 1 do gate de memória (research.md R6): pede ao WebView2 o nível
+/// de memória baixo, porque o notch passa quase todo o tempo parado. Se o
+/// runtime do WebView2 for antigo e não tiver a interface, segue sem o ajuste.
+#[cfg(windows)]
+fn request_low_memory<R: Runtime>(window: &WebviewWindow<R>) {
+    let _ = window.with_webview(|webview| {
+        use webview2_com::Microsoft::Web::WebView2::Win32::{
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, ICoreWebView2_19,
+        };
+        use windows_core::Interface;
+
+        // SAFETY: chamadas COM no WebView2 do próprio app, feitas na thread
+        // principal pelo `with_webview`, que mantém o controlador vivo.
+        unsafe {
+            let Ok(core) = webview.controller().CoreWebView2() else {
+                return;
+            };
+            if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ =
+                    core19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
+            }
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn request_low_memory<R: Runtime>(_window: &WebviewWindow<R>) {}
 
 /// Mostra a janela do notch, se existir (segunda execução do atalho).
 pub fn show<R: Runtime>(app: &AppHandle<R>) {

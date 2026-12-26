@@ -36,3 +36,9 @@ strip = true
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt", "time", "test-util"] }
+
+# Só no Windows: ajuste de memória do WebView2 (spec 002, research.md R6).
+# As versões acompanham as que o wry já usa, para não duplicar dependências.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
