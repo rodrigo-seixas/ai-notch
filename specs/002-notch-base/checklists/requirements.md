@@ -13,7 +13,7 @@
 
 ## Completude dos requisitos
 
-- [ ] Nenhum marcador [NEEDS CLARIFICATION] restante (1 restante: gesto de redimensionar, História 3, cenário 1)
+- [x] Nenhum marcador [NEEDS CLARIFICATION] restante
 - [x] Requisitos testáveis e sem ambiguidade
 - [x] Critérios de sucesso mensuráveis
 - [x] Critérios de sucesso independentes de tecnologia
@@ -31,5 +31,5 @@
 
 ## Notas
 
-- O marcador restante precisa da resposta do Rodrigo antes de `/speckit-plan` (ou de `/speckit-clarify`).
+- Esclarecimentos de 26/12/2026 incorporados (redimensionar pela borda; iniciar com o Windows ligado por padrão). Pronta para `/speckit-plan`.
 - "Processos da interface" no SC-001 é a forma de dizer, sem citar tecnologia, que a medida inclui o motor que desenha a janela.

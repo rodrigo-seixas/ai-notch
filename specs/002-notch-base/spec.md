@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-26
 
-**Status**: Rascunho (aguardando leitura do Rodrigo)
+**Status**: Rascunho revisado (esclarecimentos de 26/12/2026 incorporados)
 
 **Entrada**: descrição do usuário: "Spec 002 do AI Notch: o notch base. Uma pílula sempre visível na tela, que o usuário pode arrastar para qualquer lugar (a posição fica salva) e cujo tamanho ele pode aumentar ou diminuir. Toda a aparência vem de um modelo de tema (princípio VII), com um único tema padrão nesta feature. Fora de escopo: conteúdo de consumo das IAs, card de detalhes, outras formas, efeitos de entrada e saída, modos de visibilidade (hover e atalho), tela de aparência. Meta extra: memória abaixo de 50 MB com o notch aberto. Ver docs/personalizacao.md (P02, P05, P06)."
 
@@ -13,6 +13,13 @@
 A spec 001 entregou um app que só existe como ícone na bandeja, com instalação e atualização automática validadas. Esta feature coloca o notch na tela pela primeira vez. Ela é pequena de propósito no que o usuário vê (uma pílula, sem dados de consumo), mas grande no que fica por baixo: o modelo de tema que todas as personalizações futuras (formas, efeitos, ícones, fontes, opacidade) vão usar. Pelo princípio VII, nenhum valor visual do notch pode ficar fixo no código; o tema padrão é carregado pelo mesmo caminho que qualquer tema futuro.
 
 É também a primeira feature com interface visual, e isso muda o consumo de memória do app: os 4,7 MB medidos na spec 001 eram só do ícone na bandeja. Manter o app leve com o notch aberto é um critério desta spec, e não uma esperança.
+
+## Esclarecimentos
+
+### Sessão 2026-12-26
+
+- P: Qual gesto redimensiona o notch? → R: Arrastando a borda da pílula.
+- P: Iniciar com o Windows entra nesta spec? → R: Sim, ligado por padrão; o usuário pode desligar depois.
 
 ## Cenários de Usuário e Testes *(obrigatório)*
 
@@ -60,15 +67,16 @@ Com o notch visível, o usuário aumenta ou diminui o tamanho da pílula. O tama
 
 **Por que esta prioridade**: telas e distâncias de leitura variam muito, e o percentual de consumo (que chega na spec 003) precisa ser legível para cada pessoa. É o requisito P05 do levantamento. Fica em P2 porque o notch já é útil no tamanho padrão.
 
-**Teste independente**: aumentar o notch até o máximo, diminuir até o mínimo, voltar ao padrão, sair e abrir o app, e confirmar que o último tamanho foi mantido.
+**Teste independente**: arrastar a borda para aumentar o notch até o máximo e para diminuir até o mínimo, voltar ao padrão pelo menu, sair e abrir o app, e confirmar que o último tamanho foi mantido.
 
 **Cenários de aceitação**:
 
-1. **Dado** o notch visível, **Quando** o usuário segura Ctrl e gira a roda do mouse sobre a pílula, **Então** o notch aumenta (para cima) ou diminui (para baixo) em passos de 10%, mantendo o centro no mesmo lugar. [NEEDS CLARIFICATION: o gesto de redimensionar fica sendo Ctrl + roda do mouse, como proposto, ou prefere arrastar a borda da pílula?]
-2. **Dado** o menu da bandeja, **Quando** o usuário escolhe "Tamanho" → "Aumentar", "Diminuir" ou "Tamanho padrão", **Então** o notch muda de tamanho da mesma forma, sem precisar do mouse sobre a pílula.
-3. **Dado** o notch no tamanho mínimo (50% do padrão) ou máximo (200%), **Quando** o usuário tenta passar do limite, **Então** nada muda.
-4. **Dado** um tamanho escolhido, **Quando** o usuário sai e abre o app, ou o app é atualizado, **Então** o notch volta com o mesmo tamanho.
-5. **Dado** um tamanho que faria a pílula sair da tela na posição atual, **Quando** o usuário aumenta o notch, **Então** ele é reposicionado para continuar inteiro dentro da área visível.
+1. **Dado** o notch visível, **Quando** o usuário passa o mouse na borda da pílula, **Então** o cursor muda para o de redimensionar; **Quando** ele arrasta a borda para fora ou para dentro, **Então** o notch aumenta ou diminui mantendo a proporção do tema e o centro no mesmo lugar.
+2. **Dado** o usuário segurando a pílula pelo meio (fora da borda), **Quando** ele arrasta, **Então** o notch se move em vez de mudar de tamanho (História 2).
+3. **Dado** o menu da bandeja, **Quando** o usuário escolhe "Tamanho" → "Aumentar", "Diminuir" ou "Tamanho padrão", **Então** o notch muda de tamanho da mesma forma, sem precisar do mouse sobre a pílula.
+4. **Dado** o notch no tamanho mínimo (50% do padrão) ou máximo (200%), **Quando** o usuário tenta passar do limite, **Então** a pílula para de crescer ou diminuir.
+5. **Dado** um tamanho escolhido, **Quando** o usuário sai e abre o app, ou o app é atualizado, **Então** o notch volta com o mesmo tamanho.
+6. **Dado** um tamanho que faria a pílula sair da tela na posição atual, **Quando** o usuário aumenta o notch, **Então** ele é reposicionado para continuar inteiro dentro da área visível.
 
 ---
 
@@ -87,6 +95,24 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 3. **Dado** um tema do usuário com erro (arquivo ilegível, campo obrigatório faltando ou valor fora do permitido), **Quando** o app abre, **Então** o notch usa o tema padrão e o menu da bandeja mostra um aviso informativo "Tema com erro: usando o padrão", sem fechar o app.
 4. **Dado** um tema do usuário que deixa o texto do notch com contraste abaixo do mínimo de acessibilidade, **Quando** o app carrega esse tema, **Então** o tema é aplicado e o mesmo aviso do menu informa que o conteúdo pode ficar ilegível (princípio VII).
 5. **Dado** uma atualização do app que muda o tema padrão, **Quando** o usuário tem um tema próprio ativo, **Então** o tema dele continua sendo usado e não é sobrescrito.
+
+---
+
+### História de Usuário 5 - Abrir junto com o Windows (Prioridade: P2)
+
+Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Windows, sem precisar procurar o atalho. Quem não quiser desliga a opção.
+
+**Por que esta prioridade**: o notch só tem valor se estiver na tela o tempo todo, e o teste de uso no dia a dia (SC-007) depende disso. Decisão do Rodrigo em 26/12/2026: ligado por padrão, com opção de desligar.
+
+**Teste independente**: instalar, reiniciar o Windows e ver o notch aparecer sozinho; desmarcar a opção no menu da bandeja, reiniciar e confirmar que o app não abre.
+
+**Cenários de aceitação**:
+
+1. **Dado** o app recém-instalado, **Quando** o usuário reinicia o computador e entra no Windows, **Então** o AI Notch abre sozinho, com o notch na posição salva.
+2. **Dado** o menu da bandeja, **Quando** o usuário desmarca "Iniciar com o Windows", **Então** o app deixa de abrir sozinho no próximo login; marcando de novo, volta a abrir.
+3. **Dado** que o usuário desligou a opção, **Quando** o app é atualizado, **Então** a opção continua desligada.
+4. **Dado** que o usuário ligou ou desligou a opção pelas Configurações do Windows (Aplicativos de inicialização), **Quando** ele abre o menu da bandeja, **Então** a marcação do item reflete o estado real.
+5. **Dado** o app desinstalado, **Quando** o usuário entra no Windows, **Então** nada do AI Notch tenta abrir.
 
 ---
 
@@ -112,7 +138,7 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 - **FR-007**: Ao soltar, a posição DEVE ser ajustada para a pílula ficar inteira dentro da área visível do monitor mais próximo, e então salva.
 - **FR-008**: A posição DEVE ser salva de um jeito que sobreviva a sair do app, reiniciar o computador e atualizar o app, e que identifique o monitor.
 - **FR-009**: Se o monitor salvo não estiver disponível, o notch DEVE abrir na posição padrão da tela principal.
-- **FR-010**: O usuário DEVE conseguir aumentar e diminuir o notch pelo gesto sobre a pílula (ver História 3, cenário 1) e pelo menu da bandeja ("Tamanho" → "Aumentar", "Diminuir", "Tamanho padrão"), em passos de 10%, entre 50% e 200% do tamanho do tema.
+- **FR-010**: O usuário DEVE conseguir aumentar e diminuir o notch arrastando a borda da pílula (mantendo a proporção do tema) e pelo menu da bandeja ("Tamanho" → "Aumentar", "Diminuir", "Tamanho padrão", em passos de 10%), sempre entre 50% e 200% do tamanho do tema. Arrastar pelo meio da pílula move; arrastar pela borda redimensiona.
 - **FR-011**: O tamanho escolhido DEVE ser salvo junto com a posição e mantido após sair, reiniciar e atualizar.
 - **FR-012**: Nenhum valor visual do notch (forma, largura, altura, raio dos cantos, cores, borda, sombra, fonte, opacidade) PODE ficar fixo no código: todos DEVEM vir do tema ativo.
 - **FR-013**: O app DEVE trazer um tema padrão embutido e carregá-lo pelo mesmo caminho de validação que um tema do usuário.
@@ -121,11 +147,13 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 - **FR-016**: Uma atualização do app NUNCA PODE sobrescrever temas ou preferências do usuário.
 - **FR-017**: O notch DEVE respeitar a escala de exibição de cada monitor, sem ficar borrado nem mudar de tamanho visual ao passar de um monitor para outro.
 - **FR-018**: Nesta feature, a pílula mostra apenas a identidade do app (ícone e nome "AI Notch", conforme o tema), sem dados de consumo.
+- **FR-019**: O app DEVE se registrar para abrir no login do usuário do Windows na primeira execução depois de instalado, sem pedir administrador, e o menu da bandeja DEVE ter o item marcável "Iniciar com o Windows", que liga e desliga esse registro e mostra o estado real.
+- **FR-020**: A escolha do usuário sobre iniciar com o Windows DEVE sobreviver a atualizações, e a desinstalação DEVE remover o registro.
 
 ### Entidades Principais
 
 - **Tema**: conjunto nomeado de valores de aparência do notch: identificador, nome, versão do formato, forma (nesta feature, só "pílula"), largura e altura base, raio dos cantos, cor de fundo, cor do texto, cor e espessura da borda, sombra, família e tamanho da fonte, opacidade em repouso. O tema padrão vem com o app; temas do usuário ficam na pasta de dados do app.
-- **Preferências do notch**: o que o usuário escolheu e precisa sobreviver a reinícios e atualizações: tema ativo, visível ou escondido, escala (50% a 200%), monitor e posição.
+- **Preferências do notch**: o que o usuário escolheu e precisa sobreviver a reinícios e atualizações: tema ativo, visível ou escondido, escala (50% a 200%), monitor, posição e iniciar com o Windows.
 
 ## Critérios de Sucesso *(obrigatório)*
 
@@ -143,8 +171,8 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 
 - O tema é um arquivo de texto legível (formato a definir no plano), editável à mão nesta feature; a tela de aparência para trocar de tema sem editar arquivos é da spec 004.
 - A posição padrão é o centro da borda superior da área útil da tela principal (descontando a barra de tarefas se ela estiver no topo).
-- O gesto de redimensionar proposto é Ctrl + roda do mouse sobre a pílula, mais os itens do menu da bandeja; a decisão final depende da resposta do Rodrigo (História 3, cenário 1).
-- Iniciar junto com o Windows continua fora de escopo. Para a validação no dia a dia (SC-007), o Rodrigo abre o app manualmente ou ele é tratado numa spec pequena à parte.
+- Redimensionar é arrastando a borda da pílula (decisão do Rodrigo em 26/12/2026), com os itens do menu da bandeja como alternativa sem mouse.
+- Ainda não existe tela de configurações: nesta feature, as opções (esconder/mostrar, tamanho, iniciar com o Windows) ficam no menu da bandeja. Quando a tela de aparência chegar (spec 004), elas passam para lá.
 - O consumo de memória medido inclui todos os processos do app que o Gerenciador de Tarefas agrupa sob "AI Notch".
 
 ## Fora de Escopo
@@ -154,4 +182,3 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 - Outras formas além da pílula (spec 005).
 - Ícones e fontes personalizados e importação de arquivos (spec 006).
 - Tela de aparência para escolher ou editar temas pela interface (spec 004).
-- Iniciar com o Windows.
