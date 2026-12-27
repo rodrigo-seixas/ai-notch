@@ -102,15 +102,15 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 2
 
-- [ ] T021 [P] [US2] Testes em `src-tauri/src/placement.rs`, com monitores em px físicos: monitor salvo achado pelo nome → posição salva; nome mudou mas o retângulo é o mesmo → achado pelo retângulo; monitor ausente → padrão; área útil com outro tamanho → posição proporcional (fração); pílula parcialmente fora → ajustada para dentro; solta fora de todos os monitores → monitor mais próximo; monitores com escalas 100% e 150% lado a lado → medidas do tema convertidas pela escala do monitor certo; ida e volta salvar → carregar devolve a mesma posição (data-model.md Decisão de posição; FR-007, FR-008, FR-009, FR-017)
-- [ ] T022 [P] [US2] Testes em `src/notch/pointer.test.ts`: apertar no meio e mover mais de 4 px → arrastar; mover menos de 4 px → clique sem efeito; apertar na margem → redimensionar (research.md R2; caso de borda "clique simples")
+- [x] T021 [P] [US2] Testes em `src-tauri/src/placement.rs`, com monitores em px físicos: monitor salvo achado pelo nome → posição salva; nome mudou mas o retângulo é o mesmo → achado pelo retângulo; monitor ausente → padrão; área útil com outro tamanho → posição proporcional (fração); pílula parcialmente fora → ajustada para dentro; solta fora de todos os monitores → monitor mais próximo; monitores com escalas 100% e 150% lado a lado → medidas do tema convertidas pela escala do monitor certo; ida e volta salvar → carregar devolve a mesma posição (data-model.md Decisão de posição; FR-007, FR-008, FR-009, FR-017)
+- [x] T022 [P] [US2] Testes em `src/notch/pointer.test.ts`: apertar no meio e mover mais de 4 px → arrastar; mover menos de 4 px → clique sem efeito; apertar na margem → redimensionar (research.md R2; caso de borda "clique simples")
 
 ### Implementação da História de Usuário 2
 
-- [ ] T023 [US2] Implementar a decisão de posição completa em `src-tauri/src/placement.rs` e usá-la no `setup` (FR-008, FR-009)
-- [ ] T024 [US2] Implementar `src/notch/pointer.ts` e ligar ao `Notch.tsx`: arrastar pelo meio chama `startDragging()` (research.md R2)
-- [ ] T025 [US2] Em `src-tauri/src/notch_window.rs`, tratar `WindowEvent::Moved` com 300 ms de espera: ajusta para dentro do monitor mais próximo, move se precisar e salva `position`; tratar `WindowEvent::ScaleFactorChanged` e mudança de monitores recalculando tamanho e posição e emitindo `notch://state-changed` (FR-007, FR-008, FR-017; caso de borda "resolução ou escala mudada com o app aberto")
-- [ ] T025a [P] [US2] Teste em `src-tauri/src/placement.rs` da reação a mudança de escala: com a escala do monitor indo de 1,0 para 1,25, o tamanho físico da janela é recalculado e a pílula continua inteira na área útil (caso de borda; FR-017)
+- [x] T023 [US2] Implementar a decisão de posição completa em `src-tauri/src/placement.rs` e usá-la no `setup` (FR-008, FR-009)
+- [x] T024 [US2] Implementar `src/notch/pointer.ts` e ligar ao `Notch.tsx`: arrastar pelo meio chama `startDragging()` (research.md R2)
+- [x] T025 [US2] Em `src-tauri/src/notch_window.rs`, tratar `WindowEvent::Moved` com 300 ms de espera: ajusta para dentro do monitor mais próximo, move se precisar e salva `position`; tratar `WindowEvent::ScaleFactorChanged` e mudança de monitores recalculando tamanho e posição e emitindo `notch://state-changed` (FR-007, FR-008, FR-017; caso de borda "resolução ou escala mudada com o app aberto")
+- [x] T025a [P] [US2] Teste em `src-tauri/src/placement.rs` da reação a mudança de escala: com a escala do monitor indo de 1,0 para 1,25, o tamanho físico da janela é recalculado e a pílula continua inteira na área útil (caso de borda; FR-017)
 - [ ] T026 [US2] Validar no Windows o Cenário B do quickstart.md, incluindo 4a (escala mudada com o app aberto) e 4b (arraste a 60 Hz), com dois monitores e escalas diferentes se disponíveis, e anotar no PR (história 2, cenários 1 a 6; SC-004, SC-005)
 
 **Ponto de verificação**: posição sobrevive a reabrir e a monitor desconectado.
@@ -125,15 +125,15 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 3
 
-- [ ] T027 [P] [US3] Testes em `src-tauri/src/placement.rs` para a escala: limites 0,5 e 2,0; passos de 0,1 pelo menu sem erro de arredondamento (ex.: 1,0 → 1,1 → 1,2); escala do arraste arredondada a 0,01; centro mantido; ajuste para dentro da tela ao crescer perto da borda (data-model.md Preferências.scale; FR-010, FR-011; história 3, cenários 4 e 6)
-- [ ] T028 [P] [US3] Testes em `src/notch/pointer.test.ts` para o cálculo da escala pela distância do cursor ao centro em coordenadas de tela, mantendo a proporção; durante o movimento só `commit: false`, no máximo uma chamada por quadro; ao soltar, uma única chamada com `commit: true` (research.md R2)
-- [ ] T029 [P] [US3] Testes em `src-tauri/src/tray.rs`: submenu "Tamanho" com "Aumentar" desabilitado em 200% e "Diminuir" em 50% (contracts/tray-menu.md, item 6)
+- [x] T027 [P] [US3] Testes em `src-tauri/src/placement.rs` para a escala: limites 0,5 e 2,0; passos de 0,1 pelo menu sem erro de arredondamento (ex.: 1,0 → 1,1 → 1,2); escala do arraste arredondada a 0,01; centro mantido; ajuste para dentro da tela ao crescer perto da borda (data-model.md Preferências.scale; FR-010, FR-011; história 3, cenários 4 e 6)
+- [x] T028 [P] [US3] Testes em `src/notch/pointer.test.ts` para o cálculo da escala pela distância do cursor ao centro em coordenadas de tela, mantendo a proporção; durante o movimento só `commit: false`, no máximo uma chamada por quadro; ao soltar, uma única chamada com `commit: true` (research.md R2)
+- [x] T029 [P] [US3] Testes em `src-tauri/src/tray.rs`: submenu "Tamanho" com "Aumentar" desabilitado em 200% e "Diminuir" em 50% (contracts/tray-menu.md, item 6)
 
 ### Implementação da História de Usuário 3
 
-- [ ] T030 [US3] Implementar a escala em `src-tauri/src/placement.rs` e o comando `set_scale` em `src-tauri/src/notch_window.rs` (redimensiona mantendo o centro; com `commit: true`, ajusta à tela e salva `scale`) (contracts/ipc.md)
-- [ ] T031 [US3] Alça de redimensionar na margem em `src/notch/Notch.tsx` (cursor de redimensionar, `setPointerCapture`, cálculo de T028, chamadas a `set_scale`)
-- [ ] T032 [US3] Submenu "Tamanho" em `src-tauri/src/tray.rs`, emitindo `notch://state-changed` para o frontend (contracts/tray-menu.md; contracts/ipc.md)
+- [x] T030 [US3] Implementar a escala em `src-tauri/src/placement.rs` e o comando `set_scale` em `src-tauri/src/notch_window.rs` (redimensiona mantendo o centro; com `commit: true`, ajusta à tela e salva `scale`) (contracts/ipc.md)
+- [x] T031 [US3] Alça de redimensionar na margem em `src/notch/Notch.tsx` (cursor de redimensionar, `setPointerCapture`, cálculo de T028, chamadas a `set_scale`)
+- [x] T032 [US3] Submenu "Tamanho" em `src-tauri/src/tray.rs`, emitindo `notch://state-changed` para o frontend (contracts/tray-menu.md; contracts/ipc.md)
 - [ ] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6)
 
 ---
@@ -146,14 +146,14 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 5
 
-- [ ] T034 [P] [US5] Testes em `src-tauri/src/autostart.rs` da regra da primeira execução: `autostartInitialized` falso → liga e marca; verdadeiro → não mexe, mesmo se estiver desligado (atualização não religa); estado real = entrada existe **e** não está desativada em StartupApproved (função pura sobre os dois valores lidos) (research.md R5; FR-019, FR-020; história 5, cenários 3 e 4)
-- [ ] T035 [P] [US5] Teste em `src-tauri/src/tray.rs`: item "Iniciar com o Windows" marcado conforme o estado informado (contracts/tray-menu.md, item 7)
+- [x] T034 [P] [US5] _(a combinação entrada + StartupApproved fica no plugin; o teste cobre a regra da primeira execução)_ Testes em `src-tauri/src/autostart.rs` da regra da primeira execução: `autostartInitialized` falso → liga e marca; verdadeiro → não mexe, mesmo se estiver desligado (atualização não religa); estado real = entrada existe **e** não está desativada em StartupApproved (função pura sobre os dois valores lidos) (research.md R5; FR-019, FR-020; história 5, cenários 3 e 4)
+- [x] T035 [P] [US5] Teste em `src-tauri/src/tray.rs`: item "Iniciar com o Windows" marcado conforme o estado informado (contracts/tray-menu.md, item 7)
 
 ### Implementação da História de Usuário 5
 
-- [ ] T036 [US5] Registrar `tauri-plugin-autostart` e implementar `src-tauri/src/autostart.rs` (regra de T034 sobre o plugin; leitura e limpeza da marca de desativado em `StartupApproved\Run` pelo `windows-sys`) (FR-019)
-- [ ] T037 [US5] Item marcável "Iniciar com o Windows" em `src-tauri/src/tray.rs`, lendo `is_enabled()` ao montar o menu e alternando ao clicar (história 5, cenários 2 e 4)
-- [ ] T038 [US5] Criar `src-tauri/windows/hooks.nsh` com `NSIS_HOOK_POSTUNINSTALL` removendo a entrada do início automático **só quando não for uma atualização** (conferir no template NSIS do Tauri a variável do modo de atualização) e apontar `bundle.windows.nsis.installerHooks` em `src-tauri/tauri.conf.json` (FR-020; história 5, cenários 3 e 5)
+- [x] T036 [US5] _(o plugin já trata o StartupApproved; sem `windows-sys`; ver research.md R5)_ Registrar `tauri-plugin-autostart` e implementar `src-tauri/src/autostart.rs` (regra de T034 sobre o plugin; leitura e limpeza da marca de desativado em `StartupApproved\Run` pelo `windows-sys`) (FR-019)
+- [x] T037 [US5] Item marcável "Iniciar com o Windows" em `src-tauri/src/tray.rs`, lendo `is_enabled()` ao montar o menu e alternando ao clicar (história 5, cenários 2 e 4)
+- [x] T038 [US5] _(desnecessária: o desinstalador do Tauri já faz isso; ver research.md R5)_ Criar `src-tauri/windows/hooks.nsh` com `NSIS_HOOK_POSTUNINSTALL` removendo a entrada do início automático **só quando não for uma atualização** (conferir no template NSIS do Tauri a variável do modo de atualização) e apontar `bundle.windows.nsis.installerHooks` em `src-tauri/tauri.conf.json` (FR-020; história 5, cenários 3 e 5)
 - [ ] T039 [US5] Validar no Windows o Cenário E do quickstart.md (reiniciando o computador e passando por uma atualização) e anotar no PR (história 5, cenários 1 a 5)
 
 ---

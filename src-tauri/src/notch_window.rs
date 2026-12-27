@@ -6,20 +6,29 @@
 
 use std::path::PathBuf;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{
-    AppHandle, LogicalSize, Manager, PhysicalPosition, Runtime, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, Runtime, State,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::placement::{self, Pill, WindowSize};
+use crate::placement::{self, Layout, MonitorInfo, Pill, WindowSize};
+use crate::preferences::MonitorRect;
 use crate::preferences::{self, Preferences};
 use crate::theme::{self, LoadedTheme, Theme, ThemeWarning};
 use crate::tray;
 
 pub const NOTCH_LABEL: &str = "notch";
+pub const STATE_CHANGED_EVENT: &str = "notch://state-changed";
 const THEMES_DIR: &str = "themes";
+/// Espera depois do último movimento antes de ajustar e salvar (FR-008).
+const MOVE_SETTLE_DELAY: Duration = Duration::from_millis(300);
+
+/// Conta os movimentos da janela; só o último dispara o ajuste.
+static MOVE_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 /// Estado do notch em execução, compartilhado entre a janela e o menu.
 pub struct NotchRuntime {
@@ -28,6 +37,8 @@ pub struct NotchRuntime {
     /// Pasta de configuração (`%APPDATA%\com.rodrigoseixas.ainotch`). Sem ela,
     /// o app funciona, mas não salva preferências.
     pub config_dir: Option<PathBuf>,
+    /// Escala provisória enquanto o usuário arrasta a borda (`commit: false`).
+    pub live_scale: Option<f64>,
 }
 
 impl NotchRuntime {
@@ -36,12 +47,17 @@ impl NotchRuntime {
     }
 
     pub fn scale(&self) -> f64 {
-        self.prefs.clamped_scale()
+        self.live_scale
+            .unwrap_or_else(|| self.prefs.clamped_scale())
+    }
+
+    pub fn layout(&self) -> Layout {
+        placement::layout(&self.loaded.theme, self.scale())
     }
 
     pub fn state(&self) -> NotchState {
         let scale = self.scale();
-        let layout = placement::layout(&self.loaded.theme, scale);
+        let layout = self.layout();
         NotchState {
             theme: self.loaded.theme.clone(),
             scale,
@@ -53,7 +69,7 @@ impl NotchRuntime {
 
     /// Troca as preferências e salva. Uma falha ao salvar não impede o app de
     /// seguir; a escolha só não é lembrada na próxima abertura.
-    fn update_prefs(&mut self, prefs: Preferences) {
+    pub fn update_prefs(&mut self, prefs: Preferences) {
         if prefs == self.prefs {
             return;
         }
@@ -101,17 +117,62 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         loaded,
         prefs,
         config_dir,
+        live_scale: None,
     }
 }
 
-/// Cria a janela na posição padrão e a mostra se a preferência `visible`
-/// estiver ligada (FR-001, FR-004).
-pub fn create<R: Runtime>(
-    app: &AppHandle<R>,
-    state: &NotchState,
-    visible: bool,
-) -> tauri::Result<()> {
-    let size = state.window_size;
+fn monitor_info(m: &Monitor) -> MonitorInfo {
+    let (pos, size) = (m.position(), m.size());
+    let work = m.work_area();
+    MonitorInfo {
+        name: m.name().cloned(),
+        rect: MonitorRect {
+            x: pos.x,
+            y: pos.y,
+            width: size.width,
+            height: size.height,
+        },
+        work: MonitorRect {
+            x: work.position.x,
+            y: work.position.y,
+            width: work.size.width,
+            height: work.size.height,
+        },
+        scale: m.scale_factor(),
+    }
+}
+
+/// Monitores conectados e o índice da tela principal.
+fn monitors<R: Runtime>(window: &WebviewWindow<R>) -> (Vec<MonitorInfo>, usize) {
+    let list: Vec<MonitorInfo> = window
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .map(monitor_info)
+        .collect();
+    let primary = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|p| monitor_info(&p))
+        .and_then(|p| list.iter().position(|m| m.rect == p.rect))
+        .unwrap_or(0);
+    (list, primary)
+}
+
+/// Cria a janela na posição salva (ou na padrão) e a mostra se a preferência
+/// `visible` estiver ligada (FR-001, FR-004, FR-008, FR-009).
+pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let (layout, saved, visible) = {
+        let runtime = app.state::<Mutex<NotchRuntime>>();
+        let runtime = runtime.lock().unwrap();
+        (
+            runtime.layout(),
+            runtime.prefs.position.clone(),
+            runtime.prefs.visible,
+        )
+    };
+    let size = layout.window_size;
     let window = WebviewWindowBuilder::new(app, NOTCH_LABEL, WebviewUrl::App("index.html".into()))
         .title("AI Notch")
         .inner_size(size.width, size.height)
@@ -126,20 +187,19 @@ pub fn create<R: Runtime>(
         .visible(false)
         .build()?;
 
-    if let Some(monitor) = window.primary_monitor()? {
-        let area = monitor.work_area();
-        let scale = monitor.scale_factor();
-        let physical = LogicalSize::new(size.width, size.height).to_physical::<f64>(scale);
-        let (x, y) = placement::default_window_origin(
-            area.position.x,
-            area.position.y,
-            area.size.width,
-            physical.width,
-            state.margin,
-            scale,
-        );
+    let (list, primary) = monitors(&window);
+    if let Some((x, y)) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) {
         window.set_position(PhysicalPosition::new(x, y))?;
     }
+    let handle = app.clone();
+    window.on_window_event(move |event| {
+        if matches!(
+            event,
+            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
+        ) {
+            schedule_settle(&handle);
+        }
+    });
     request_low_memory(&window);
     if visible {
         window.show()?;
@@ -197,6 +257,135 @@ pub fn is_visible<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.try_state::<Mutex<NotchRuntime>>()
         .map(|rt| rt.lock().unwrap().prefs.visible)
         .unwrap_or(true)
+}
+
+/// Agenda o ajuste para 300 ms depois do último movimento da janela.
+fn schedule_settle<R: Runtime>(app: &AppHandle<R>) {
+    let generation = MOVE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(MOVE_SETTLE_DELAY).await;
+        if MOVE_GENERATION.load(Ordering::SeqCst) == generation {
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || settle(&handle));
+        }
+    });
+}
+
+/// Fim do arraste (ou mudança de escala do monitor): ajusta a pílula para
+/// dentro do monitor mais próximo e salva a posição (FR-007, FR-008, FR-017).
+fn settle<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
+        return;
+    };
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return;
+    };
+    let layout = {
+        let runtime = runtime.lock().unwrap();
+        // Durante o arraste da borda, quem posiciona é o `set_scale`.
+        if runtime.live_scale.is_some() {
+            return;
+        }
+        runtime.layout()
+    };
+    let Ok(origin) = window.outer_position() else {
+        return;
+    };
+    let (list, _) = monitors(&window);
+    let Some((clamped, position)) =
+        placement::settle_after_move((origin.x, origin.y), &layout, &list)
+    else {
+        return;
+    };
+    if clamped != (origin.x, origin.y) {
+        let _ = window.set_position(PhysicalPosition::new(clamped.0, clamped.1));
+    }
+    let mut runtime = runtime.lock().unwrap();
+    let prefs = Preferences {
+        position: Some(position),
+        ..runtime.prefs.clone()
+    };
+    runtime.update_prefs(prefs);
+}
+
+/// Resposta de `set_scale` (contracts/ipc.md).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct ScaleResult {
+    pub scale: f64,
+}
+
+#[tauri::command]
+pub fn set_scale<R: Runtime>(app: AppHandle<R>, scale: f64, commit: bool) -> ScaleResult {
+    ScaleResult {
+        scale: apply_scale(&app, scale, commit),
+    }
+}
+
+/// Troca o tamanho do notch mantendo o centro (FR-010, FR-011). Com
+/// `commit`, ajusta à tela e salva; sem, só redimensiona (arraste da borda).
+pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> f64 {
+    let scale = placement::clamp_scale(scale);
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return scale;
+    };
+    let (old_layout, state) = {
+        let mut runtime = runtime.lock().unwrap();
+        let old = runtime.layout();
+        runtime.live_scale = Some(scale);
+        (old, runtime.state())
+    };
+    let new_layout = placement::layout(&state.theme, scale);
+    let monitor_scale = window.scale_factor().unwrap_or(1.0);
+    let old_size = placement::physical_window_size(&old_layout, monitor_scale);
+    let new_size = placement::physical_window_size(&new_layout, monitor_scale);
+    let origin = window
+        .outer_position()
+        .map(|p| (p.x, p.y))
+        .unwrap_or_default();
+    let mut target = placement::keep_center(origin, old_size, new_size);
+    let mut position = None;
+    if commit {
+        let (list, _) = monitors(&window);
+        let rounded = (target.0.round() as i32, target.1.round() as i32);
+        if let Some((clamped, pos)) = placement::settle_after_move(rounded, &new_layout, &list) {
+            target = (clamped.0 as f64, clamped.1 as f64);
+            position = Some(pos);
+        }
+    }
+    let _ = window.set_size(LogicalSize::new(
+        new_layout.window_size.width,
+        new_layout.window_size.height,
+    ));
+    let _ = window.set_position(PhysicalPosition::new(
+        target.0.round() as i32,
+        target.1.round() as i32,
+    ));
+    if commit {
+        let mut runtime = runtime.lock().unwrap();
+        runtime.live_scale = None;
+        let prefs = Preferences {
+            scale,
+            position: position.or_else(|| runtime.prefs.position.clone()),
+            ..runtime.prefs.clone()
+        };
+        runtime.update_prefs(prefs);
+    }
+    let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+    if commit {
+        tray::refresh(app);
+    }
+    scale
+}
+
+/// Escala salva, para o submenu "Tamanho".
+pub fn current_scale<R: Runtime>(app: &AppHandle<R>) -> f64 {
+    app.try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().prefs.clamped_scale())
+        .unwrap_or(1.0)
 }
 
 /// Mitigação 1 do gate de memória (research.md R6): pede ao WebView2 o nível
@@ -293,6 +482,7 @@ mod tests {
             },
             prefs: Preferences::default(),
             config_dir: Some(dir.clone()),
+            live_scale: None,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -317,6 +507,7 @@ mod tests {
                 ..Default::default()
             },
             config_dir: None,
+            live_scale: None,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);

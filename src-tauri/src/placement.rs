@@ -3,6 +3,7 @@
 
 use serde::Serialize;
 
+use crate::preferences::{MAX_SCALE, MIN_SCALE, MonitorRect, Position};
 use crate::theme::Theme;
 
 /// Margem mínima em volta da pílula: é a alça para redimensionar pela borda.
@@ -82,6 +83,166 @@ pub fn layout(theme: &Theme, scale: f64) -> Layout {
         },
         margin,
     }
+}
+
+/// Um monitor como o Windows informa, em px físicos.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MonitorInfo {
+    pub name: Option<String>,
+    /// Retângulo inteiro do monitor; identifica o monitor quando o nome muda.
+    pub rect: MonitorRect,
+    /// Área útil: o monitor menos a barra de tarefas.
+    pub work: MonitorRect,
+    /// Escala de exibição do Windows (1,0 = 100%).
+    pub scale: f64,
+}
+
+/// Tamanho físico da janela num monitor com a escala dada.
+pub fn physical_window_size(layout: &Layout, monitor_scale: f64) -> (f64, f64) {
+    (
+        layout.window_size.width * monitor_scale,
+        layout.window_size.height * monitor_scale,
+    )
+}
+
+fn clamp_axis(pill_start: f64, pill_len: f64, area_start: f64, area_len: f64) -> f64 {
+    let max = area_start + area_len - pill_len;
+    if max < area_start {
+        area_start
+    } else {
+        pill_start.clamp(area_start, max)
+    }
+}
+
+/// Ajusta o canto da janela para a pílula ficar inteira na área útil do
+/// monitor (FR-007). A margem transparente pode ficar para fora.
+pub fn clamp_origin(origin: (f64, f64), layout: &Layout, monitor: &MonitorInfo) -> (i32, i32) {
+    let s = monitor.scale;
+    let margin = layout.margin * s;
+    let (pill_w, pill_h) = (layout.pill.width * s, layout.pill.height * s);
+    let w = &monitor.work;
+    let x = clamp_axis(origin.0 + margin, pill_w, w.x as f64, w.width as f64) - margin;
+    let y = clamp_axis(origin.1 + margin, pill_h, w.y as f64, w.height as f64) - margin;
+    (x.round() as i32, y.round() as i32)
+}
+
+/// Monitor salvo: primeiro pelo nome; se o nome mudou, pelo mesmo retângulo.
+pub fn find_saved_monitor(position: &Position, monitors: &[MonitorInfo]) -> Option<usize> {
+    position
+        .monitor_name
+        .as_ref()
+        .and_then(|name| monitors.iter().position(|m| m.name.as_ref() == Some(name)))
+        .or_else(|| {
+            monitors
+                .iter()
+                .position(|m| m.rect == position.monitor_rect)
+        })
+}
+
+/// Onde a janela abre (data-model.md, Decisão de posição): na posição salva,
+/// como fração da área útil do monitor salvo, ou no padrão da tela principal.
+pub fn decide_origin(
+    saved: Option<&Position>,
+    monitors: &[MonitorInfo],
+    primary: usize,
+    layout: &Layout,
+) -> Option<(i32, i32)> {
+    let found = saved.and_then(|p| find_saved_monitor(p, monitors).map(|i| (p, i)));
+    match found {
+        Some((position, index)) => {
+            let m = &monitors[index];
+            let (win_w, win_h) = physical_window_size(layout, m.scale);
+            let cx = m.work.x as f64 + position.fx.clamp(0.0, 1.0) * m.work.width as f64;
+            let cy = m.work.y as f64 + position.fy.clamp(0.0, 1.0) * m.work.height as f64;
+            Some(clamp_origin(
+                (cx - win_w / 2.0, cy - win_h / 2.0),
+                layout,
+                m,
+            ))
+        }
+        None => {
+            let m = monitors.get(primary).or_else(|| monitors.first())?;
+            let (win_w, _) = physical_window_size(layout, m.scale);
+            Some(default_window_origin(
+                m.work.x,
+                m.work.y,
+                m.work.width,
+                win_w,
+                layout.margin,
+                m.scale,
+            ))
+        }
+    }
+}
+
+fn distance_to_rect(px: f64, py: f64, r: &MonitorRect) -> f64 {
+    let dx = (r.x as f64 - px)
+        .max(px - (r.x as f64 + r.width as f64))
+        .max(0.0);
+    let dy = (r.y as f64 - py)
+        .max(py - (r.y as f64 + r.height as f64))
+        .max(0.0);
+    (dx * dx + dy * dy).sqrt()
+}
+
+/// Monitor que contém o ponto ou, se nenhum contém, o mais próximo.
+pub fn monitor_for_point(px: f64, py: f64, monitors: &[MonitorInfo]) -> Option<usize> {
+    (0..monitors.len()).min_by(|&a, &b| {
+        distance_to_rect(px, py, &monitors[a].rect).total_cmp(&distance_to_rect(
+            px,
+            py,
+            &monitors[b].rect,
+        ))
+    })
+}
+
+/// Depois de um arraste: ajusta a janela para dentro do monitor onde está o
+/// centro (ou do mais próximo) e devolve o canto corrigido e a posição a salvar.
+pub fn settle_after_move(
+    origin: (i32, i32),
+    layout: &Layout,
+    monitors: &[MonitorInfo],
+) -> Option<((i32, i32), Position)> {
+    // Escala de partida: a do monitor sob o canto, só para achar o centro.
+    let first = monitor_for_point(origin.0 as f64, origin.1 as f64, monitors)?;
+    let (w0, h0) = physical_window_size(layout, monitors[first].scale);
+    let center = (origin.0 as f64 + w0 / 2.0, origin.1 as f64 + h0 / 2.0);
+    let index = monitor_for_point(center.0, center.1, monitors)?;
+    let m = &monitors[index];
+    let (win_w, win_h) = physical_window_size(layout, m.scale);
+    let clamped = clamp_origin((center.0 - win_w / 2.0, center.1 - win_h / 2.0), layout, m);
+    let cx = clamped.0 as f64 + win_w / 2.0;
+    let cy = clamped.1 as f64 + win_h / 2.0;
+    let position = Position {
+        monitor_name: m.name.clone(),
+        monitor_rect: m.rect,
+        fx: ((cx - m.work.x as f64) / m.work.width.max(1) as f64).clamp(0.0, 1.0),
+        fy: ((cy - m.work.y as f64) / m.work.height.max(1) as f64).clamp(0.0, 1.0),
+    };
+    Some((clamped, position))
+}
+
+/// Escala do notch dentro de 50% a 200%, arredondada a 0,01 (FR-010).
+pub fn clamp_scale(scale: f64) -> f64 {
+    if !scale.is_finite() {
+        return 1.0;
+    }
+    (scale.clamp(MIN_SCALE, MAX_SCALE) * 100.0).round() / 100.0
+}
+
+/// Um passo de 10% pelo menu, contado em décimos para não acumular erro de
+/// arredondamento (1,0 → 1,1 → 1,2).
+pub fn step_scale(scale: f64, steps: i32) -> f64 {
+    let tenths = (clamp_scale(scale) * 10.0).round() as i32 + steps;
+    clamp_scale(tenths as f64 / 10.0)
+}
+
+/// Novo canto da janela para manter o centro ao trocar de tamanho.
+pub fn keep_center(origin: (i32, i32), old_size: (f64, f64), new_size: (f64, f64)) -> (f64, f64) {
+    (
+        origin.0 as f64 + (old_size.0 - new_size.0) / 2.0,
+        origin.1 as f64 + (old_size.1 - new_size.1) / 2.0,
+    )
 }
 
 #[cfg(test)]
@@ -164,5 +325,178 @@ mod tests {
         assert_eq!(layout.pill.radius, 27.0);
         assert_eq!(layout.margin, 10.0);
         assert_eq!(layout.window_size.width, 320.0);
+    }
+
+    fn rect(x: i32, y: i32, width: u32, height: u32) -> MonitorRect {
+        MonitorRect {
+            x,
+            y,
+            width,
+            height,
+        }
+    }
+
+    /// Tela principal 1920x1080 a 100% (barra embaixo, 48 px) e, à direita,
+    /// um monitor 2560x1440 a 150%.
+    fn monitors() -> Vec<MonitorInfo> {
+        vec![
+            MonitorInfo {
+                name: Some("\\\\.\\DISPLAY1".into()),
+                rect: rect(0, 0, 1920, 1080),
+                work: rect(0, 0, 1920, 1032),
+                scale: 1.0,
+            },
+            MonitorInfo {
+                name: Some("\\\\.\\DISPLAY2".into()),
+                rect: rect(1920, 0, 2560, 1440),
+                work: rect(1920, 0, 2560, 1392),
+                scale: 1.5,
+            },
+        ]
+    }
+
+    fn saved(name: &str, r: MonitorRect, fx: f64, fy: f64) -> Position {
+        Position {
+            monitor_name: Some(name.into()),
+            monitor_rect: r,
+            fx,
+            fy,
+        }
+    }
+
+    fn base_layout() -> Layout {
+        layout(&default_theme(), 1.0)
+    }
+
+    #[test]
+    fn saved_monitor_found_by_name() {
+        let ms = monitors();
+        let p = saved("\\\\.\\DISPLAY2", rect(1920, 0, 2560, 1440), 0.5, 0.5);
+        // Centro = (1920 + 1280, 696); janela 220x56 a 150% = 330x84.
+        assert_eq!(
+            decide_origin(Some(&p), &ms, 0, &base_layout()),
+            Some((3035, 654))
+        );
+    }
+
+    #[test]
+    fn renamed_monitor_found_by_rect() {
+        let ms = monitors();
+        let p = saved("outro-nome", rect(1920, 0, 2560, 1440), 0.5, 0.5);
+        assert_eq!(find_saved_monitor(&p, &ms), Some(1));
+    }
+
+    #[test]
+    fn missing_monitor_falls_back_to_default() {
+        let ms = monitors();
+        let p = saved("sumiu", rect(5000, 0, 800, 600), 0.5, 0.5);
+        assert_eq!(
+            decide_origin(Some(&p), &ms, 0, &base_layout()),
+            decide_origin(None, &ms, 0, &base_layout())
+        );
+        assert_eq!(decide_origin(None, &ms, 0, &base_layout()), Some((850, -2)));
+    }
+
+    #[test]
+    fn fraction_survives_a_resolution_change() {
+        let p = saved("\\\\.\\DISPLAY1", rect(0, 0, 1920, 1080), 0.25, 0.5);
+        let mut ms = monitors();
+        ms[0].rect = rect(0, 0, 1280, 720);
+        ms[0].work = rect(0, 0, 1280, 672);
+        // Centro em 25% da largura nova: x = 320; janela 220 → canto 210.
+        let (x, y) = decide_origin(Some(&p), &ms, 0, &base_layout()).unwrap();
+        assert_eq!((x, y), (210, 308));
+    }
+
+    #[test]
+    fn pill_partly_outside_is_pulled_in() {
+        let ms = monitors();
+        let l = base_layout();
+        // Arrastada para além da borda esquerda e de baixo da tela principal.
+        let ((x, y), _) = settle_after_move((-150, 1050), &l, &ms).unwrap();
+        // A pílula (margem 10) fica encostada na borda: canto = -10.
+        assert_eq!(x, -10);
+        assert_eq!(y + 10 + 36, 1032);
+    }
+
+    #[test]
+    fn dropped_outside_every_monitor_goes_to_the_nearest() {
+        let ms = monitors();
+        let ((x, _), pos) = settle_after_move((5000, 200), &base_layout(), &ms).unwrap();
+        assert_eq!(pos.monitor_name.as_deref(), Some("\\\\.\\DISPLAY2"));
+        // Pílula de 300 px físicos encostada na borda direita (1920 + 2560).
+        assert_eq!(x + 15 + 300, 4480);
+    }
+
+    #[test]
+    fn mixed_scales_use_the_scale_of_the_right_monitor() {
+        let ms = monitors();
+        let l = base_layout();
+        assert_eq!(physical_window_size(&l, ms[0].scale), (220.0, 56.0));
+        assert_eq!(physical_window_size(&l, ms[1].scale), (330.0, 84.0));
+        let (_, pos) = settle_after_move((3000, 600), &l, &ms).unwrap();
+        assert_eq!(pos.monitor_rect, ms[1].rect);
+    }
+
+    #[test]
+    fn save_then_load_returns_the_same_place() {
+        let ms = monitors();
+        let l = base_layout();
+        for origin in [(400, 300), (2500, 900), (100, 20)] {
+            let (settled, pos) = settle_after_move(origin, &l, &ms).unwrap();
+            assert_eq!(decide_origin(Some(&pos), &ms, 0, &l), Some(settled));
+        }
+    }
+
+    #[test]
+    fn scale_change_keeps_the_pill_inside_the_work_area() {
+        // T025a: a escala do monitor vai de 1,0 para 1,25 com o notch no canto.
+        let mut ms = monitors();
+        let l = base_layout();
+        let (_, pos) = settle_after_move((1690, 970), &l, &ms).unwrap();
+        ms[0].scale = 1.25;
+        let (w, h) = physical_window_size(&l, 1.25);
+        assert_eq!((w, h), (275.0, 70.0));
+        let (x, y) = decide_origin(Some(&pos), &ms, 0, &l).unwrap();
+        let margin = l.margin * 1.25;
+        // Meio pixel de arredondamento é aceito.
+        assert!(x as f64 + margin + 250.0 <= 1920.5, "{x}");
+        assert!(y as f64 + margin + 45.0 <= 1032.5, "{y}");
+    }
+
+    #[test]
+    fn scale_limits_steps_and_rounding() {
+        assert_eq!(clamp_scale(3.0), 2.0);
+        assert_eq!(clamp_scale(0.1), 0.5);
+        assert_eq!(clamp_scale(1.234), 1.23);
+        assert_eq!(clamp_scale(f64::NAN), 1.0);
+        let mut s = 1.0;
+        let mut seen = vec![];
+        for _ in 0..3 {
+            s = step_scale(s, 1);
+            seen.push(s);
+        }
+        assert_eq!(seen, vec![1.1, 1.2, 1.3]);
+        assert_eq!(step_scale(2.0, 1), 2.0);
+        assert_eq!(step_scale(0.5, -1), 0.5);
+        assert_eq!(step_scale(1.23, -1), 1.1);
+    }
+
+    #[test]
+    fn resizing_keeps_the_center() {
+        assert_eq!(
+            keep_center((100, 100), (220.0, 56.0), (330.0, 84.0)),
+            (45.0, 86.0)
+        );
+    }
+
+    #[test]
+    fn growing_near_the_edge_is_pulled_back_inside() {
+        let ms = monitors();
+        let big = layout(&default_theme(), 2.0);
+        // Pílula de 400 px junto à borda direita da tela principal.
+        let origin = keep_center((1690, 500), (220.0, 56.0), physical_window_size(&big, 1.0));
+        let (x, _) = clamp_origin(origin, &big, &ms[0]);
+        assert_eq!(x + 10 + 400, 1920);
     }
 }
