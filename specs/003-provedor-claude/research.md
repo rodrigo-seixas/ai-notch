@@ -65,3 +65,9 @@ Fatos do provedor (credencial, endpoint, resposta) estão em [pesquisa-provedor.
 - Sem login, o arquivo é relido a cada 30 s, mas só grava e registra quando o resultado muda.
 - O card é medido de novo quando o conteúdo muda com ele aberto, e fecha quando o mouse vai para a área transparente da janela ampliada.
 - **Limitação conhecida**: um card mais alto que o espaço livre acima e abaixo da pílula abre embaixo e pode passar da borda. Com no máximo 4 ou 5 janelas, o card tem cerca de 300 px, então só acontece em telas muito baixas.
+
+## R11. Teste no Windows do v0.3.0 (27/12/2026)
+
+- **Resultado do Rodrigo**: o instalador avança sozinho (ok) e o percentual do anel bate com o `/usage` (ok). O teste de dado antigo (Cenário C) fica para 27/12.
+- **Quadro fantasma ao abrir o card**: a gravação de tela mostra, num único quadro, a pílula deslocada uns 40 px para a esquerda antes de o card aparecer. A causa é que, para centralizar o card de 280 px sob a pílula de 200 px, a janela andava para a esquerda e para cima, e o Windows mostra a janela no lugar novo um quadro antes de a página redesenhar a pílula na posição nova. **Decisão**: a janela só cresce para baixo. O canto de cima e a esquerda não mudam, e o card nunca é mais largo que a janela fechada (no tema padrão, 220 px), centralizado sob a pílula. A largura do tema passa a ser um máximo. **Limitação conhecida**: quando o card abre acima (pílula perto da borda de baixo), a janela ainda precisa subir. Isso fica para a spec 004, junto com o notch em qualquer borda.
+- **Memória**: o Rodrigo mediu 64 MB, acima da meta de 50 MB. **Mitigação aplicada**: ao fechar o card, o nível de memória do WebView2 volta ao normal e desce de novo para o baixo, porque ele só libera memória nessa passagem. A medição com o card fechado, com o card aberto e 30 s depois de fechar diz se isso basta.

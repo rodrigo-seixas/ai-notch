@@ -556,6 +556,7 @@ pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
             open.closed_origin.1,
         ));
     }
+    request_low_memory(&window);
 }
 
 /// Escala salva, para o submenu "Tamanho".
@@ -568,11 +569,16 @@ pub fn current_scale<R: Runtime>(app: &AppHandle<R>) -> f64 {
 /// Mitigação 1 do gate de memória (research.md R6): pede ao WebView2 o nível
 /// de memória baixo, porque o notch passa quase todo o tempo parado. Se o
 /// runtime do WebView2 for antigo e não tiver a interface, segue sem o ajuste.
+///
+/// O WebView2 só libera memória na passagem para o nível baixo; por isso,
+/// depois de o card fechar, o nível volta ao normal e desce de novo (spec 003,
+/// research.md R11), devolvendo o que a abertura do card ocupou.
 #[cfg(windows)]
 fn request_low_memory<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.with_webview(|webview| {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, ICoreWebView2_19,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19,
         };
         use windows_core::Interface;
 
@@ -583,6 +589,8 @@ fn request_low_memory<R: Runtime>(window: &WebviewWindow<R>) {
                 return;
             };
             if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ =
+                    core19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
                 let _ =
                     core19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
             }

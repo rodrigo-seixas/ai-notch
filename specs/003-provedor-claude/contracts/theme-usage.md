@@ -19,7 +19,7 @@ Aditiva ao [formato do tema versão 1](../../002-notch-base/contracts/theme-form
 
 - Cores no formato `#RRGGBB` ou `#RRGGBBAA`.
 - `warningAt` e `criticalAt` entre 1 e 100, com `warningAt < criticalAt`.
-- `staleOpacity` entre 0,2 e 1; `ringWidth` entre 1 e 8; `card.width` entre 200 e 480; `card.cornerRadius` entre 0 e 24.
+- `staleOpacity` entre 0,2 e 1; `ringWidth` entre 1 e 8; `card.width` entre 200 e 480; `card.cornerRadius` entre 0 e 24. `card.width` é a largura máxima: o card nunca fica mais largo que a janela fechada do notch, para a janela só crescer para baixo ao abrir (research.md R11).
 - Contraste: `normal`, `warning` e `critical` contra `colors.background` do notch, pelo menos 3:1; `card.text` contra `card.background`, pelo menos 4,5:1; `card.muted` contra `card.background`, pelo menos 4,5:1. Abaixo disso: tema aplicado e aviso de contraste baixo (spec 002, FR-015).
 
 ## Variáveis CSS
@@ -30,6 +30,6 @@ Aditiva ao [formato do tema versão 1](../../002-notch-base/contracts/theme-form
 | `staleOpacity` | `--ring-stale-opacity` |
 | `ringWidth × scale` | `--ring-width` |
 | `card.background` / `text` / `muted` | `--card-bg` / `--card-fg` / `--card-muted` |
-| `card.width × scale` / `cornerRadius × scale` | `--card-width` / `--card-radius` |
+| menor entre `card.width × scale` e a largura da janela fechada (aberto: a largura decidida pelo Rust) / `cornerRadius × scale` | `--card-width` / `--card-radius` |
 
 `warningAt` e `criticalAt` não viram CSS: o frontend lê os limites de `theme.usage` (que já chega no `NotchState`) e escolhe a variável da faixa.

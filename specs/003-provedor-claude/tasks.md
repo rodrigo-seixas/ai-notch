@@ -116,3 +116,10 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 1. Fundação e estados primeiro (Fases 2 e 3): é o que o princípio II exige e o que mais pode dar errado.
 2. Anel (Fase 4) e card (Fase 5) em cima do retrato já testado.
 3. Tudo num único PR, como o Rodrigo pediu, com o instalador do CI para o teste com a conta real.
+
+## Ajustes do teste no Windows (27/12/2026)
+
+- [x] T026 Card abre sem quadro fantasma: janela só cresce para baixo e card limitado à largura da janela fechada em `src-tauri/src/placement.rs`, `src-tauri/src/notch_window.rs` e `src/notch/themeToCss.ts` (research.md R11)
+- [x] T027 Nível de memória do WebView2 renovado ao fechar o card em `src-tauri/src/notch_window.rs` (research.md R11)
+- [ ] T028 Rodrigo: Cenário C do `quickstart.md` (dado antigo, sem rede por mais de 15 min), pendente para 27/12
+- [ ] T029 Rodrigo: medir a memória com o card fechado, aberto e 30 s depois de fechar
