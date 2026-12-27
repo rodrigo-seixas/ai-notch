@@ -44,7 +44,7 @@ describe("card de detalhes", () => {
 
   it("janela sem reinício diz que não foi informado", () => {
     const el = card({
-      windows: [{ id: "five_hour", label: "Sessão atual (5 h)", percent: 10, resetsAt: null }],
+      windows: [{ id: "five_hour", label: "Sessão atual (5 h)", percent: 10, resetsAt: null, expired: false }],
     });
     expect(el.textContent).toContain("reinício não informado");
   });
@@ -59,5 +59,31 @@ describe("card de detalhes", () => {
     const text = card().textContent ?? "";
     expect(text).not.toMatch(/@/);
     expect(text).not.toMatch(/sk-ant/);
+  });
+
+  it("login vencido: janelas antigas esmaecidas, — na que reiniciou e o que fazer", () => {
+    const el = card({
+      status: "needsAuth",
+      fetchedAt: NOW - 2 * 60 * 60_000,
+      windows: [
+        {
+          id: "five_hour",
+          label: "Sessão atual (5 h)",
+          percent: 37,
+          resetsAt: NOW - 60_000,
+          expired: true,
+        },
+        { id: "seven_day", label: "Semana", percent: 12, resetsAt: NOW + 3 * 86_400_000, expired: false },
+      ],
+    });
+    expect(el.querySelector(".usage-card__list--dimmed")).not.toBeNull();
+    const rows = el.querySelectorAll(".usage-card__row");
+    expect(rows[0].querySelector(".usage-card__percent")!.textContent).toBe("—");
+    expect(rows[0].textContent).toContain("reiniciou às");
+    expect(rows[0].querySelector("[role=progressbar]")!.getAttribute("aria-valuetext")).toBe(
+      "sem dado atual",
+    );
+    expect(rows[1].querySelector(".usage-card__percent")!.textContent).toBe("12%");
+    expect(el.textContent).toContain("Lido há 2 h. Abra o Claude Code para atualizar.");
   });
 });

@@ -23,6 +23,8 @@ describe("textos de consumo", () => {
     expect(age(NOW - 20_000, NOW)).toBe("agora");
     expect(age(NOW - 3 * MIN, NOW)).toBe("3 min");
     expect(age(NOW - 125 * MIN, NOW)).toBe("2 h");
+    expect(age(NOW - 47 * 60 * MIN, NOW)).toBe("47 h");
+    expect(age(NOW - 72 * 60 * MIN, NOW)).toBe("3 d");
   });
 
   it("reinício relativo e absoluto, passado, nulo e acima de 24 h", () => {
@@ -58,12 +60,18 @@ describe("textos de consumo", () => {
     expect(footerText(stale, NOW)).toBe("Dado de 20 min atrás: não consegui atualizar");
     expect(settingsLine(stale, NOW)).toBe("Claude: dado antigo (20 min)");
 
-    const auth = s({ status: "needsAuth", ring: null });
+    // Login vencido sem nenhuma leitura guardada: só a mensagem.
+    const auth = s({ status: "needsAuth", ring: null, windows: [], fetchedAt: null });
     expect(notchText(auth)).toBe("Login");
     expect(footerText(auth, NOW)).toBe(
       "Login do Claude expirado. Abra o Claude Code para entrar de novo.",
     );
     expect(settingsLine(auth, NOW)).toBe("Claude: login expirado");
+
+    // Com a última leitura (v0.3.1): idade do dado e o que fazer.
+    const authOld = s({ status: "needsAuth", fetchedAt: NOW - 3 * 60 * MIN });
+    expect(footerText(authOld, NOW)).toBe("Lido há 3 h. Abra o Claude Code para atualizar.");
+    expect(settingsLine(authOld, NOW)).toBe("Claude: login expirado (dado de 3 h)");
 
     const backoff = s({ status: "backoff", retryAt: NOW + 20 * MIN });
     expect(footerText(backoff, NOW)).toBe(

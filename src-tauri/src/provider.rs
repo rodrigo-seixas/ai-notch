@@ -45,6 +45,10 @@ pub struct UsageWindow {
     pub label: String,
     pub percent: f64,
     pub resets_at: Option<i64>,
+    /// A janela já reiniciou depois da leitura: o percentual não vale mais e
+    /// aparece como "—". Calculado no retrato; nunca vem do servidor.
+    #[serde(default, skip_deserializing)]
+    pub expired: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -83,6 +87,8 @@ pub enum Outcome {
 pub struct Ring {
     pub label: String,
     pub percent: f64,
+    /// Ver `UsageWindow::expired`.
+    pub expired: bool,
 }
 
 /// Retrato para o frontend (contracts/provider-snapshot.md).
@@ -239,30 +245,39 @@ impl ProviderMachine {
             Base::NotConnected => (ProviderStatus::None, Some(NoneReason::NotConnected)),
             Base::NothingMeasured => (ProviderStatus::None, Some(NoneReason::NothingMeasured)),
         };
-        // Leitura só onde ela ainda diz algo: em `needsAuth`, `error` e
-        // `none`, o card mostra só a mensagem (FR-009).
+        // Leitura só onde ela ainda diz algo. Com o login vencido, a última
+        // leitura continua visível, esmaecida (v0.3.1, research.md R12); em
+        // `error` e `none`, o card mostra só a mensagem (FR-009).
         let reading = match status {
-            ProviderStatus::Ok | ProviderStatus::Stale | ProviderStatus::Backoff => {
-                self.reading.as_ref()
-            }
+            ProviderStatus::Ok
+            | ProviderStatus::Stale
+            | ProviderStatus::Backoff
+            | ProviderStatus::NeedsAuth => self.reading.as_ref(),
             _ => None,
         };
-        // O anel só aparece quando há leitura e o estado não é de login.
-        let ring = match status {
-            ProviderStatus::Ok | ProviderStatus::Stale | ProviderStatus::Backoff => {
-                reading.and_then(|r| r.ring_window()).map(|w| Ring {
-                    label: w.label.clone(),
-                    percent: w.percent,
-                })
-            }
-            _ => None,
-        };
+        let expired = |w: &UsageWindow| w.resets_at.is_some_and(|t| t <= now);
+        let ring = reading.and_then(|r| r.ring_window()).map(|w| Ring {
+            label: w.label.clone(),
+            percent: w.percent,
+            expired: expired(w),
+        });
+        let windows = reading
+            .map(|r| {
+                r.windows
+                    .iter()
+                    .map(|w| UsageWindow {
+                        expired: expired(w),
+                        ..w.clone()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         ProviderSnapshot {
             provider: self.provider,
             status,
             none_reason,
             ring,
-            windows: reading.map(|r| r.windows.clone()).unwrap_or_default(),
+            windows,
             plan: reading.and_then(|r| r.plan.clone()),
             fetched_at: reading.map(|r| r.fetched_at),
             retry_at: if status == ProviderStatus::Backoff {
@@ -335,12 +350,14 @@ mod tests {
                     label: "Sessão atual (5 h)".into(),
                     percent: 37.0,
                     resets_at: Some(at + 60 * MINUTE_MS),
+                    expired: false,
                 },
                 UsageWindow {
                     id: "seven_day".into(),
                     label: "Semana".into(),
                     percent: 12.0,
                     resets_at: None,
+                    expired: false,
                 },
             ],
         }
@@ -373,7 +390,8 @@ mod tests {
             s.ring,
             Some(Ring {
                 label: "Sessão atual (5 h)".into(),
-                percent: 37.0
+                percent: 37.0,
+                expired: false
             })
         );
         assert_eq!(s.plan.as_deref(), Some("Plano Max"));
@@ -401,15 +419,44 @@ mod tests {
     }
 
     #[test]
-    fn auth_failure_is_needs_auth_without_ring() {
+    fn auth_failure_keeps_the_last_reading_until_each_window_resets() {
         let mut m = fresh();
         m.finish(T0, Outcome::Read(reading(T0)));
         m.finish(T0 + MIN_INTERVAL_MS, Outcome::AuthFailed);
         let s = m.snapshot(T0 + MIN_INTERVAL_MS);
         assert_eq!(s.status, ProviderStatus::NeedsAuth);
-        assert_eq!(s.ring, None);
-        // O card não mostra janelas antigas como se fossem atuais.
+        // Último percentual, com a idade do dado (v0.3.1).
+        let ring = s.ring.expect("anel com a última leitura");
+        assert_eq!((ring.percent, ring.expired), (37.0, false));
+        assert_eq!(s.fetched_at, Some(T0));
+        assert_eq!(s.windows.len(), 2);
+        assert!(s.windows.iter().all(|w| !w.expired));
+
+        // Passou o reinício da janela de 5 h: o número antigo não vale mais.
+        let later = m.snapshot(T0 + 60 * MINUTE_MS);
+        assert!(later.ring.unwrap().expired);
+        assert!(later.windows[0].expired);
+        // Sem horário de reinício, a janela continua valendo.
+        assert!(!later.windows[1].expired);
+    }
+
+    #[test]
+    fn auth_failure_without_reading_has_no_ring() {
+        let mut m = fresh();
+        m.finish(T0, Outcome::AuthFailed);
+        let s = m.snapshot(T0);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        assert_eq!(s.ring, None, "dado ausente nunca vira 0%");
         assert!(s.windows.is_empty());
+    }
+
+    #[test]
+    fn expired_window_is_marked_also_with_a_stale_reading() {
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        let s = m.snapshot(T0 + 61 * MINUTE_MS);
+        assert_eq!(s.status, ProviderStatus::Stale);
+        assert!(s.ring.unwrap().expired);
     }
 
     #[test]
@@ -476,6 +523,7 @@ mod tests {
             label: "Semana (Opus)".into(),
             percent: 4.0,
             resets_at: None,
+            expired: false,
         }];
         assert_eq!(r.ring_window().unwrap().id, "seven_day_opus");
     }
@@ -604,5 +652,46 @@ mod tests {
         }
         assert_eq!(json["status"], "ok");
         assert_eq!(json["windows"][0]["resetsAt"], T0 + 60 * MINUTE_MS);
+        assert_eq!(json["windows"][0]["expired"], false);
+        assert_eq!(json["ring"]["expired"], false);
+        let later = serde_json::to_value(m.snapshot(T0 + 60 * MINUTE_MS)).unwrap();
+        assert_eq!(later["ring"]["expired"], true);
+    }
+
+    #[test]
+    fn reopened_needs_auth_keeps_the_last_reading_and_recomputes_expiry() {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-provider-auth-{}", std::process::id()));
+        let path = dir.join("claude.json");
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        m.finish(T0 + MIN_INTERVAL_MS, Outcome::AuthFailed);
+        store_saved(&path, &m.saved()).unwrap();
+        let reopened = ProviderMachine::new("claude", load_saved(&path));
+        let s = reopened.snapshot(T0 + 2 * MIN_INTERVAL_MS);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        assert_eq!(s.ring.as_ref().map(|r| r.percent), Some(37.0));
+        assert_eq!(s.windows.len(), 2);
+        assert!(reopened.snapshot(T0 + 60 * MINUTE_MS).ring.unwrap().expired);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn state_saved_by_v0_3_0_without_expired_still_loads() {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-provider-old-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("claude.json");
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        let mut json = serde_json::to_value(m.saved()).unwrap();
+        for w in json["reading"]["windows"].as_array_mut().unwrap() {
+            w.as_object_mut().unwrap().remove("expired");
+        }
+        fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+        let reopened = ProviderMachine::new("claude", load_saved(&path));
+        assert_eq!(reopened.snapshot(T0).status, ProviderStatus::Ok);
+        assert_eq!(reopened.snapshot(T0).windows.len(), 2);
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

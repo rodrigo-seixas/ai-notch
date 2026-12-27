@@ -20,6 +20,12 @@ O Claude não tem uma API pública de consumo para assinantes. O dado vem de um 
 
 - P: O que acontece quando o login do Claude Code expira? O Rodrigo usa o Claude Code pelo terminal (CLI) neste Windows? → R: Sim, usa o CLI, que mantém o login em dia. O app só lê e, com o login expirado, mostra "Abra o Claude Code para entrar de novo"; renovar por conta própria fica para uma spec futura, se fizer falta no uso.
 
+### Sessão 2026-12-27
+
+- **Correção da premissa acima**: o Rodrigo usa o Claude 90% do tempo no app de desktop (e um pouco no celular), não no terminal. O login do Claude Code vence em poucas horas sem uso do CLI, então o login vencido é o caso comum, não a exceção. Confirmado no Windows em 27/12: AI Notch e CodeNotch ficaram sem dado até o Claude Code ser aberto. Detalhes e alternativas em research.md R12.
+- P: Com o login vencido, o que o notch mostra? → R (v0.3.1): o último percentual, esmaecido, com um "!" no lugar de "Login". Quando passa o horário de reinício de uma janela (5 h ou semanal), o número dela vira "—". O card mostra as janelas antigas esmaecidas e "Lido há X h. Abra o Claude Code para atualizar."
+- P: O AI Notch pode ter um login próprio do Claude? → R: Não. Os termos do Claude Code não permitem que apps de terceiros ofereçam login do Claude.ai nem guardem credenciais ou tokens de sessão (research.md R12).
+
 ## Cenários de Usuário e Testes *(obrigatório)*
 
 ### História de Usuário 1 - Ver o consumo do Claude no anel (Prioridade: P1)
@@ -69,7 +75,7 @@ Quando o app não consegue ler o consumo, o notch diz isso em vez de mostrar um 
 **Cenários de Aceitação**:
 
 1. **Dado** nenhuma leitura bem-sucedida há mais de 15 minutos, mas com uma leitura antiga guardada, **Quando** o notch é desenhado, **Então** o anel aparece esmaecido com o último percentual, e o card diz "Dado de N min atrás: não consegui atualizar" (estado `stale`).
-2. **Dado** o login expirado no arquivo do Claude Code, ou uma resposta 401 ou 403, **Quando** o app tenta ler, **Então** o notch mostra um ícone de alerta no lugar do anel e o card diz "Login do Claude expirado. Abra o Claude Code para entrar de novo." (estado `needsAuth`). Um token já vencido nunca é enviado.
+2. **Dado** o login expirado no arquivo do Claude Code, ou uma resposta 401 ou 403, **Quando** o app tenta ler, **Então** o notch mostra o último percentual esmaecido com um ícone de alerta, e o card mostra as janelas antigas esmaecidas e "Lido há X h. Abra o Claude Code para atualizar." (estado `needsAuth`, v0.3.1). Sem nenhuma leitura guardada, o notch mostra só o alerta e "Login", e o card diz "Login do Claude expirado. Abra o Claude Code para entrar de novo." Uma janela cujo horário de reinício já passou mostra "—" no lugar do número. Um token já vencido nunca é enviado.
 3. **Dado** uma resposta 429 com `Retry-After`, **Quando** o app recebe a resposta, **Então** ele não tenta de novo antes do prazo, mesmo se for reaberto, e o card diz "O Claude pediu para esperar. Nova tentativa às HH:MM." (estado `backoff`). Se houver leitura anterior, o anel continua com ela, esmaecido.
 4. **Dado** falha de rede, tempo esgotado, erro 5xx ou resposta que não dá para entender, **Quando** não há leitura anterior, **Então** o notch mostra o estado de erro com o texto "Sem dados" e o card explica "Não consegui ler o consumo do Claude. Nova tentativa em 5 min." (estado `error`). Com leitura anterior, vale o cenário 1.
 5. **Dado** que não existe login do Claude Code no computador (arquivo ausente ou sem login do Claude), **Quando** o app abre, **Então** o notch mostra "Claude não conectado" e o card explica "Entre no Claude Code para ver seu consumo aqui." (estado `none`), sem tentar acessar a internet.
@@ -131,7 +137,7 @@ Ao terminar a instalação, o instalador vai direto para a tela final ("Concluin
 |---|---|---|---|
 | `ok` | última leitura bem-sucedida há até 15 min | anel com percentual e cor da faixa | janelas com reinício e "Lido há N min" |
 | `stale` | última leitura com sucesso há mais de 15 min, ou falha com leitura anterior guardada | anel esmaecido com o último percentual | "Dado de N min atrás: não consegui atualizar" |
-| `needsAuth` | login ausente de token válido, vencido, de outro emissor, ou resposta 401/403 | ícone de alerta | "Login do Claude expirado. Abra o Claude Code para entrar de novo." |
+| `needsAuth` | login ausente de token válido, vencido, de outro emissor, ou resposta 401/403 | último percentual esmaecido + ícone de alerta ("—" depois do reinício da janela); sem leitura, ícone de alerta + "Login" | "Lido há X h. Abra o Claude Code para atualizar."; sem leitura, "Login do Claude expirado. Abra o Claude Code para entrar de novo." |
 | `backoff` | 429 até o fim do `Retry-After` | último anel esmaecido, ou ícone de espera | "O Claude pediu para esperar. Nova tentativa às HH:MM." |
 | `error` | falha de rede, tempo esgotado, 5xx ou resposta ilegível, sem leitura anterior | "Sem dados" | "Não consegui ler o consumo do Claude. Nova tentativa em 5 min." |
 | `none` | Claude Code sem login neste computador, ou resposta sem nenhuma janela medida | "Claude não conectado" ou "Sem medição" | explicação do caso, sem tentar ler se não há login |

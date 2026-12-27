@@ -66,6 +66,7 @@ pub fn parse(body: &[u8], fetched_at: i64, plan: Option<String>) -> Outcome {
                 label,
                 percent: (percent * 10.0).round() / 10.0,
                 resets_at,
+                expired: false,
             })
         })
         .collect();
