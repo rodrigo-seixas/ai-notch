@@ -100,7 +100,10 @@ body,
   stroke: var(--ring-critical);
 }
 
-.ring--dimmed {
+/* Dado antigo: esmaece só o traço; o percentual em texto continua com o
+   contraste do tema (princípios III e V). */
+.ring--dimmed .ring__track,
+.ring--dimmed .ring__value {
   opacity: var(--ring-stale-opacity);
 }
 
@@ -158,7 +161,7 @@ body,
   padding: 0;
 }
 
-.usage-card__list--dimmed {
+.usage-card__list--dimmed .usage-card__bar {
   opacity: var(--ring-stale-opacity);
 }
 

@@ -20,6 +20,12 @@ export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
   const [actionError, setActionError] = useState(false);
+  // A idade na linha do Claude ("lido há 3 min") anda a cada 30 s.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
   // Conta as mudanças: uma leitura antiga não sobrescreve um evento mais novo.
   const revision = useRef(0);
 
@@ -126,7 +132,7 @@ export function Settings({ api }: { api: SettingsApi }) {
       <section aria-labelledby="sec-providers">
         <h2 id="sec-providers">Provedores</h2>
         <p className="row" role="status">
-          {settingsLine(view.claude, Date.now())}
+          {settingsLine(view.claude, now)}
         </p>
       </section>
 

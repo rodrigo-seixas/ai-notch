@@ -43,6 +43,15 @@ const pointer = (type: string, target: Element) =>
   target.dispatchEvent(new MouseEvent(type, { bubbles: true, button: 0, clientX: 110, clientY: 28 }));
 
 describe("abrir e fechar o card (spec 003, história 2)", () => {
+  it("passar o mouse na área transparente da janela ampliada fecha o card", async () => {
+    const el = await render();
+    await act(async () => pointer("pointerover", el.querySelector(".notch-hover")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    expect(cardCalls().at(-1)).toEqual(["set_card_open", expect.objectContaining({ open: false })]);
+  });
+
   it("abre depois de o mouse parar na pílula e fecha ao sair da janela", async () => {
     const el = await render();
     const hover = el.querySelector(".notch-hover")!;

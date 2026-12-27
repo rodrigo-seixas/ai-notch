@@ -53,3 +53,15 @@ Fatos do provedor (credencial, endpoint, resposta) estão em [pesquisa-provedor.
 
 - **Decisão**: `response.rs` desserializa com `serde` campos opcionais e ignora desconhecidos; janelas conhecidas ganham nome em português ("Sessão atual (5 h)", "Semana", "Semana (Opus)", "Semana (Sonnet)"); qualquer outra chave `seven_day_*` com `utilization` vira "Semana ({nome})". Janela com `utilization` ausente ou `null` é descartada. Nenhuma janela: estado `none` ("Sem medição").
 - **Motivo**: FR-007, FR-009, caso de borda "formato mudou".
+
+## R10. Ajustes da revisão de QA (26/12/2026)
+
+- O texto do percentual não esmaece em `stale` e `backoff`: só o traço do anel e as barras (contraste do texto preservado).
+- Antes da primeira tentativa, o retrato é `null` e o notch mostra "AI Notch", em vez de um `error` que não aconteceu.
+- O estado é guardado junto com a leitura, para reabrir no mesmo estado (por exemplo, `needsAuth` não volta como `ok`).
+- Em `needsAuth`, `error` e `none`, o card mostra só a mensagem, sem janelas antigas.
+- `Retry-After` limitado a 24 h; uma última tentativa "no futuro" (relógio corrigido para trás) libera a próxima na hora.
+- Resposta sem nenhuma janela reconhecível é falha de formato, não "sem medição".
+- Sem login, o arquivo é relido a cada 30 s, mas só grava e registra quando o resultado muda.
+- O card é medido de novo quando o conteúdo muda com ele aberto, e fecha quando o mouse vai para a área transparente da janela ampliada.
+- **Limitação conhecida**: um card mais alto que o espaço livre acima e abaixo da pílula abre embaixo e pode passar da borda. Com no máximo 4 ou 5 janelas, o card tem cerca de 300 px, então só acontece em telas muito baixas.

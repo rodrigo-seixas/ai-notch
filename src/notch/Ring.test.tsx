@@ -73,6 +73,12 @@ describe("notch com estados", () => {
     expect(notch({ status: "error", ring: null }).textContent).toContain("Sem dados");
   });
 
+  it("backoff sem leitura diz que está aguardando, sem 0%", () => {
+    const el = notch({ status: "backoff", ring: null, windows: [] });
+    expect(el.textContent).toContain("Aguardando");
+    expect(el.querySelector(".ring")).toBeNull();
+  });
+
   it("stale e backoff com leitura mostram o anel esmaecido", () => {
     expect(notch({ status: "stale" }).querySelector(".ring--dimmed")).not.toBeNull();
     expect(notch({ status: "backoff" }).querySelector(".ring--dimmed")).not.toBeNull();

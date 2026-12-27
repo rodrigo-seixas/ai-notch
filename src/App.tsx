@@ -30,6 +30,7 @@ function App() {
   const [now, setNow] = useState(() => Date.now());
   const cardRef = useRef<HTMLElement | null>(null);
   const cardTimer = useRef<number | null>(null);
+  const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
 
   useEffect(() => {
     const apply = (next: NotchState) => {
@@ -56,6 +57,14 @@ function App() {
 
   const cardOpen = state?.card != null;
 
+  // Conteúdo novo com o card aberto (por exemplo, de erro para quatro
+  // janelas): mede de novo e ajusta a janela, para o card não sair cortado.
+  const cardOpenRef = useRef(false);
+  cardOpenRef.current = cardOpen;
+  useEffect(() => {
+    if (cardOpenRef.current) void setCardRef.current(true);
+  }, [snapshot]);
+
   // Com o card aberto, os textos relativos ("há 3 min") andam a cada 30 s.
   // Fechado, não há timer nenhum (princípio IV).
   useEffect(() => {
@@ -78,7 +87,7 @@ function App() {
     }
   };
 
-  const setCard = (open: boolean): Promise<void> => {
+  function setCard(open: boolean): Promise<void> {
     const height = cardRef.current?.offsetHeight ?? 0;
     return invoke<NotchState>("set_card_open", { open, height })
       .then((next) => {
@@ -86,7 +95,8 @@ function App() {
         setState(next);
       })
       .catch(() => undefined);
-  };
+  }
+  setCardRef.current = setCard;
 
   // Mouse parado na pílula: abre o card depois de um instante (FR-013).
   const onPillEnter = () => {
@@ -132,6 +142,12 @@ function App() {
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    // Na área transparente da janela ampliada (fora da pílula e do card):
+    // fecha o card e devolve os cliques ao app de baixo.
+    if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {
+      void setCard(false);
+      return;
+    }
     if (!resize.current && !press.current) {
       // Cursor de redimensionar só nas pontas (FR-023).
       setOverEdge(classifyPress(event.clientX, state.pill) === "resize");

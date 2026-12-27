@@ -28,6 +28,9 @@ const LOG_MAX_BYTES: u64 = 64 * 1024;
 pub struct ClaudeRuntime {
     pub machine: ProviderMachine,
     dir: Option<PathBuf>,
+    /// Último resultado registrado: sem login, o arquivo é relido a cada
+    /// 30 s, mas só grava e registra quando o resultado muda.
+    last_logged: Option<String>,
 }
 
 impl ClaudeRuntime {
@@ -70,6 +73,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> ClaudeRuntime {
     ClaudeRuntime {
         machine: ProviderMachine::new(PROVIDER_ID, saved),
         dir,
+        last_logged: None,
     }
 }
 
@@ -87,6 +91,19 @@ fn describe(outcome: &Outcome, status: Option<u16>) -> String {
     format!("{kind} http={code}")
 }
 
+/// Resultado de um login que não pode ser usado. Nenhum desses casos vai
+/// para a rede: só um login válido chega ao `client::fetch` (FR-003).
+pub fn outcome_for_login_error(error: &LoginError) -> Outcome {
+    match error {
+        // Sem login: Claude não conectado.
+        LoginError::Missing => Outcome::NoLogin,
+        // Vencido ou de outro emissor: nunca é enviado.
+        LoginError::Expired | LoginError::WrongIssuer => Outcome::AuthFailed,
+        // Arquivo pela metade: tenta de novo depois, sem virar `needsAuth`.
+        LoginError::Unreadable => Outcome::Failed,
+    }
+}
+
 /// Uma tentativa: lê o login e, se ele for válido, consulta o consumo.
 async fn attempt(version: &str) -> (Outcome, Option<u16>) {
     let now = client::now_ms();
@@ -95,19 +112,19 @@ async fn attempt(version: &str) -> (Outcome, Option<u16>) {
     };
     match credentials::read(&path, now) {
         Ok(login) => client::fetch(&login, version).await,
-        // Sem login: nada vai para a rede.
-        Err(LoginError::Missing) => (Outcome::NoLogin, None),
-        // Vencido ou de outro emissor: nunca é enviado (FR-003).
-        Err(LoginError::Expired | LoginError::WrongIssuer) => (Outcome::AuthFailed, None),
-        // Arquivo pela metade: tenta de novo depois, sem virar `needsAuth`.
-        Err(LoginError::Unreadable) => (Outcome::Failed, None),
+        Err(error) => (outcome_for_login_error(&error), None),
     }
 }
 
+/// Retrato atual; `None` antes da primeira tentativa (o notch mostra o nome
+/// do app em vez de um erro que não aconteceu).
 fn snapshot_of<R: Runtime>(app: &AppHandle<R>) -> Option<ProviderSnapshot> {
     let rt = app.try_state::<Mutex<ClaudeRuntime>>()?;
-    let snap = rt.lock().unwrap().machine.snapshot(client::now_ms());
-    Some(snap)
+    let rt = rt.lock().unwrap();
+    if rt.machine.is_starting() {
+        return None;
+    }
+    Some(rt.machine.snapshot(client::now_ms()))
 }
 
 fn emit<R: Runtime>(app: &AppHandle<R>, snapshot: &ProviderSnapshot) {
@@ -140,9 +157,16 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                 if let Some(rt) = app.try_state::<Mutex<ClaudeRuntime>>() {
                     let mut rt = rt.lock().unwrap();
                     let now = client::now_ms();
-                    rt.log_attempt(now, &describe(&outcome, status));
+                    let line = describe(&outcome, status);
+                    // Sem login não houve requisição: só registra se mudou.
+                    let changed = rt.last_logged.as_deref() != Some(line.as_str());
+                    let requested = outcome != Outcome::NoLogin;
                     rt.machine.finish(now, outcome);
-                    rt.save();
+                    if requested || changed {
+                        rt.log_attempt(now, &line);
+                        rt.save();
+                        rt.last_logged = Some(line);
+                    }
                 }
             }
             // Avisa quando muda, inclusive por envelhecimento (ok → stale).
@@ -157,9 +181,11 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
+/// `null` antes da primeira tentativa (contracts/provider-snapshot.md).
 #[tauri::command]
-pub fn get_provider_snapshot(runtime: State<'_, Mutex<ClaudeRuntime>>) -> ProviderSnapshot {
-    runtime.lock().unwrap().machine.snapshot(client::now_ms())
+pub fn get_provider_snapshot(runtime: State<'_, Mutex<ClaudeRuntime>>) -> Option<ProviderSnapshot> {
+    let rt = runtime.lock().unwrap();
+    (!rt.machine.is_starting()).then(|| rt.machine.snapshot(client::now_ms()))
 }
 
 /// Linha da tela de Configurações (FR-017).
@@ -170,6 +196,26 @@ pub fn current_snapshot<R: Runtime>(app: &AppHandle<R>) -> Option<ProviderSnapsh
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unusable_login_never_reaches_the_network() {
+        assert_eq!(
+            outcome_for_login_error(&LoginError::Missing),
+            Outcome::NoLogin
+        );
+        assert_eq!(
+            outcome_for_login_error(&LoginError::Expired),
+            Outcome::AuthFailed
+        );
+        assert_eq!(
+            outcome_for_login_error(&LoginError::WrongIssuer),
+            Outcome::AuthFailed
+        );
+        assert_eq!(
+            outcome_for_login_error(&LoginError::Unreadable),
+            Outcome::Failed
+        );
+    }
 
     #[test]
     fn log_line_never_carries_account_data() {

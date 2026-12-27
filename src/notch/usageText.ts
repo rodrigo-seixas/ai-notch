@@ -63,6 +63,8 @@ export function notchText(s: ProviderSnapshot): string {
       return "Login";
     case "error":
       return "Sem dados";
+    case "backoff":
+      return s.ring ? percentText(s.ring.percent) : "Aguardando";
     case "none":
       return s.noneReason === "nothingMeasured" ? "Sem medição" : "Claude não conectado";
     default:

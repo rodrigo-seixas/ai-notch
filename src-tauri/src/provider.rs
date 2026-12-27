@@ -17,6 +17,8 @@ pub const MIN_INTERVAL_MS: i64 = 5 * MINUTE_MS;
 pub const STALE_AFTER_MS: i64 = 15 * MINUTE_MS;
 /// Espera depois de um 429 sem `Retry-After` válido.
 pub const DEFAULT_BACKOFF_MS: i64 = 15 * MINUTE_MS;
+/// Maior espera aceita: protege contra `Retry-After` absurdo e relógio errado.
+pub const MAX_BACKOFF_MS: i64 = 24 * 60 * MINUTE_MS;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -98,16 +100,20 @@ pub struct ProviderSnapshot {
     pub next_attempt_at: Option<i64>,
 }
 
-/// Estado que muda com as tentativas (sem o "envelhecimento", calculado no retrato).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Base {
+/// Estado que muda com as tentativas (sem o "envelhecimento", calculado no
+/// retrato). É guardado em disco para reabrir no mesmo estado.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Base {
+    #[default]
     /// Ainda não houve tentativa nesta execução nem leitura guardada.
     Starting,
     Ok,
     Failed,
     NeedsAuth,
     Backoff,
-    None(NoneReason),
+    NotConnected,
+    NothingMeasured,
 }
 
 /// Máquina pura do provedor (data-model.md, `ProviderMachine`).
@@ -122,12 +128,10 @@ pub struct ProviderMachine {
 
 impl ProviderMachine {
     pub fn new(provider: &'static str, saved: Saved) -> Self {
-        let base = if saved.retry_at.is_some() {
-            Base::Backoff
-        } else if saved.reading.is_some() {
-            Base::Ok
-        } else {
-            Base::Starting
+        let base = match saved.base {
+            Base::Starting if saved.retry_at.is_some() => Base::Backoff,
+            Base::Starting if saved.reading.is_some() => Base::Ok,
+            base => base,
         };
         Self {
             provider,
@@ -138,16 +142,30 @@ impl ProviderMachine {
         }
     }
 
-    /// Momento da próxima tentativa permitida.
-    pub fn next_attempt_at(&self) -> i64 {
-        let after_interval = self.last_attempt.map_or(0, |t| t + MIN_INTERVAL_MS);
-        after_interval.max(self.retry_at.unwrap_or(0))
+    /// Momento da próxima tentativa permitida. Horários no futuro distante
+    /// (relógio corrigido para trás) não travam as leituras: uma última
+    /// tentativa no futuro libera a próxima já, e a espera no máximo como 24 h.
+    pub fn next_attempt_at(&self, now: i64) -> i64 {
+        let after_interval = self.last_attempt.map_or(0, |t| {
+            // Tentativa "no futuro": o relógio voltou; pode tentar já.
+            if t > now { now } else { t + MIN_INTERVAL_MS }
+        });
+        let retry = self
+            .retry_at
+            .filter(|&t| t <= now + MAX_BACKOFF_MS)
+            .unwrap_or(0);
+        after_interval.max(retry)
+    }
+
+    /// Ainda não houve nenhuma tentativa nem estado guardado.
+    pub fn is_starting(&self) -> bool {
+        self.base == Base::Starting
     }
 
     /// Pode tentar agora? Nunca antes de 5 min da última tentativa nem antes
     /// do fim do `Retry-After` (FR-005, FR-006).
     pub fn should_attempt(&self, now: i64) -> bool {
-        now >= self.next_attempt_at()
+        now >= self.next_attempt_at(now)
     }
 
     /// Registra o resultado de uma tentativa (tabela de transições do data-model.md).
@@ -163,12 +181,12 @@ impl ProviderMachine {
                 self.retry_at = None;
             }
             Outcome::NothingMeasured => {
-                self.base = Base::None(NoneReason::NothingMeasured);
+                self.base = Base::NothingMeasured;
                 self.reading = None;
                 self.retry_at = None;
             }
             Outcome::NoLogin => {
-                self.base = Base::None(NoneReason::NotConnected);
+                self.base = Base::NotConnected;
                 self.reading = None;
                 self.retry_at = None;
             }
@@ -179,7 +197,7 @@ impl ProviderMachine {
             Outcome::RateLimited(retry_after) => {
                 let wait = retry_after
                     .unwrap_or(DEFAULT_BACKOFF_MS)
-                    .max(MIN_INTERVAL_MS);
+                    .clamp(MIN_INTERVAL_MS, MAX_BACKOFF_MS);
                 self.base = Base::Backoff;
                 self.retry_at = Some(now + wait);
             }
@@ -207,7 +225,10 @@ impl ProviderMachine {
             }
             Base::NeedsAuth => (ProviderStatus::NeedsAuth, None),
             Base::Backoff => {
-                if self.retry_at.is_some_and(|t| now < t) {
+                if self
+                    .retry_at
+                    .is_some_and(|t| now < t && t <= now + MAX_BACKOFF_MS)
+                {
                     (ProviderStatus::Backoff, None)
                 } else if self.reading.is_some() {
                     (ProviderStatus::Stale, None)
@@ -215,11 +236,16 @@ impl ProviderMachine {
                     (ProviderStatus::Error, None)
                 }
             }
-            Base::None(reason) => (ProviderStatus::None, Some(reason)),
+            Base::NotConnected => (ProviderStatus::None, Some(NoneReason::NotConnected)),
+            Base::NothingMeasured => (ProviderStatus::None, Some(NoneReason::NothingMeasured)),
         };
+        // Leitura só onde ela ainda diz algo: em `needsAuth`, `error` e
+        // `none`, o card mostra só a mensagem (FR-009).
         let reading = match status {
-            ProviderStatus::None => None,
-            _ => self.reading.as_ref(),
+            ProviderStatus::Ok | ProviderStatus::Stale | ProviderStatus::Backoff => {
+                self.reading.as_ref()
+            }
+            _ => None,
         };
         // O anel só aparece quando há leitura e o estado não é de login.
         let ring = match status {
@@ -244,13 +270,14 @@ impl ProviderMachine {
             } else {
                 None
             },
-            next_attempt_at: Some(self.next_attempt_at()),
+            next_attempt_at: Some(self.next_attempt_at(now)),
         }
     }
 
     pub fn saved(&self) -> Saved {
         Saved {
             version: 1,
+            base: self.base,
             last_attempt: self.last_attempt,
             retry_at: self.retry_at,
             reading: self.reading.clone(),
@@ -264,6 +291,8 @@ impl ProviderMachine {
 pub struct Saved {
     #[serde(default)]
     pub version: u32,
+    #[serde(default)]
+    pub base: Base,
     #[serde(default)]
     pub last_attempt: Option<i64>,
     #[serde(default)]
@@ -379,8 +408,8 @@ mod tests {
         let s = m.snapshot(T0 + MIN_INTERVAL_MS);
         assert_eq!(s.status, ProviderStatus::NeedsAuth);
         assert_eq!(s.ring, None);
-        // A leitura antiga fica para o card dizer a idade.
-        assert_eq!(s.fetched_at, Some(T0));
+        // O card não mostra janelas antigas como se fossem atuais.
+        assert!(s.windows.is_empty());
     }
 
     #[test]
@@ -479,6 +508,68 @@ mod tests {
             );
         }
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_state_survives_reopening() {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-provider-all-{}", std::process::id()));
+        let path = dir.join("claude.json");
+        let cases: Vec<(Vec<Outcome>, ProviderStatus)> = vec![
+            (vec![Outcome::Read(reading(T0))], ProviderStatus::Ok),
+            (
+                vec![Outcome::Read(reading(T0)), Outcome::AuthFailed],
+                ProviderStatus::NeedsAuth,
+            ),
+            (vec![Outcome::NothingMeasured], ProviderStatus::None),
+            (vec![Outcome::NoLogin], ProviderStatus::None),
+            (vec![Outcome::Failed], ProviderStatus::Error),
+            (
+                vec![Outcome::Read(reading(T0)), Outcome::Failed],
+                ProviderStatus::Stale,
+            ),
+        ];
+        for (outcomes, expected) in cases {
+            let mut m = fresh();
+            for o in outcomes {
+                m.finish(T0, o);
+            }
+            store_saved(&path, &m.saved()).unwrap();
+            let reopened = ProviderMachine::new("claude", load_saved(&path));
+            assert_eq!(reopened.snapshot(T0 + MINUTE_MS).status, expected);
+        }
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn clock_in_the_past_or_huge_retry_after_never_lock_readings() {
+        let mut m = fresh();
+        m.finish(T0, Outcome::RateLimited(Some(10 * 24 * 60 * MINUTE_MS)));
+        assert_eq!(m.snapshot(T0).retry_at, Some(T0 + MAX_BACKOFF_MS));
+        assert!(m.should_attempt(T0 + MAX_BACKOFF_MS));
+
+        // Relógio voltou 3 dias depois de uma tentativa: não espera 3 dias.
+        let mut back = fresh();
+        back.finish(T0, Outcome::Failed);
+        let earlier = T0 - 3 * 24 * 60 * MINUTE_MS;
+        assert!(back.should_attempt(earlier));
+        back.finish(earlier, Outcome::Failed);
+        assert!(!back.should_attempt(earlier + MINUTE_MS));
+
+        // `retry_at` guardado no futuro distante é ignorado.
+        let saved = Saved {
+            retry_at: Some(T0 + 30 * 24 * 60 * MINUTE_MS),
+            ..Saved::default()
+        };
+        assert!(ProviderMachine::new("claude", saved).should_attempt(T0));
+    }
+
+    #[test]
+    fn starting_is_reported_until_the_first_attempt() {
+        let mut m = fresh();
+        assert!(m.is_starting());
+        m.finish(T0, Outcome::Failed);
+        assert!(!m.is_starting());
     }
 
     #[test]

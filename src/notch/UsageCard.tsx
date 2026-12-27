@@ -17,6 +17,7 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
   ref,
 ) {
   const windows = cardWindows(snapshot);
+  // Dado antigo: as barras esmaecem; os textos mantêm o contraste.
   const dimmed = snapshot.status === "stale" || snapshot.status === "backoff";
   return (
     <section

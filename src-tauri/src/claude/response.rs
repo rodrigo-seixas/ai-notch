@@ -70,7 +70,19 @@ pub fn parse(body: &[u8], fetched_at: i64, plan: Option<String>) -> Outcome {
         })
         .collect();
     if windows.is_empty() {
-        return Outcome::NothingMeasured;
+        // Janelas conhecidas presentes e todas vazias: o Claude não mediu
+        // nada. Sem nenhuma janela reconhecível (campos renomeados, tipo
+        // mudou), é mudança de formato: falha, não "sem medição".
+        let known: Vec<&Value> = map
+            .iter()
+            .filter(|(id, _)| *id == "five_hour" || id.starts_with("seven_day"))
+            .map(|(_, v)| v)
+            .collect();
+        return if !known.is_empty() && known.iter().all(|v| v.is_null()) {
+            Outcome::NothingMeasured
+        } else {
+            Outcome::Failed
+        };
     }
     windows.sort_by(|a, b| order(&a.id).cmp(&order(&b.id)));
     Outcome::Read(Reading {
@@ -160,6 +172,16 @@ mod tests {
         let r = read("usage-campo-desconhecido.json");
         let labels: Vec<_> = r.windows.iter().map(|w| w.label.as_str()).collect();
         assert_eq!(labels, ["Sessão atual (5 h)", "Semana (Cowork)"]);
+    }
+
+    #[test]
+    fn changed_format_is_a_failure_not_nothing_measured() {
+        assert_eq!(parse(br#"{"algo":1}"#, NOW, None), Outcome::Failed);
+        assert_eq!(
+            parse(br#"{"five_hour":{"utilization":"37"}}"#, NOW, None),
+            Outcome::Failed
+        );
+        assert_eq!(parse(b"{}", NOW, None), Outcome::Failed);
     }
 
     #[test]
