@@ -92,8 +92,8 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 ## Fase 7: Integração real e polimento
 
 - [x] T021 Revisar comentários e `contracts/` com o que foi implementado; registrar decisões novas em research.md
-- [ ] T022 `/security-review` sobre o diff (credenciais) e aplicar o que for real (SC-006)
-- [ ] T023 Revisão do subagente `qa-engineer` sobre o diff e a cobertura dos critérios
+- [x] T022 `/security-review` sobre o diff (credenciais) e aplicar o que for real (SC-006)
+- [x] T023 Revisão do subagente `qa-engineer` sobre o diff e a cobertura dos critérios
 - [ ] T024 Abrir o PR com o instalador e pedir ao Rodrigo os Cenários A a E do quickstart, com a conta real (SC-001, SC-003, SC-004)
 - [x] T025 Subir a versão para `0.3.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles no mesmo PR; depois do merge, o Rodrigo publica pelo Run workflow
 
