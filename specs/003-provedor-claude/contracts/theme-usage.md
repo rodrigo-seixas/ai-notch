@@ -1,0 +1,35 @@
+# Contrato: seção `usage` do tema
+
+Aditiva ao [formato do tema versão 1](../../002-notch-base/contracts/theme-format.md): temas sem a seção continuam válidos e usam os valores do tema padrão. Seção presente com valor inválido: o tema todo é inválido (mesma regra da spec 002).
+
+## Valores do tema padrão
+
+```json
+"usage": {
+  "colors": { "normal": "#4ADE80", "warning": "#FBBF24", "critical": "#F87171", "track": "#FFFFFF26" },
+  "staleOpacity": 0.45,
+  "warningAt": 70,
+  "criticalAt": 90,
+  "ringWidth": 3,
+  "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 280, "cornerRadius": 12 }
+}
+```
+
+## Validação
+
+- Cores no formato `#RRGGBB` ou `#RRGGBBAA`.
+- `warningAt` e `criticalAt` entre 1 e 100, com `warningAt < criticalAt`.
+- `staleOpacity` entre 0,2 e 1; `ringWidth` entre 1 e 8; `card.width` entre 200 e 480; `card.cornerRadius` entre 0 e 24.
+- Contraste: `normal`, `warning` e `critical` contra `colors.background` do notch, pelo menos 3:1; `card.text` contra `card.background`, pelo menos 4,5:1; `card.muted` contra `card.background`, pelo menos 4,5:1. Abaixo disso: tema aplicado e aviso de contraste baixo (spec 002, FR-015).
+
+## Variáveis CSS
+
+| Campo | Variável |
+|---|---|
+| `colors.normal` / `warning` / `critical` / `track` | `--ring-normal` / `--ring-warning` / `--ring-critical` / `--ring-track` |
+| `staleOpacity` | `--ring-stale-opacity` |
+| `ringWidth × scale` | `--ring-width` |
+| `card.background` / `text` / `muted` | `--card-bg` / `--card-fg` / `--card-muted` |
+| `card.width × scale` / `cornerRadius × scale` | `--card-width` / `--card-radius` |
+
+`warningAt` e `criticalAt` não viram CSS: o Rust manda a faixa já decidida no `NotchState` (`thresholds`) e o frontend escolhe a variável.

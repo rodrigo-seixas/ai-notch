@@ -13,7 +13,7 @@
 
 ## Completude dos requisitos
 
-- [ ] Nenhum marcador [NEEDS CLARIFICATION] restante (1 pendente: login expirado para quem só usa o Claude Desktop)
+- [x] Nenhum marcador [NEEDS CLARIFICATION] restante (resolvido em 26/12/2026: o Rodrigo usa o CLI)
 - [x] Requisitos testáveis e sem ambiguidade
 - [x] Critérios de sucesso mensuráveis
 - [x] Critérios de sucesso sem detalhes de tecnologia

@@ -1,0 +1,55 @@
+# Pesquisa técnica: Consumo do Claude no notch
+
+Fatos do provedor (credencial, endpoint, resposta) estão em [pesquisa-provedor.md](pesquisa-provedor.md). Aqui ficam as decisões de implementação.
+
+## R1. Onde mora o token
+
+- **Decisão**: o token é lido, validado e usado só no Rust, dentro de uma única função de leitura, e descartado em seguida. O frontend recebe apenas o retrato (`Snapshot`) do [contrato](contracts/provider-snapshot.md).
+- **Motivo**: princípio I. Um WebView pode ter extensões de depuração, logs de console e eventos; manter o token fora dele elimina toda uma classe de vazamento.
+- **Alternativas**: `tauri-plugin-http` chamado do frontend (exigiria o token no JavaScript: rejeitado).
+
+## R2. Cliente HTTP
+
+- **Decisão**: `reqwest` 0.13 direto no Rust, com `rustls`, tempo limite de 15 s, sem redirecionamento (`redirect::Policy::none()`) e com o host fixo `api.anthropic.com` (FR-004). Cabeçalhos: `Authorization: Bearer`, `anthropic-beta: oauth-2025-04-20`, `User-Agent: ai-notch/<versão>`.
+- **Motivo**: já é dependência do updater (mesma versão), então não aumenta o instalador. Sem redirecionamento, uma resposta 3xx nunca leva o token para outro host.
+- **Alternativas**: `ureq` (outra biblioteca no binário: rejeitado); `tauri-plugin-http` (R1).
+
+## R3. Validação do emissor e da validade
+
+- **Decisão**: só envia se `accessToken` começar com `sk-ant-oat` e `expiresAt` estiver pelo menos 60 s no futuro. Sem isso: `needsAuth` e nenhuma requisição.
+- **Motivo**: FR-003. O prefixo é o formato do token OAuth da Anthropic usado pelo Claude Code; 60 s de folga evitam mandar um token que vence no caminho.
+- **Risco**: se a Anthropic mudar o prefixo, o app passa a mostrar `needsAuth` para todo mundo (falha segura, visível). Fica registrado como hipótese em pesquisa-provedor.md.
+
+## R4. Agendamento, intervalo mínimo e `Retry-After`
+
+- **Decisão**: máquina pura `ProviderMachine` com relógio injetado, como a `UpdateMachine` da spec 001. Regras: tentativa ao abrir (se o `backoff` guardado já venceu e a última tentativa foi há 5 min ou mais); depois a cada 5 min; 429 com `Retry-After` vira `retry_at = max(agora + Retry-After, agora + 5 min)`, gravado em disco; sem `Retry-After`, 15 min. A última tentativa também é gravada, para reabrir o app não furar os 5 min.
+- **Motivo**: FR-005, FR-006, SC-005; o mesmo desenho já testado na spec 001.
+- **Suspensão do Windows**: o laço usa `tokio::time::sleep` em fatias de 30 s comparando com o relógio de parede, para acordar logo depois que o computador volta (história 1, cenário 4).
+
+## R5. Card de detalhes na mesma janela
+
+- **Decisão**: ao entrar o mouse na pílula, o frontend pede `set_card_open(true)`; o Rust amplia a janela do notch para caber pílula + card (abaixo da pílula, ou acima se não couber; deslocado para dentro da área útil se passar da lateral) e devolve o layout; ao sair da janela, `set_card_open(false)` volta ao tamanho da pílula. Um atraso de 150 ms ao entrar evita abrir o card de passagem.
+- **Motivo**: uma segunda janela custaria outro WebView (a tela de Configurações mediu +24 MB aberta) e levaria mais de 300 ms para nascer (SC-003). Ampliar a janela existente é instantâneo e não muda a memória.
+- **Cuidados**: com o card aberto, o arraste continua pela pílula; a posição salva continua sendo a da pílula (o card não entra no `settle`); o cálculo do lado do card é função pura em `placement.rs`, testada.
+- **Alternativas**: janela do card criada no início e escondida (memória fixa maior: rejeitado); tooltip nativo (sem formatação nem barras: rejeitado).
+
+## R6. Datas
+
+- **Decisão**: `time` 0.3 (já presente) com `parsing` e `formatting` para `resets_at` (RFC 3339) e `Retry-After` em HTTP-date; `Retry-After` em segundos é um inteiro simples. O Rust manda ao frontend horários como milissegundos desde 1970; o frontend formata no horário local com `Intl.DateTimeFormat("pt-BR")`.
+- **Motivo**: nenhuma biblioteca nova no binário; formatação local fica no frontend, onde a lógica de apresentação mora (princípio IV).
+
+## R7. Faixas do anel no tema
+
+- **Decisão**: seção opcional `usage` no tema (formato continua versão 1, porque é aditivo): cores `normal`, `warning`, `critical`, `track` (fundo do anel) e `stale` (opacidade do anel esmaecido); limites `warningAt` (70) e `criticalAt` (90); aparência do card. Tema sem a seção usa os valores do tema padrão. Contraste: cores das faixas contra o fundo do notch pelo menos 3:1 (objeto gráfico, WCAG 1.4.11); texto do card 4,5:1. Abaixo disso, aviso de contraste baixo como na spec 002.
+- **Motivo**: princípio VII; temas da spec 002 continuam válidos sem mudança.
+
+## R8. Instalador avançando sozinho
+
+- **Decisão**: `src-tauri/windows/hooks.nsh` com a macro `NSIS_HOOK_POSTINSTALL` chamando `SetAutoClose true`, ligado em `bundle.windows.nsis.installerHooks`. O modelo do Tauri define `MUI_FINISHPAGE_NOAUTOCLOSE`, que só impede o avanço automático padrão; `SetAutoClose true` na seção vale no fim da cópia. Se a instalação falhar (Abort), o NSIS não avança sozinho e mantém a página de detalhes (história 4, cenário 2); a confirmar no Windows.
+- **Motivo**: FR-018 com uma linha, sem copiar o modelo inteiro do instalador.
+- **Validação**: só no Windows, pelo instalador do CI (quickstart, Cenário D).
+
+## R9. Interpretação da resposta
+
+- **Decisão**: `response.rs` desserializa com `serde` campos opcionais e ignora desconhecidos; janelas conhecidas ganham nome em português ("Sessão atual (5 h)", "Semana", "Semana (Opus)", "Semana (Sonnet)"); qualquer outra chave `seven_day_*` com `utilization` vira "Semana ({nome})". Janela com `utilization` ausente ou `null` é descartada. Nenhuma janela: estado `none` ("Sem medição").
+- **Motivo**: FR-007, FR-009, caso de borda "formato mudou".

@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-26
 
-**Status**: Rascunho para revisão do Rodrigo
+**Status**: Rascunho revisado (esclarecimento de 26/12/2026 incorporado)
 
 **Entrada**: descrição do usuário: "Spec 003 do AI Notch: o primeiro provedor, Claude. O notch mostra num anel quanto da cota do Claude já foi usado, e ao passar o mouse abre um card com as janelas de limite e quando cada uma reinicia. O app lê o login que o Claude Code já guardou no computador, só leitura, e diz claramente quando o dado está velho, quando o login expirou ou quando o provedor pediu para esperar. Junto, um ajuste pequeno no instalador: avançar sozinho para a tela final quando a instalação termina. Fora de escopo: outros provedores, várias contas do Claude, renovar o login, atividade em tempo real. Ver docs/plano-inicial.md (Fase 3) e specs/003-provedor-claude/pesquisa-provedor.md."
 
@@ -18,7 +18,7 @@ O Claude não tem uma API pública de consumo para assinantes. O dado vem de um 
 
 ### Sessão 2026-12-26
 
-- P: O que acontece quando o login do Claude Code expira e o usuário só usa o Claude pelo app Claude Desktop (que não renova o arquivo)? → R: [NEEDS CLARIFICATION: o Rodrigo usa o Claude Code pelo terminal (CLI) neste Windows? Proposta: nesta spec o app só lê e, com o login expirado, mostra "Abra o Claude Code para renovar o login"; renovar por conta própria (rodando o CLI escondido, como a referência faz) fica para uma spec futura, se fizer falta no uso.]
+- P: O que acontece quando o login do Claude Code expira? O Rodrigo usa o Claude Code pelo terminal (CLI) neste Windows? → R: Sim, usa o CLI, que mantém o login em dia. O app só lê e, com o login expirado, mostra "Abra o Claude Code para entrar de novo"; renovar por conta própria fica para uma spec futura, se fizer falta no uso.
 
 ## Cenários de Usuário e Testes *(obrigatório)*
 
@@ -172,7 +172,7 @@ Ao terminar a instalação, o instalador vai direto para a tela final ("Concluin
 
 ## Premissas
 
-- O Claude Code (CLI) está instalado e logado no Windows do usuário, e é ele que mantém o login em dia (ver esclarecimento pendente).
+- O Claude Code (CLI) está instalado e logado no Windows do usuário, e é ele que mantém o login em dia (confirmado pelo Rodrigo em 26/12/2026).
 - O endpoint interno de consumo continua respondendo no formato levantado na [pesquisa](pesquisa-provedor.md); se mudar, só o módulo do formato precisa de ajuste.
 - A janela de 5 horas é a mais útil no dia a dia (é a primeira que o `/usage` do Claude Code mostra); o Rodrigo pode pedir outra na revisão.
 - O notch continua sempre visível nesta feature; o modo escondido que aparece com o mouse é da spec 004, e o card desta spec funciona nos dois modos.
