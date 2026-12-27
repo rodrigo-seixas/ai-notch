@@ -86,9 +86,11 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T017 [US1] Implementar a posição padrão em `src-tauri/src/placement.rs` e posicionar a janela no `setup` com o tamanho do tema × escala (FR-001)
 - [x] T018 [US1] Item "Esconder notch"/"Mostrar notch" em `src-tauri/src/tray.rs`, salvando `visible`; respeitar `visible` ao abrir (FR-004)
 - [x] T019 [US1] No callback do `tauri-plugin-single-instance` em `src-tauri/src/lib.rs`, aplicar `on_second_instance`, mostrar o notch sem roubar o foco e salvar (FR-005)
-- [ ] T020 [US1] Validar no Windows o Cenário A do quickstart.md e anotar no PR (história 1, cenários 1 a 6; FR-002, FR-003; SC-003)
+- [x] T020 [US1] Validar no Windows o Cenário A do quickstart.md e anotar no PR (história 1, cenários 1 a 6; FR-002, FR-003; SC-003)
 
 **Ponto de verificação**: notch aparece, fica por cima sem foco e esconde/mostra pelo menu.
+
+**Resultado (26/12/2026, Rodrigo, Windows)**: cenário A aprovado nos seis passos.
 
 ---
 
