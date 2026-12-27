@@ -454,7 +454,7 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
 
 /// Abre ou fecha o card de detalhes ampliando a janela em volta da pílula,
 /// sem mudar a posição salva (spec 003, FR-013, FR-015; research.md R5).
-/// `height`: altura do card medida pelo frontend, em px lógicos sem escala.
+/// `height`: altura do card medida pelo frontend, em px lógicos (já com a escala).
 #[tauri::command]
 pub fn set_card_open<R: Runtime>(app: AppHandle<R>, open: bool, height: f64) -> NotchState {
     if open {
@@ -473,7 +473,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
         return;
     };
     let height = if height.is_finite() {
-        height.clamp(40.0, 600.0)
+        height.clamp(40.0, 1200.0)
     } else {
         160.0
     };

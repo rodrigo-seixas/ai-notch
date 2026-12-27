@@ -11,6 +11,8 @@ const root = join(__dirname, "..", "..");
 const guarded = [
   "src/notch/notch.css",
   "src/notch/Notch.tsx",
+  "src/notch/Ring.tsx",
+  "src/notch/UsageCard.tsx",
   "index.html",
   ...readdirSync(join(root, "src"))
     .filter((name) => name.endsWith(".css"))

@@ -24,9 +24,9 @@ interface ProviderSnapshot {
 |---|---|---|---|
 | `get_provider_snapshot` | comando | `notch`, `settings` | estado atual ao abrir |
 | `provider://changed` | evento (payload `ProviderSnapshot`) | `notch`, `settings` | a cada mudança de estado ou leitura nova |
-| `set_card_open` | comando `{ open: boolean }` → `NotchState` | `notch` | amplia ou encolhe a janela para o card ([R5](../research.md#r5-card-de-detalhes-na-mesma-janela)) |
+| `set_card_open` | comando `{ open: boolean, height: number }` → `NotchState` (altura do card medida no frontend, px lógicos) | `notch` | amplia ou encolhe a janela para o card ([R5](../research.md#r5-card-de-detalhes-na-mesma-janela)) |
 
-`NotchState` ganha `card: { x, y, width, height, side: "below" | "above" } | null`, em px lógicos dentro da janela.
+`NotchState` ganha `card: { x, y, width, height, side: "below" | "above" } | null`, em px lógicos dentro da janela; com o card aberto, `pill.x` e `pill.y` dizem onde a pílula fica na janela ampliada.
 
 ## Textos (frontend, `usageText.ts`)
 

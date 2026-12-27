@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
+import { settingsLine } from "../notch/usageText";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
 // ação devolve a visão atualizada, e o evento `settings://changed` cobre o
@@ -120,6 +121,13 @@ export function Settings({ api }: { api: SettingsApi }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section aria-labelledby="sec-providers">
+        <h2 id="sec-providers">Provedores</h2>
+        <p className="row" role="status">
+          {settingsLine(view.claude, Date.now())}
+        </p>
       </section>
 
       <section aria-labelledby="sec-windows">

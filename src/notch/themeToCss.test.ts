@@ -5,7 +5,7 @@ import type { NotchState } from "./types";
 
 describe("themeToCss", () => {
   it("converte cada campo na variável do contrato", () => {
-    expect(themeToCss(defaultState)).toEqual({
+    expect(themeToCss(defaultState)).toMatchObject({
       "--notch-width": "200px",
       "--notch-height": "36px",
       "--notch-radius": "18px",
@@ -23,6 +23,35 @@ describe("themeToCss", () => {
       "--notch-gap": "7px",
       "--notch-margin": "10px",
     });
+  });
+
+  it("converte a seção usage nas variáveis do anel e do card (spec 003)", () => {
+    expect(themeToCss(defaultState)).toMatchObject({
+      "--notch-x": "10px",
+      "--notch-y": "10px",
+      "--ring-normal": "#4ADE80",
+      "--ring-warning": "#FBBF24",
+      "--ring-critical": "#F87171",
+      "--ring-track": "#FFFFFF26",
+      "--ring-stale-opacity": "0.45",
+      "--ring-width": "3px",
+      "--card-bg": "#111111F7",
+      "--card-fg": "#F5F5F5",
+      "--card-muted": "#A3A3A3",
+      "--card-width": "280px",
+      "--card-radius": "12px",
+      "--card-x": "0px",
+      "--card-y": "0px",
+    });
+    const open = themeToCss({
+      ...defaultState,
+      scale: 1.5,
+      card: { x: 4, y: 60, width: 280, height: 150, side: "below" },
+    });
+    expect(open["--card-x"]).toBe("4px");
+    expect(open["--card-y"]).toBe("60px");
+    expect(open["--card-width"]).toBe("420px");
+    expect(open["--ring-width"]).toBe("4.5px");
   });
 
   it("multiplica as medidas da pílula e da fonte pela escala", () => {

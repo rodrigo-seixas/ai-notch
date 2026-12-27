@@ -32,4 +32,4 @@ Aditiva ao [formato do tema versão 1](../../002-notch-base/contracts/theme-form
 | `card.background` / `text` / `muted` | `--card-bg` / `--card-fg` / `--card-muted` |
 | `card.width × scale` / `cornerRadius × scale` | `--card-width` / `--card-radius` |
 
-`warningAt` e `criticalAt` não viram CSS: o Rust manda a faixa já decidida no `NotchState` (`thresholds`) e o frontend escolhe a variável.
+`warningAt` e `criticalAt` não viram CSS: o frontend lê os limites de `theme.usage` (que já chega no `NotchState`) e escolhe a variável da faixa.

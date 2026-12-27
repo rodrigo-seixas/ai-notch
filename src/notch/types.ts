@@ -13,6 +13,25 @@ export interface Theme {
   font: { family: string; size: number; weight: number };
   opacity: number;
   showIcon: boolean;
+  usage: Usage;
+}
+
+// Seção `usage` do tema (specs/003-provedor-claude/contracts/theme-usage.md).
+export interface Usage {
+  colors: { normal: string; warning: string; critical: string; track: string };
+  staleOpacity: number;
+  warningAt: number;
+  criticalAt: number;
+  ringWidth: number;
+  card: { background: string; text: string; muted: string; width: number; cornerRadius: number };
+}
+
+export interface CardRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  side: "below" | "above";
 }
 
 export interface NotchState {
@@ -21,4 +40,5 @@ export interface NotchState {
   windowSize: { width: number; height: number };
   pill: { x: number; y: number; width: number; height: number; radius: number };
   margin: number;
+  card: CardRect | null;
 }
