@@ -75,17 +75,17 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 1
 
-- [ ] T013 [P] [US1] Testes em `src-tauri/src/preferences.rs`: arquivo ausente → padrões; arquivo corrompido → padrões e regravação; campos ausentes → padrão do campo; gravação atômica (temporário + renomear) preserva o arquivo anterior se a escrita falhar; campos desconhecidos preservados ao regravar (data-model.md Preferências; caso de borda "arquivo de preferências corrompido")
-- [ ] T014 [P] [US1] Testes em `src-tauri/src/placement.rs` para a posição padrão: centro do topo da área útil da tela principal, descontando barra de tarefas no topo (data-model.md Decisão de posição, passo 1; FR-001; caso de borda "barra de tarefas no topo")
-- [ ] T015 [P] [US1] Testes em `src-tauri/src/tray.rs`: item "Esconder notch"/"Mostrar notch" conforme o estado; avisos de tema só quando há aviso; ordem completa do menu de contracts/tray-menu.md
-- [ ] T015a [P] [US1] Teste da função pura `on_second_instance(prefs) -> prefs` em `src-tauri/src/preferences.rs`: devolve `visible: true` sem mudar os outros campos (FR-005)
+- [x] T013 [P] [US1] Testes em `src-tauri/src/preferences.rs`: arquivo ausente → padrões; arquivo corrompido → padrões e regravação; campos ausentes → padrão do campo; gravação atômica (temporário + renomear) preserva o arquivo anterior se a escrita falhar; campos desconhecidos preservados ao regravar (data-model.md Preferências; caso de borda "arquivo de preferências corrompido")
+- [x] T014 [P] [US1] Testes em `src-tauri/src/placement.rs` para a posição padrão: centro do topo da área útil da tela principal, descontando barra de tarefas no topo (data-model.md Decisão de posição, passo 1; FR-001; caso de borda "barra de tarefas no topo")
+- [x] T015 [P] [US1] Testes em `src-tauri/src/tray.rs`: item "Esconder notch"/"Mostrar notch" conforme o estado; avisos de tema só quando há aviso; ordem completa do menu de contracts/tray-menu.md
+- [x] T015a [P] [US1] Teste da função pura `on_second_instance(prefs) -> prefs` em `src-tauri/src/preferences.rs`: devolve `visible: true` sem mudar os outros campos (FR-005)
 
 ### Implementação da História de Usuário 1
 
-- [ ] T016 [US1] Implementar `src-tauri/src/preferences.rs` (leitura, padrões, gravação atômica em `app_config_dir`) (data-model.md Preferências; FR-016)
-- [ ] T017 [US1] Implementar a posição padrão em `src-tauri/src/placement.rs` e posicionar a janela no `setup` com o tamanho do tema × escala (FR-001)
-- [ ] T018 [US1] Item "Esconder notch"/"Mostrar notch" em `src-tauri/src/tray.rs`, salvando `visible`; respeitar `visible` ao abrir (FR-004)
-- [ ] T019 [US1] No callback do `tauri-plugin-single-instance` em `src-tauri/src/lib.rs`, aplicar `on_second_instance`, mostrar o notch sem roubar o foco e salvar (FR-005)
+- [x] T016 [US1] Implementar `src-tauri/src/preferences.rs` (leitura, padrões, gravação atômica em `app_config_dir`) (data-model.md Preferências; FR-016)
+- [x] T017 [US1] Implementar a posição padrão em `src-tauri/src/placement.rs` e posicionar a janela no `setup` com o tamanho do tema × escala (FR-001)
+- [x] T018 [US1] Item "Esconder notch"/"Mostrar notch" em `src-tauri/src/tray.rs`, salvando `visible`; respeitar `visible` ao abrir (FR-004)
+- [x] T019 [US1] No callback do `tauri-plugin-single-instance` em `src-tauri/src/lib.rs`, aplicar `on_second_instance`, mostrar o notch sem roubar o foco e salvar (FR-005)
 - [ ] T020 [US1] Validar no Windows o Cenário A do quickstart.md e anotar no PR (história 1, cenários 1 a 6; FR-002, FR-003; SC-003)
 
 **Ponto de verificação**: notch aparece, fica por cima sem foco e esconde/mostra pelo menu.

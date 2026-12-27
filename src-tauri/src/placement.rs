@@ -7,6 +7,25 @@ use crate::theme::Theme;
 
 /// Margem mínima em volta da pílula: é a alça para redimensionar pela borda.
 pub const MIN_MARGIN: f64 = 6.0;
+/// Espaço entre o topo da área útil e a pílula na posição padrão (px lógicos).
+pub const TOP_GAP: f64 = 8.0;
+
+/// Posição padrão do canto superior esquerdo da janela, em px físicos
+/// (data-model.md, Decisão de posição, passo 1): pílula centralizada na
+/// horizontal e 8 px lógicos abaixo do topo da área útil da tela principal.
+/// A área útil já desconta a barra de tarefas, inclusive quando ela fica no topo.
+pub fn default_window_origin(
+    work_x: i32,
+    work_y: i32,
+    work_width: u32,
+    window_width_px: f64,
+    margin: f64,
+    monitor_scale: f64,
+) -> (i32, i32) {
+    let x = work_x as f64 + (work_width as f64 - window_width_px) / 2.0;
+    let y = work_y as f64 + (TOP_GAP - margin) * monitor_scale;
+    (x.round() as i32, y.round() as i32)
+}
 
 /// Retângulo da pílula com o raio dos cantos já escalado.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -69,6 +88,30 @@ pub fn layout(theme: &Theme, scale: f64) -> Layout {
 mod tests {
     use super::*;
     use crate::theme::{Shadow, default_theme};
+
+    #[test]
+    fn default_origin_centers_the_pill_below_the_top_of_the_work_area() {
+        // Janela de 220 px com margem 10: a pílula começa 8 px abaixo do topo.
+        assert_eq!(
+            default_window_origin(0, 0, 1920, 220.0, 10.0, 1.0),
+            (850, -2)
+        );
+        // Barra de tarefas no topo: a área útil começa em y = 48.
+        assert_eq!(
+            default_window_origin(0, 48, 1920, 220.0, 10.0, 1.0),
+            (850, 46)
+        );
+        // Monitor a 150%: tamanho e espaços em px físicos.
+        assert_eq!(
+            default_window_origin(0, 0, 2880, 330.0, 10.0, 1.5),
+            (1275, -3)
+        );
+        // Tela principal à direita de um monitor secundário.
+        assert_eq!(
+            default_window_origin(1920, 0, 1920, 220.0, 6.0, 1.0),
+            (2770, 2)
+        );
+    }
 
     #[test]
     fn default_theme_margin_covers_the_shadow() {

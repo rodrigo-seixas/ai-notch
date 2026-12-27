@@ -16,7 +16,7 @@ pub fn run() {
         // instância que já está aberta e encerra (FR-007; research.md R3).
         // O callback mostra o notch, caso esteja escondido (spec 002, FR-005).
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            notch_window::show(app);
+            notch_window::on_second_instance(app);
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
@@ -29,9 +29,10 @@ pub fn run() {
             ));
             let notch = notch_window::load_runtime(app.handle());
             let state = notch.state();
+            let visible = notch.prefs.visible;
             app.manage(Mutex::new(notch));
             tray::create(app.handle())?;
-            notch_window::create(app.handle(), &state)?;
+            notch_window::create(app.handle(), &state, visible)?;
             update::spawn_loop(app.handle().clone());
             Ok(())
         })

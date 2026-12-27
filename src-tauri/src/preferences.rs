@@ -1,8 +1,10 @@
 //! Preferências do usuário (spec 002, data-model.md, Preferências).
 //!
-//! Nesta fase só a leitura existe: o tema ativo e a escala vêm daqui. A
-//! gravação atômica e as demais regras chegam na história 1 (tasks.md, T013).
+//! Campos ausentes assumem o padrão; arquivo ilegível vira o padrão e é
+//! regravado. A gravação é atômica (temporário + renomear), para uma queda no
+//! meio da escrita nunca deixar o arquivo pela metade.
 
+use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -70,11 +72,46 @@ impl Preferences {
 }
 
 /// Lê as preferências; arquivo ausente ou ilegível vira o padrão.
+#[cfg(test)]
 pub fn load(config_dir: &Path) -> Preferences {
-    std::fs::read_to_string(config_dir.join(FILE_NAME))
-        .ok()
-        .and_then(|text| serde_json::from_str(&text).ok())
-        .unwrap_or_default()
+    read(config_dir).unwrap_or_default()
+}
+
+fn read(config_dir: &Path) -> Option<Preferences> {
+    let text = std::fs::read_to_string(config_dir.join(FILE_NAME)).ok()?;
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(&text);
+    serde_json::from_str(text).ok()
+}
+
+/// Como `load`, mas regrava o padrão quando o arquivo existe e está
+/// corrompido (caso de borda "arquivo de preferências corrompido").
+pub fn load_or_repair(config_dir: &Path) -> Preferences {
+    if let Some(prefs) = read(config_dir) {
+        return prefs;
+    }
+    let prefs = Preferences::default();
+    if config_dir.join(FILE_NAME).exists() {
+        let _ = save(config_dir, &prefs);
+    }
+    prefs
+}
+
+/// Grava num arquivo temporário e renomeia por cima do atual. Se a escrita
+/// falhar, o arquivo anterior fica intacto.
+pub fn save(config_dir: &Path, prefs: &Preferences) -> io::Result<()> {
+    std::fs::create_dir_all(config_dir)?;
+    let text = serde_json::to_string_pretty(prefs).map_err(io::Error::other)?;
+    let tmp = config_dir.join(format!("{FILE_NAME}.tmp"));
+    std::fs::write(&tmp, text)?;
+    std::fs::rename(&tmp, config_dir.join(FILE_NAME))
+}
+
+/// Segunda execução do atalho: o notch volta a aparecer (FR-005).
+pub fn on_second_instance(prefs: Preferences) -> Preferences {
+    Preferences {
+        visible: true,
+        ..prefs
+    }
 }
 
 #[cfg(test)]
@@ -90,15 +127,108 @@ mod tests {
         assert_eq!(prefs.position, None);
     }
 
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("ainotch-prefs-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempDir(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
-    fn missing_or_corrupted_file_gives_defaults() {
-        let dir = std::env::temp_dir().join(format!("ainotch-prefs-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let _ = std::fs::remove_file(dir.join(FILE_NAME));
-        assert_eq!(load(&dir), Preferences::default());
-        std::fs::write(dir.join(FILE_NAME), "{ isto não é json").unwrap();
-        assert_eq!(load(&dir), Preferences::default());
-        let _ = std::fs::remove_dir_all(&dir);
+    fn missing_file_gives_defaults_without_creating_it() {
+        let dir = TempDir::new("ausente");
+        assert_eq!(load_or_repair(&dir.0), Preferences::default());
+        assert!(!dir.0.join(FILE_NAME).exists());
+    }
+
+    #[test]
+    fn corrupted_file_gives_defaults_and_is_rewritten() {
+        let dir = TempDir::new("corrompido");
+        std::fs::write(dir.0.join(FILE_NAME), "{ isto não é json").unwrap();
+        assert_eq!(load(&dir.0), Preferences::default());
+        assert_eq!(load_or_repair(&dir.0), Preferences::default());
+        let text = std::fs::read_to_string(dir.0.join(FILE_NAME)).unwrap();
+        assert!(serde_json::from_str::<Preferences>(&text).is_ok());
+    }
+
+    #[test]
+    fn save_and_load_round_trip() {
+        let dir = TempDir::new("ida-e-volta");
+        let prefs = Preferences {
+            visible: false,
+            scale: 1.3,
+            ..Default::default()
+        };
+        save(&dir.0, &prefs).unwrap();
+        assert_eq!(load(&dir.0), prefs);
+        assert!(!dir.0.join(format!("{FILE_NAME}.tmp")).exists());
+    }
+
+    #[test]
+    fn failed_write_keeps_the_previous_file() {
+        let dir = TempDir::new("falha");
+        let before = Preferences {
+            active_theme: "azul".into(),
+            ..Default::default()
+        };
+        save(&dir.0, &before).unwrap();
+        // Um diretório no lugar do temporário faz a escrita falhar.
+        std::fs::create_dir(dir.0.join(format!("{FILE_NAME}.tmp"))).unwrap();
+        let after = Preferences {
+            visible: false,
+            ..Default::default()
+        };
+        assert!(save(&dir.0, &after).is_err());
+        assert_eq!(load(&dir.0), before);
+    }
+
+    #[test]
+    fn unknown_fields_survive_a_save() {
+        let dir = TempDir::new("desconhecido");
+        std::fs::write(dir.0.join(FILE_NAME), r#"{ "futuro": { "a": 1 } }"#).unwrap();
+        let prefs = load(&dir.0);
+        save(
+            &dir.0,
+            &Preferences {
+                visible: false,
+                ..prefs
+            },
+        )
+        .unwrap();
+        let text = std::fs::read_to_string(dir.0.join(FILE_NAME)).unwrap();
+        let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["futuro"]["a"], 1);
+        assert_eq!(value["visible"], false);
+    }
+
+    #[test]
+    fn second_instance_only_turns_visible_on() {
+        let prefs = Preferences {
+            visible: false,
+            scale: 1.5,
+            active_theme: "azul".into(),
+            ..Default::default()
+        };
+        let after = on_second_instance(prefs.clone());
+        assert!(after.visible);
+        assert_eq!(
+            Preferences {
+                visible: false,
+                ..after
+            },
+            prefs
+        );
     }
 
     #[test]

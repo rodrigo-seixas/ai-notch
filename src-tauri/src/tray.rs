@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, Runtime};
 
 use std::sync::Mutex;
 
-use crate::notch_window::NotchRuntime;
+use crate::notch_window::{self, NotchRuntime};
 use crate::theme::{ThemeError, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
@@ -20,6 +20,7 @@ pub const QUIT_ITEM_ID: &str = "quit";
 pub const UPDATE_ITEM_ID: &str = "update";
 pub const THEME_INVALID_ITEM_ID: &str = "theme-invalid";
 pub const LOW_CONTRAST_ITEM_ID: &str = "theme-low-contrast";
+pub const VISIBILITY_ITEM_ID: &str = "notch-visibility";
 
 /// Texto exibido ao passar o mouse no ícone (FR-005).
 pub fn tooltip(version: &str) -> String {
@@ -40,15 +41,17 @@ pub enum MenuEntry {
 /// Menu base: versão (informativa), separador e "Sair" (FR-006).
 #[cfg(test)]
 fn base_menu(version: &str) -> Vec<MenuEntry> {
-    menu_entries(version, &[], None)
+    menu_entries(version, &[], None, true)
 }
 
-/// Menu completo: versão, avisos de tema (spec 002, itens 2a e 2b), item de
-/// atualização (quando houver), separador e "Sair".
+/// Menu completo (specs/002-notch-base/contracts/tray-menu.md): versão, avisos
+/// de tema, item de atualização (quando houver), separador, "Esconder notch" ou
+/// "Mostrar notch", separador e "Sair".
 pub fn menu_entries(
     version: &str,
     theme_warnings: &[ThemeWarning],
     update: Option<UpdateMenuItem>,
+    notch_visible: bool,
 ) -> Vec<MenuEntry> {
     let mut entries = vec![MenuEntry::Item {
         id: VERSION_ITEM_ID,
@@ -80,11 +83,26 @@ pub fn menu_entries(
     }
     entries.push(MenuEntry::Separator);
     entries.push(MenuEntry::Item {
+        id: VISIBILITY_ITEM_ID,
+        label: visibility_label(notch_visible).to_string(),
+        enabled: true,
+    });
+    entries.push(MenuEntry::Separator);
+    entries.push(MenuEntry::Item {
         id: QUIT_ITEM_ID,
         label: "Sair".to_string(),
         enabled: true,
     });
     entries
+}
+
+/// Texto do item 5: a ação que o clique vai fazer (FR-004).
+pub fn visibility_label(notch_visible: bool) -> &'static str {
+    if notch_visible {
+        "Esconder notch"
+    } else {
+        "Mostrar notch"
+    }
 }
 
 /// Texto do item 2a, com o motivo entre parênteses para o usuário saber o
@@ -112,7 +130,15 @@ fn build_menu<R: Runtime>(app: &AppHandle<R>, entries: &[MenuEntry]) -> tauri::R
 /// Cria o ícone da bandeja com tooltip e menu base (FR-004, FR-005, FR-006).
 pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let version = app.package_info().version.to_string();
-    let menu = build_menu(app, &menu_entries(&version, &theme_warnings(app), None))?;
+    let menu = build_menu(
+        app,
+        &menu_entries(
+            &version,
+            &theme_warnings(app),
+            None,
+            notch_window::is_visible(app),
+        ),
+    )?;
 
     let mut builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip(tooltip(&version))
@@ -123,6 +149,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
                 app.exit(0);
             } else if event.id() == UPDATE_ITEM_ID {
                 update::start_install(app);
+            } else if event.id() == VISIBILITY_ITEM_ID {
+                notch_window::toggle_visibility(app);
             }
         });
     if let Some(icon) = app.default_window_icon() {
@@ -147,7 +175,15 @@ pub fn refresh<R: Runtime>(app: &AppHandle<R>) {
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
     };
-    if let Ok(menu) = build_menu(app, &menu_entries(&version, &theme_warnings(app), item)) {
+    if let Ok(menu) = build_menu(
+        app,
+        &menu_entries(
+            &version,
+            &theme_warnings(app),
+            item,
+            notch_window::is_visible(app),
+        ),
+    ) {
         let _ = tray.set_menu(Some(menu));
     }
 }
@@ -163,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn base_menu_has_version_separator_and_quit_in_order() {
+    fn base_menu_follows_the_contract_order() {
         let menu = base_menu("0.1.0");
         assert_eq!(
             menu,
@@ -172,6 +208,12 @@ mod tests {
                     id: VERSION_ITEM_ID,
                     label: "AI Notch v0.1.0".to_string(),
                     enabled: false,
+                },
+                MenuEntry::Separator,
+                MenuEntry::Item {
+                    id: VISIBILITY_ITEM_ID,
+                    label: "Esconder notch".to_string(),
+                    enabled: true,
                 },
                 MenuEntry::Separator,
                 MenuEntry::Item {
@@ -204,8 +246,9 @@ mod tests {
                 label: "Atualizar para v0.1.1".into(),
                 enabled: true,
             }),
+            true,
         );
-        assert_eq!(menu.len(), 4);
+        assert_eq!(menu.len(), 6);
         assert_eq!(
             menu[1],
             MenuEntry::Item {
@@ -220,11 +263,11 @@ mod tests {
     #[test]
     fn theme_warnings_appear_after_version_only_when_present() {
         let ids = |warnings: &[ThemeWarning]| -> Vec<&'static str> {
-            menu_entries("0.1.0", warnings, None)
+            menu_entries("0.1.0", warnings, None, true)
                 .into_iter()
                 .filter_map(|e| match e {
                     MenuEntry::Item { id, enabled, .. } => {
-                        if id != VERSION_ITEM_ID && id != QUIT_ITEM_ID {
+                        if id == THEME_INVALID_ITEM_ID || id == LOW_CONTRAST_ITEM_ID {
                             assert!(!enabled, "aviso {id} deve ser desabilitado");
                         }
                         Some(id)
@@ -233,14 +276,27 @@ mod tests {
                 })
                 .collect()
         };
-        assert_eq!(ids(&[]), vec![VERSION_ITEM_ID, QUIT_ITEM_ID]);
+        assert_eq!(
+            ids(&[]),
+            vec![VERSION_ITEM_ID, VISIBILITY_ITEM_ID, QUIT_ITEM_ID]
+        );
         assert_eq!(
             ids(&[ThemeWarning::ThemeInvalid(ThemeError::NotFound)]),
-            vec![VERSION_ITEM_ID, THEME_INVALID_ITEM_ID, QUIT_ITEM_ID]
+            vec![
+                VERSION_ITEM_ID,
+                THEME_INVALID_ITEM_ID,
+                VISIBILITY_ITEM_ID,
+                QUIT_ITEM_ID
+            ]
         );
         assert_eq!(
             ids(&[ThemeWarning::LowContrast]),
-            vec![VERSION_ITEM_ID, LOW_CONTRAST_ITEM_ID, QUIT_ITEM_ID]
+            vec![
+                VERSION_ITEM_ID,
+                LOW_CONTRAST_ITEM_ID,
+                VISIBILITY_ITEM_ID,
+                QUIT_ITEM_ID
+            ]
         );
     }
 
@@ -265,9 +321,28 @@ mod tests {
                 label: "Atualizar para v0.1.1".into(),
                 enabled: true,
             }),
+            true,
         );
         assert!(matches!(&menu[1], MenuEntry::Item { id, .. } if *id == LOW_CONTRAST_ITEM_ID));
         assert!(matches!(&menu[2], MenuEntry::Item { id, .. } if *id == UPDATE_ITEM_ID));
+    }
+
+    #[test]
+    fn visibility_item_names_the_next_action() {
+        let label = |visible| {
+            menu_entries("0.1.0", &[], None, visible)
+                .into_iter()
+                .find_map(|e| match e {
+                    MenuEntry::Item { id, label, enabled } if id == VISIBILITY_ITEM_ID => {
+                        assert!(enabled);
+                        Some(label)
+                    }
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert_eq!(label(true), "Esconder notch");
+        assert_eq!(label(false), "Mostrar notch");
     }
 
     #[test]
