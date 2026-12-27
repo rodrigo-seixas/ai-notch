@@ -24,7 +24,8 @@ export function Ring({
   label,
   expired = false,
 }: RingProps) {
-  const level = band(percent, warningAt, criticalAt);
+  // Janela vencida não tem faixa: a cor não pode sinalizar um dado que já não vale.
+  const level = expired ? "expired" : band(percent, warningAt, criticalAt);
   const filled = expired ? 0 : (drawPercent(percent) / 100) * C;
   const text = expired ? "—" : percentText(percent);
   const spoken = expired

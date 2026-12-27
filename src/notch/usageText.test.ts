@@ -23,6 +23,8 @@ describe("textos de consumo", () => {
     expect(age(NOW - 20_000, NOW)).toBe("agora");
     expect(age(NOW - 3 * MIN, NOW)).toBe("3 min");
     expect(age(NOW - 125 * MIN, NOW)).toBe("2 h");
+    expect(age(NOW - 47 * 60 * MIN, NOW)).toBe("47 h");
+    expect(age(NOW - 72 * 60 * MIN, NOW)).toBe("3 d");
   });
 
   it("reinício relativo e absoluto, passado, nulo e acima de 24 h", () => {

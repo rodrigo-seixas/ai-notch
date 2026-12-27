@@ -196,6 +196,33 @@ pub fn current_snapshot<R: Runtime>(app: &AppHandle<R>) -> Option<ProviderSnapsh
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::provider::{Reading, Saved, UsageWindow};
+
+    #[test]
+    fn window_reset_is_a_visible_change_without_a_new_reading() {
+        // O laço só avisa o frontend quando `visible` muda: a passagem do
+        // reinício precisa contar como mudança (v0.3.1).
+        let t0 = 1_767_000_000_000;
+        let mut m = ProviderMachine::new(PROVIDER_ID, Saved::default());
+        m.finish(
+            t0,
+            Outcome::Read(Reading {
+                fetched_at: t0,
+                plan: None,
+                windows: vec![UsageWindow {
+                    id: "five_hour".into(),
+                    label: "Sessão atual (5 h)".into(),
+                    percent: 37.0,
+                    resets_at: Some(t0 + 60_000),
+                    expired: false,
+                }],
+            }),
+        );
+        m.finish(t0 + 1, Outcome::AuthFailed);
+        let before = m.snapshot(t0 + 30_000);
+        let after = m.snapshot(t0 + 60_000);
+        assert_ne!(visible(&before), visible(&after));
+    }
 
     #[test]
     fn unusable_login_never_reaches_the_network() {

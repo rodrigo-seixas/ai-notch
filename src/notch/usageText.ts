@@ -16,7 +16,8 @@ export function age(fetchedAt: number, now: number): string {
   const diff = Math.max(0, now - fetchedAt);
   if (diff < MINUTE) return "agora";
   if (diff < HOUR) return `${Math.floor(diff / MINUTE)} min`;
-  return `${Math.floor(diff / HOUR)} h`;
+  if (diff < 48 * HOUR) return `${Math.floor(diff / HOUR)} h`;
+  return `${Math.floor(diff / (24 * HOUR))} d`;
 }
 
 /// Duração "2 h 15 min" / "40 min" / "menos de 1 min".

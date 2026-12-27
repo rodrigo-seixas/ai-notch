@@ -652,5 +652,46 @@ mod tests {
         }
         assert_eq!(json["status"], "ok");
         assert_eq!(json["windows"][0]["resetsAt"], T0 + 60 * MINUTE_MS);
+        assert_eq!(json["windows"][0]["expired"], false);
+        assert_eq!(json["ring"]["expired"], false);
+        let later = serde_json::to_value(m.snapshot(T0 + 60 * MINUTE_MS)).unwrap();
+        assert_eq!(later["ring"]["expired"], true);
+    }
+
+    #[test]
+    fn reopened_needs_auth_keeps_the_last_reading_and_recomputes_expiry() {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-provider-auth-{}", std::process::id()));
+        let path = dir.join("claude.json");
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        m.finish(T0 + MIN_INTERVAL_MS, Outcome::AuthFailed);
+        store_saved(&path, &m.saved()).unwrap();
+        let reopened = ProviderMachine::new("claude", load_saved(&path));
+        let s = reopened.snapshot(T0 + 2 * MIN_INTERVAL_MS);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        assert_eq!(s.ring.as_ref().map(|r| r.percent), Some(37.0));
+        assert_eq!(s.windows.len(), 2);
+        assert!(reopened.snapshot(T0 + 60 * MINUTE_MS).ring.unwrap().expired);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn state_saved_by_v0_3_0_without_expired_still_loads() {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-provider-old-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("claude.json");
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        let mut json = serde_json::to_value(m.saved()).unwrap();
+        for w in json["reading"]["windows"].as_array_mut().unwrap() {
+            w.as_object_mut().unwrap().remove("expired");
+        }
+        fs::write(&path, serde_json::to_vec(&json).unwrap()).unwrap();
+        let reopened = ProviderMachine::new("claude", load_saved(&path));
+        assert_eq!(reopened.snapshot(T0).status, ProviderStatus::Ok);
+        assert_eq!(reopened.snapshot(T0).windows.len(), 2);
+        fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -39,7 +39,7 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
                 </span>
               </div>
               <div
-                className={`usage-card__bar usage-card__bar--${band(w.percent, warningAt, criticalAt)}`}
+                className={`usage-card__bar usage-card__bar--${w.expired ? "expired" : band(w.percent, warningAt, criticalAt)}`}
                 role="progressbar"
                 aria-label={w.label}
                 aria-valuemin={0}

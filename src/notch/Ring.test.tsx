@@ -109,6 +109,8 @@ describe("login vencido (v0.3.1)", () => {
     const value = el.querySelector(".ring__value")!;
     const [filled] = value.getAttribute("stroke-dasharray")!.split(" ").map(Number);
     expect(filled).toBe(0);
+    // Sem faixa de cor para um dado que já não vale.
+    expect(el.querySelector(".ring--expired")).not.toBeNull();
     expect(el.querySelector(".ring")!.getAttribute("aria-label")).toBe(
       "Sessão atual (5 h): sem dado atual, a janela reiniciou",
     );

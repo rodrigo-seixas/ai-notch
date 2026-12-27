@@ -43,6 +43,6 @@ interface ProviderSnapshot {
 | `none / notConnected` | `Claude não conectado` | `Entre no Claude Code para ver seu consumo aqui.` |
 | `none / nothingMeasured` | `Sem medição` | `O Claude não informou nenhuma janela de limite para esta conta.` |
 
-Reinício de uma janela: `reinicia em {X h Y min} (às {HH:MM})`; mais de 24 h: `reinicia {dia da semana} às {HH:MM}`; já passou: `reiniciando`; janela com `expired`: `reiniciou às {HH:MM}`; nulo: `reinício não informado`. Idade: `agora` (< 1 min), `{n} min`, `{n} h`.
+Reinício de uma janela: `reinicia em {X h Y min} (às {HH:MM})`; mais de 24 h: `reinicia {dia da semana} às {HH:MM}`; já passou: `reiniciando`; janela com `expired`: `reiniciou às {HH:MM}`; nulo: `reinício não informado`. Idade: `agora` (< 1 min), `{n} min`, `{n} h`, `{n} d` (a partir de 48 h).
 
-Tela de Configurações: linha `Claude: conectado, lido há {idade}` / `Claude: dado antigo ({idade})` / `Claude: login expirado` / `Claude: aguardando (até {HH:MM})` / `Claude: sem dados` / `Claude: não conectado` / `Claude: sem medição`.
+Tela de Configurações: linha `Claude: conectado, lido há {idade}` / `Claude: dado antigo ({idade})` / `Claude: login expirado (dado de {idade})` (sem leitura: `Claude: login expirado`) / `Claude: aguardando (até {HH:MM})` / `Claude: sem dados` / `Claude: não conectado` / `Claude: sem medição`.
