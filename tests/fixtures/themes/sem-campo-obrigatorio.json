@@ -1,0 +1,17 @@
+{
+  "formatVersion": 1,
+  "id": "sem-campo-obrigatorio",
+  "name": "Azul",
+  "shape": "pill",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  }
+}

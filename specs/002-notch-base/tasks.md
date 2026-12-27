@@ -47,21 +47,23 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ### Testes da História de Usuário 4
 
-- [ ] T005 [P] [US4] Fixtures em `tests/fixtures/themes/`: `valido-azul.json`, `sem-campo-obrigatorio.json`, `cor-invalida.json`, `fora-da-faixa.json`, `versao-futura.json`, `contraste-baixo.json`, `campo-desconhecido.json`, `nao-e-json.txt` e um arquivo maior que 64 KB gerado no teste (contracts/theme-format.md, Validação)
-- [ ] T006 [P] [US4] Testes em `src-tauri/src/theme.rs`: o tema padrão embutido é válido; cada fixture inválida é rejeitada com motivo; campo desconhecido é ignorado; padrões de `cornerRadius`, `borderWidth`, `font.weight` e `opacity` aplicados; contraste WCAG correto para pares conhecidos (preto/branco = 21:1; `#777777`/branco ≈ 4,48); com fundo semitransparente, o resultado é o menor entre compor sobre preto e sobre branco; `opacity` e alfa do texto entram no cálculo (data-model.md Tema.contrastRatio; FR-013, FR-014, FR-015)
-- [ ] T007 [P] [US4] Testes em `src/notch/themeToCss.test.ts`: cada campo vira a variável de contracts/theme-format.md (Mapeamento), multiplicando medidas pela escala; nenhuma variável fica sem valor (FR-012)
-- [ ] T008 [P] [US4] Teste em `src/notch/Notch.test.tsx` que falha se `notch.css`, `Notch.tsx`, `index.html` ou qualquer CSS global contiver cor (`#`, `rgb(`, `hsl(`) ou medida em px fora de `var(--notch-...)` (guarda do princípio VII; FR-012)
+- [x] T005 [P] [US4] Fixtures em `tests/fixtures/themes/`: `valido-azul.json`, `sem-campo-obrigatorio.json`, `cor-invalida.json`, `fora-da-faixa.json`, `versao-futura.json`, `contraste-baixo.json`, `campo-desconhecido.json`, `nao-e-json.txt` e um arquivo maior que 64 KB gerado no teste (contracts/theme-format.md, Validação)
+- [x] T006 [P] [US4] Testes em `src-tauri/src/theme.rs`: o tema padrão embutido é válido; cada fixture inválida é rejeitada com motivo; campo desconhecido é ignorado; padrões de `cornerRadius`, `borderWidth`, `font.weight` e `opacity` aplicados; contraste WCAG correto para pares conhecidos (preto/branco = 21:1; `#777777`/branco ≈ 4,48); com fundo semitransparente, o resultado é o menor entre compor sobre preto e sobre branco; `opacity` e alfa do texto entram no cálculo (data-model.md Tema.contrastRatio; FR-013, FR-014, FR-015)
+- [x] T007 [P] [US4] Testes em `src/notch/themeToCss.test.ts`: cada campo vira a variável de contracts/theme-format.md (Mapeamento), multiplicando medidas pela escala; nenhuma variável fica sem valor (FR-012)
+- [x] T008 [P] [US4] Teste em `src/notch/Notch.test.tsx` que falha se `notch.css`, `Notch.tsx`, `index.html` ou qualquer CSS global contiver cor (`#`, `rgb(`, `hsl(`) ou medida em px fora de `var(--notch-...)` (guarda do princípio VII; FR-012)
 
-- [ ] T006a [P] [US4] Testes de `load_active` em `src-tauri/src/theme.rs`: `activeTheme` válido é carregado; `activeTheme` inexistente → padrão com aviso; arquivo cujo `id` interno difere do nome do arquivo → inválido; tema do usuário com contraste baixo → aplicado com aviso; a função nunca grava na pasta `themes/` (o teste confere o conteúdo e a data dos arquivos antes e depois) (US4 cenários 2 a 5; FR-014, FR-016)
+- [x] T006a [P] [US4] Testes de `load_active` em `src-tauri/src/theme.rs`: `activeTheme` válido é carregado; `activeTheme` inexistente → padrão com aviso; arquivo cujo `id` interno difere do nome do arquivo → inválido; tema do usuário com contraste baixo → aplicado com aviso; a função nunca grava na pasta `themes/` (o teste confere o conteúdo e a data dos arquivos antes e depois) (US4 cenários 2 a 5; FR-014, FR-016)
 
 ### Implementação da História de Usuário 4
 
-- [ ] T009 [US4] Criar `src-tauri/src/themes/padrao.json` com o tema de contracts/theme-format.md e implementar em `src-tauri/src/theme.rs` `parse_and_validate`, os padrões, o limite de 64 KB e `contrast_ratio`, com `serde` (data-model.md Tema; contracts/theme-format.md)
-- [ ] T010 [US4] Implementar em `src-tauri/src/theme.rs` `load_active(prefs, themes_dir)`: devolve o tema ativo ou o padrão, mais os avisos `ThemeInvalid` e `LowContrast`; temas do usuário nunca são sobrescritos (FR-014, FR-016)
-- [ ] T011 [US4] Implementar `src/notch/themeToCss.ts`, `src/notch/Notch.tsx` e `src/notch/notch.css` usando só variáveis CSS; a pílula mostra ícone e nome "AI Notch" (FR-012, FR-018)
-- [ ] T012 [US4] Cálculo do tamanho da janela e da margem (maior entre 6 px e o alcance da sombra) em `src-tauri/src/placement.rs`, com teste; comando `get_notch_state` em `src-tauri/src/notch_window.rs` (contracts/ipc.md) e `src/App.tsx` aplicando o estado sem recalcular tamanhos; avisos de tema no menu em `src-tauri/src/tray.rs` (contracts/tray-menu.md, itens 2a e 2b)
+- [x] T009 [US4] Criar `src-tauri/src/themes/padrao.json` com o tema de contracts/theme-format.md e implementar em `src-tauri/src/theme.rs` `parse_and_validate`, os padrões, o limite de 64 KB e `contrast_ratio`, com `serde` (data-model.md Tema; contracts/theme-format.md)
+- [x] T010 [US4] _(recebe o `activeTheme` em vez das preferências inteiras; a leitura das preferências entrou antes, em `preferences.rs`, só para leitura)_ Implementar em `src-tauri/src/theme.rs` `load_active(prefs, themes_dir)`: devolve o tema ativo ou o padrão, mais os avisos `ThemeInvalid` e `LowContrast`; temas do usuário nunca são sobrescritos (FR-014, FR-016)
+- [x] T011 [US4] Implementar `src/notch/themeToCss.ts`, `src/notch/Notch.tsx` e `src/notch/notch.css` usando só variáveis CSS; a pílula mostra ícone e nome "AI Notch" (FR-012, FR-018)
+- [x] T012 [US4] Cálculo do tamanho da janela e da margem (maior entre 6 px e o alcance da sombra) em `src-tauri/src/placement.rs`, com teste; comando `get_notch_state` em `src-tauri/src/notch_window.rs` (contracts/ipc.md) e `src/App.tsx` aplicando o estado sem recalcular tamanhos; avisos de tema no menu em `src-tauri/src/tray.rs` (contracts/tray-menu.md, itens 2a e 2b)
 
 **Ponto de verificação**: Cenário D do quickstart passa com fixtures copiadas para a pasta de temas.
+
+**Resultado (26/12/2026, Rodrigo, Windows)**: cenário D aprovado nos três passos (tema azul; tema com erro e motivo no menu; contraste baixo com aviso). O teste revelou e corrigiu: ícone bloqueado pela CSP (o Vite embutia a imagem em `data:`) e a falta do motivo no aviso de tema com erro. Decisão do Rodrigo: avisos e erros no menu da bandeja não são intuitivos e vão para outro lugar do app, a definir numa spec futura (provavelmente a de configurações); nesta feature, o menu continua sendo o lugar dos avisos.
 
 ---
 

@@ -9,6 +9,12 @@ const host = process.env.TAURI_DEV_HOST;
 export default defineConfig(() => ({
   plugins: [react()],
 
+  // A CSP do app (`default-src 'self'`) bloqueia imagens em `data:`. Sem
+  // embutir, o ícone vira um arquivo servido pelo próprio app.
+  build: {
+    assetsInlineLimit: 0,
+  },
+
   test: {
     environment: "jsdom",
     // Só os testes do frontend; scripts/ e .claude/hooks/ rodam no node --test.

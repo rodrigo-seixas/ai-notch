@@ -177,6 +177,9 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 
 ## Fora de Escopo
 
+- Lugar definitivo dos avisos e erros (tema inválido, contraste baixo): decisão de 26/12/2026 de tirar do menu da bandeja, porque o Rodrigo não encontrou o aviso no teste. O novo lugar fica para uma spec futura; nesta feature o menu continua mostrando os avisos.
+- Escolha de tema por tela: nesta feature o tema ativo é trocado editando `preferences.json`. O teste mostrou que editar JSON à mão é frágil (extensão `.txt` escondida pelo Windows), então a escolha por tela é obrigatória antes do lançamento.
+
 - Dados de consumo das IAs e o card de detalhes no hover (spec 003).
 - Modos de visibilidade por área de hover e por atalho de teclado, efeitos de entrada e saída, opacidade configurável pela interface e esconder em tela cheia (spec 004).
 - Outras formas além da pílula (spec 005).

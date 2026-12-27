@@ -7,7 +7,7 @@ _Versão de 20/12/2026. Status: proposta em estudo; nada aqui foi implementado a
 - **Decidido (por você):** construir do zero, sem fork, como estudo e item de portfólio. O CodeNotch fica só como referência de comportamento. Repositório: rodrigo-seixas/ai-notch.
 - **Proposta de stack:** Tauri 2 com interface em React + TypeScript (a mesma do seu portfólio) e uma camada fina de Rust. Instalador NSIS, auto-update pelo plugin do Tauri e distribuição pelo GitHub Releases, tudo gerado por GitHub Actions.
 - **Proposta de harness:** o próprio repositório carrega o seu “jeito de construir com IA”: CLAUDE.md, skills de SDD, subagentes especializados (incluindo um de QA, que é o seu diferencial), hooks como guardrails e MCPs para GitHub e documentação. O harness é metade do case de portfólio.
-- **Ponto de atenção mais importante:** a assinatura de código. Como pessoa física no Brasil, você não é elegível ao Azure Artifact Signing, que é o caminho barato. Para uso pessoal e portfólio, publique sem assinatura e explique o aviso do SmartScreen. Assinatura vira decisão só se o app ganhar usuários.
+- **Ponto de atenção mais importante:** a assinatura de código. Como pessoa física no Brasil, você não é elegível ao Azure Artifact Signing, que é o caminho barato. Para uso pessoal e portfólio, publique sem assinatura e explique o aviso do SmartScreen. Assinatura vira decisão só se o app ganhar usuários. **Atualização de 26/12/2026:** decidido que a assinatura é obrigatória antes do lançamento (ver a seção 3).
 - **MVP proposto:** um “walking skeleton” com um provedor só (Claude), já com instalador e auto-update funcionando. A parte que é nova para você (o instalável) entra no primeiro ciclo, não no último.
 
 ## Parte 1: como funciona um app instalável para Windows
@@ -52,6 +52,8 @@ Assinar resolve parte disso, mas não tudo: o SmartScreen trabalha por **reputa�
 | Certificado EV | US$ 400+/ano | Não vale mais a pena para reputação |
 | SignPath Foundation | Grátis | Para projetos open source que se qualificam. Vale tentar se o repositório for público |
 | Microsoft Store | Conta grátis para pessoa física desde 2025 | Pacote MSIX é reassinado pela Microsoft e não mostra SmartScreen. O Tauri não gera MSIX nativamente, então é um passo extra |
+
+**Decisão de 26/12/2026 (Rodrigo):** a assinatura passa a ser **prioridade obrigatória antes do lançamento**, com spec própria. Motivo: nos testes da spec 002, o Chrome passou a bloquear o download do instalador como "arquivo perigoso", sem opção visível de manter. Isso é pior que o aviso do SmartScreen: para um usuário novo, o download simplesmente não acontece. Caminhos a avaliar na spec, nesta ordem: SignPath Foundation (grátis para open source; o repositório já é público), Microsoft Store (MSIX) e certificado OV. O Azure Artifact Signing continua fora (pessoa física no Brasil não é elegível). Enquanto isso, os testes seguem sem assinatura.
 
 Um detalhe que confunde: o auto-update do Tauri tem **outra** assinatura, separada da do Windows. Você gera um par de chaves seu, grátis, e o app só aceita atualizações assinadas com a sua chave privada. Isso protege contra alguém trocar o instalador no meio do caminho, e é obrigatório para o updater funcionar.
 

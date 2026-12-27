@@ -1,0 +1,621 @@
+//! Tema do notch (spec 002, história 4).
+//!
+//! Contrato: `specs/002-notch-base/contracts/theme-format.md`; regras de cada
+//! campo em `specs/002-notch-base/data-model.md` (Tema). Tudo aqui é função
+//! pura ou leitura de arquivo: o app nunca grava na pasta de temas (FR-016).
+
+use std::fmt;
+use std::path::Path;
+
+use serde::{Deserialize, Serialize};
+
+pub const DEFAULT_THEME_ID: &str = "padrao";
+pub const MAX_THEME_BYTES: u64 = 64 * 1024;
+pub const MIN_CONTRAST: f64 = 4.5;
+const DEFAULT_THEME_JSON: &str = include_str!("themes/padrao.json");
+
+/// Tema validado, com os padrões dos campos opcionais já aplicados.
+/// É o formato que o frontend recebe em `get_notch_state`.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Theme {
+    pub format_version: u32,
+    pub id: String,
+    pub name: String,
+    pub shape: String,
+    pub size: Size,
+    pub corner_radius: f64,
+    pub colors: Colors,
+    pub border_width: f64,
+    pub shadow: Option<Shadow>,
+    pub font: Font,
+    pub opacity: f64,
+    pub show_icon: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Size {
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Colors {
+    pub background: String,
+    pub text: String,
+    pub border: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Shadow {
+    pub x: f64,
+    pub y: f64,
+    pub blur: f64,
+    pub color: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Font {
+    pub family: String,
+    pub size: f64,
+    pub weight: f64,
+}
+
+/// Formato do arquivo, antes dos padrões. Campos desconhecidos são ignorados
+/// pelo serde; tipo errado ou campo obrigatório ausente vira erro.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawTheme {
+    id: String,
+    name: String,
+    shape: String,
+    size: Size,
+    corner_radius: Option<f64>,
+    colors: RawColors,
+    border_width: Option<f64>,
+    shadow: Option<Shadow>,
+    font: RawFont,
+    opacity: Option<f64>,
+    show_icon: Option<bool>,
+}
+
+#[derive(Deserialize)]
+struct RawColors {
+    background: String,
+    text: String,
+    border: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct RawFont {
+    family: String,
+    size: f64,
+    weight: Option<f64>,
+}
+
+/// Motivo de um tema ser inválido. As mensagens não incluem o conteúdo do
+/// arquivo, só o campo com problema.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThemeError {
+    TooLarge,
+    NotJson,
+    UnsupportedVersion,
+    Format,
+    Field(&'static str),
+    IdMismatch,
+    NotFound,
+}
+
+impl fmt::Display for ThemeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ThemeError::TooLarge => write!(f, "arquivo maior que 64 KB"),
+            ThemeError::NotJson => write!(f, "o arquivo não é JSON"),
+            ThemeError::UnsupportedVersion => write!(f, "versão do formato não suportada"),
+            ThemeError::Format => write!(f, "campo obrigatório ausente ou com tipo errado"),
+            ThemeError::Field(campo) => write!(f, "valor inválido em {campo}"),
+            ThemeError::IdMismatch => write!(f, "o id não corresponde ao nome do arquivo"),
+            ThemeError::NotFound => write!(f, "arquivo não encontrado"),
+        }
+    }
+}
+
+fn in_range(value: f64, min: f64, max: f64) -> bool {
+    value.is_finite() && value >= min && value <= max
+}
+
+fn check(ok: bool, field: &'static str) -> Result<(), ThemeError> {
+    if ok {
+        Ok(())
+    } else {
+        Err(ThemeError::Field(field))
+    }
+}
+
+/// `id` válido: letras minúsculas, números e hífen, de 1 a 40 caracteres.
+/// Também impede que o id vire um caminho fora da pasta de temas.
+pub fn is_valid_id(id: &str) -> bool {
+    (1..=40).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// Lê e valida um tema a partir do texto do arquivo.
+pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
+    if text.len() as u64 > MAX_THEME_BYTES {
+        return Err(ThemeError::TooLarge);
+    }
+    // O Bloco de Notas e o PowerShell 5.1 costumam gravar UTF-8 com BOM.
+    let text = text.strip_prefix('\u{FEFF}').unwrap_or(text);
+    let value: serde_json::Value = serde_json::from_str(text).map_err(|_| ThemeError::NotJson)?;
+    match value.get("formatVersion").and_then(|v| v.as_u64()) {
+        Some(1) => {}
+        Some(_) => return Err(ThemeError::UnsupportedVersion),
+        None => return Err(ThemeError::Format),
+    }
+    let raw: RawTheme = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
+
+    check(is_valid_id(&raw.id), "id")?;
+    check((1..=60).contains(&raw.name.chars().count()), "name")?;
+    check(raw.shape == "pill", "shape")?;
+    check(in_range(raw.size.width, 80.0, 600.0), "size.width")?;
+    check(in_range(raw.size.height, 20.0, 120.0), "size.height")?;
+    check(raw.size.width >= raw.size.height, "size")?;
+
+    let corner_radius = raw.corner_radius.unwrap_or(raw.size.height / 2.0);
+    check(
+        in_range(corner_radius, 0.0, raw.size.height / 2.0),
+        "cornerRadius",
+    )?;
+
+    check(
+        parse_color(&raw.colors.background).is_some(),
+        "colors.background",
+    )?;
+    check(parse_color(&raw.colors.text).is_some(), "colors.text")?;
+    let border = raw.colors.border.unwrap_or_else(|| "#00000000".to_string());
+    check(parse_color(&border).is_some(), "colors.border")?;
+
+    let border_width = raw.border_width.unwrap_or(0.0);
+    check(in_range(border_width, 0.0, 4.0), "borderWidth")?;
+
+    if let Some(shadow) = &raw.shadow {
+        check(in_range(shadow.blur, 0.0, 24.0), "shadow.blur")?;
+        check(in_range(shadow.x, -12.0, 12.0), "shadow.x")?;
+        check(in_range(shadow.y, -12.0, 12.0), "shadow.y")?;
+        check(parse_color(&shadow.color).is_some(), "shadow.color")?;
+    }
+
+    check(
+        (1..=100).contains(&raw.font.family.chars().count()),
+        "font.family",
+    )?;
+    check(in_range(raw.font.size, 9.0, 32.0), "font.size")?;
+    let weight = raw.font.weight.unwrap_or(600.0);
+    check(in_range(weight, 100.0, 900.0), "font.weight")?;
+
+    let opacity = raw.opacity.unwrap_or(1.0);
+    check(in_range(opacity, 0.2, 1.0), "opacity")?;
+
+    Ok(Theme {
+        format_version: 1,
+        id: raw.id,
+        name: raw.name,
+        shape: raw.shape,
+        size: raw.size,
+        corner_radius,
+        colors: Colors {
+            background: raw.colors.background,
+            text: raw.colors.text,
+            border,
+        },
+        border_width,
+        shadow: raw.shadow,
+        font: Font {
+            family: raw.font.family,
+            size: raw.font.size,
+            weight,
+        },
+        opacity,
+        show_icon: raw.show_icon.unwrap_or(true),
+    })
+}
+
+/// Tema padrão embutido no executável; um teste garante que é válido.
+pub fn default_theme() -> Theme {
+    parse_and_validate(DEFAULT_THEME_JSON).expect("o tema padrão embutido é válido")
+}
+
+/// Cor `#RRGGBB` ou `#RRGGBBAA` em (r, g, b de 0 a 255; alfa de 0 a 1).
+pub fn parse_color(text: &str) -> Option<[f64; 4]> {
+    let hex = text.strip_prefix('#')?;
+    if !(hex.len() == 6 || hex.len() == 8) || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok().map(f64::from);
+    let alpha = if hex.len() == 8 {
+        byte(6)? / 255.0
+    } else {
+        1.0
+    };
+    Some([byte(0)?, byte(2)?, byte(4)?, alpha])
+}
+
+fn relative_luminance(rgb: [f64; 3]) -> f64 {
+    let channel = |c: f64| {
+        let c = c / 255.0;
+        if c <= 0.03928 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2])
+}
+
+/// Razão de contraste WCAG 2.1 entre duas cores opacas.
+pub fn contrast_ratio(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let (la, lb) = (relative_luminance(a), relative_luminance(b));
+    let (light, dark) = if la > lb { (la, lb) } else { (lb, la) };
+    (light + 0.05) / (dark + 0.05)
+}
+
+fn composite(top: [f64; 3], alpha: f64, under: [f64; 3]) -> [f64; 3] {
+    [0, 1, 2].map(|i| top[i] * alpha + under[i] * (1.0 - alpha))
+}
+
+/// Contraste do tema no pior caso: o notch é transparente e pode estar sobre
+/// qualquer coisa, então compõe o fundo sobre preto e sobre branco, compõe o
+/// texto sobre cada resultado e fica com o menor (data-model.md, Tema).
+/// Com `opacity` < 1 o navegador esmaece o elemento inteiro; compor o texto
+/// sobre o fundo já esmaecido é uma aproximação que erra para o lado seguro
+/// (dá contraste menor ou igual ao real).
+pub fn theme_contrast(theme: &Theme) -> f64 {
+    let bg = parse_color(&theme.colors.background).unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    let fg = parse_color(&theme.colors.text).unwrap_or([255.0, 255.0, 255.0, 1.0]);
+    [[0.0; 3], [255.0; 3]]
+        .into_iter()
+        .map(|backdrop| {
+            let behind_text = composite([bg[0], bg[1], bg[2]], bg[3] * theme.opacity, backdrop);
+            let text = composite([fg[0], fg[1], fg[2]], fg[3] * theme.opacity, behind_text);
+            contrast_ratio(text, behind_text)
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// Aviso mostrado no menu da bandeja (contracts/tray-menu.md, itens 2a e 2b).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ThemeWarning {
+    /// Com o motivo, para o menu dizer o que houve (sem o conteúdo do arquivo).
+    ThemeInvalid(ThemeError),
+    LowContrast,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct LoadedTheme {
+    pub theme: Theme,
+    pub warnings: Vec<ThemeWarning>,
+}
+
+fn read_user_theme(id: &str, themes_dir: &Path) -> Result<Theme, ThemeError> {
+    if !is_valid_id(id) {
+        return Err(ThemeError::NotFound);
+    }
+    let path = themes_dir.join(format!("{id}.json"));
+    let meta = std::fs::metadata(&path).map_err(|_| ThemeError::NotFound)?;
+    if meta.len() > MAX_THEME_BYTES {
+        return Err(ThemeError::TooLarge);
+    }
+    let text = std::fs::read_to_string(&path).map_err(|_| ThemeError::NotJson)?;
+    let theme = parse_and_validate(&text)?;
+    if theme.id != id {
+        return Err(ThemeError::IdMismatch);
+    }
+    Ok(theme)
+}
+
+/// Tema em uso: o ativo, se existir e for válido; senão o padrão, com aviso.
+/// Só lê a pasta de temas, nunca grava (FR-014, FR-016).
+pub fn load_active(active_id: &str, themes_dir: &Path) -> LoadedTheme {
+    if active_id == DEFAULT_THEME_ID {
+        return LoadedTheme {
+            theme: default_theme(),
+            warnings: vec![],
+        };
+    }
+    match read_user_theme(active_id, themes_dir) {
+        Ok(theme) => {
+            let warnings = if theme_contrast(&theme) < MIN_CONTRAST {
+                vec![ThemeWarning::LowContrast]
+            } else {
+                vec![]
+            };
+            LoadedTheme { theme, warnings }
+        }
+        Err(error) => {
+            // Só o motivo, nunca o conteúdo do arquivo.
+            eprintln!("AI Notch: tema \"{active_id}\" inválido ({error}); usando o padrão");
+            LoadedTheme {
+                theme: default_theme(),
+                warnings: vec![ThemeWarning::ThemeInvalid(error)],
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixtures() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../tests/fixtures/themes")
+    }
+
+    fn fixture(name: &str) -> String {
+        std::fs::read_to_string(fixtures().join(name)).unwrap()
+    }
+
+    #[test]
+    fn embedded_default_theme_is_valid_and_readable() {
+        let theme = default_theme();
+        assert_eq!(theme.id, DEFAULT_THEME_ID);
+        assert!(theme_contrast(&theme) >= MIN_CONTRAST);
+    }
+
+    #[test]
+    fn valid_fixture_gets_defaults_for_optional_fields() {
+        let theme = parse_and_validate(&fixture("valido-azul.json")).unwrap();
+        assert_eq!(theme.corner_radius, 20.0); // metade da altura
+        assert_eq!(theme.border_width, 0.0);
+        assert_eq!(theme.colors.border, "#00000000");
+        assert_eq!(theme.font.weight, 600.0);
+        assert_eq!(theme.opacity, 1.0);
+        assert!(theme.show_icon);
+        assert_eq!(theme.shadow, None);
+    }
+
+    #[test]
+    fn invalid_fixtures_are_rejected_with_reason() {
+        let cases = [
+            ("sem-campo-obrigatorio.json", ThemeError::Format),
+            ("cor-invalida.json", ThemeError::Field("colors.background")),
+            ("fora-da-faixa.json", ThemeError::Field("size.width")),
+            ("versao-futura.json", ThemeError::UnsupportedVersion),
+            ("nao-e-json.txt", ThemeError::NotJson),
+        ];
+        for (name, expected) in cases {
+            assert_eq!(
+                parse_and_validate(&fixture(name)),
+                Err(expected),
+                "fixture {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_field_is_ignored() {
+        let theme = parse_and_validate(&fixture("campo-desconhecido.json")).unwrap();
+        assert_eq!(theme.id, "campo-desconhecido");
+    }
+
+    #[test]
+    fn file_larger_than_64_kb_is_rejected() {
+        let mut text = fixture("valido-azul.json");
+        text.push_str(&" ".repeat(MAX_THEME_BYTES as usize));
+        assert_eq!(parse_and_validate(&text), Err(ThemeError::TooLarge));
+    }
+
+    #[test]
+    fn width_smaller_than_height_and_large_radius_are_rejected() {
+        let base = fixture("valido-azul.json");
+        let narrow = base
+            .replace("\"width\": 240", "\"width\": 80")
+            .replace("\"height\": 40", "\"height\": 100");
+        assert_eq!(parse_and_validate(&narrow), Err(ThemeError::Field("size")));
+        let radius = base.replace(
+            "\"shape\": \"pill\",",
+            "\"shape\": \"pill\", \"cornerRadius\": 21,",
+        );
+        assert_eq!(
+            parse_and_validate(&radius),
+            Err(ThemeError::Field("cornerRadius"))
+        );
+    }
+
+    #[test]
+    fn id_rule_blocks_paths_and_uppercase() {
+        assert!(is_valid_id("meu-tema-2"));
+        assert!(!is_valid_id(""));
+        assert!(!is_valid_id("Azul"));
+        assert!(!is_valid_id("../padrao"));
+        assert!(!is_valid_id(&"a".repeat(41)));
+    }
+
+    #[test]
+    fn colors_accept_rgb_and_rgba_only() {
+        assert_eq!(parse_color("#FF0000"), Some([255.0, 0.0, 0.0, 1.0]));
+        assert_eq!(
+            parse_color("#00000080").map(|c| (c[3] * 100.0).round()),
+            Some(50.0)
+        );
+        assert_eq!(parse_color("FF0000"), None);
+        assert_eq!(parse_color("#F00"), None);
+        assert_eq!(parse_color("#GG0000"), None);
+    }
+
+    #[test]
+    fn wcag_contrast_matches_known_pairs() {
+        let ratio = contrast_ratio([0.0; 3], [255.0; 3]);
+        assert!((ratio - 21.0).abs() < 0.01);
+        let gray = contrast_ratio([0x77 as f64; 3], [255.0; 3]);
+        assert!((gray - 4.48).abs() < 0.01, "{gray}");
+    }
+
+    fn theme_with(background: &str, text: &str, opacity: f64) -> Theme {
+        let mut theme = default_theme();
+        theme.colors.background = background.into();
+        theme.colors.text = text.into();
+        theme.opacity = opacity;
+        theme
+    }
+
+    #[test]
+    fn translucent_background_uses_the_worst_backdrop() {
+        // Fundo preto com 50% de alfa e texto branco: sobre preto o contraste é
+        // 21:1; sobre branco o fundo vira cinza médio. Vale o menor.
+        let theme = theme_with("#00000080", "#FFFFFF", 1.0);
+        let gray = 255.0 * (1.0 - 128.0 / 255.0);
+        let over_white = contrast_ratio([255.0; 3], [gray; 3]);
+        assert!((theme_contrast(&theme) - over_white).abs() < 0.01);
+        assert!(theme_contrast(&theme) < MIN_CONTRAST);
+    }
+
+    #[test]
+    fn opacity_and_text_alpha_lower_the_contrast() {
+        let solid = theme_contrast(&theme_with("#000000", "#FFFFFF", 1.0));
+        let faded = theme_contrast(&theme_with("#000000", "#FFFFFF", 0.5));
+        let text_alpha = theme_contrast(&theme_with("#000000", "#FFFFFF80", 1.0));
+        assert!((solid - 21.0).abs() < 0.01);
+        assert!(faded < solid);
+        assert!(text_alpha < solid);
+    }
+
+    #[test]
+    fn low_contrast_fixture_is_detected() {
+        let theme = parse_and_validate(&fixture("contraste-baixo.json")).unwrap();
+        assert!(theme_contrast(&theme) < MIN_CONTRAST);
+    }
+
+    // --- load_active (T006a) ---
+
+    struct TempThemes(PathBuf);
+
+    impl TempThemes {
+        fn new(tag: &str) -> Self {
+            let dir =
+                std::env::temp_dir().join(format!("ainotch-themes-{tag}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            TempThemes(dir)
+        }
+
+        fn copy(&self, fixture_name: &str, as_name: &str) {
+            std::fs::copy(fixtures().join(fixture_name), self.0.join(as_name)).unwrap();
+        }
+
+        fn snapshot(&self) -> Vec<(String, Vec<u8>, std::time::SystemTime)> {
+            let mut files: Vec<_> = std::fs::read_dir(&self.0)
+                .unwrap()
+                .map(|e| {
+                    let e = e.unwrap();
+                    (
+                        e.file_name().to_string_lossy().into_owned(),
+                        std::fs::read(e.path()).unwrap(),
+                        e.metadata().unwrap().modified().unwrap(),
+                    )
+                })
+                .collect();
+            files.sort_by(|a, b| a.0.cmp(&b.0));
+            files
+        }
+    }
+
+    impl Drop for TempThemes {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn load_active_reads_valid_user_theme() {
+        let dir = TempThemes::new("valido");
+        dir.copy("valido-azul.json", "valido-azul.json");
+        let loaded = load_active("valido-azul", &dir.0);
+        assert_eq!(loaded.theme.id, "valido-azul");
+        assert!(loaded.warnings.is_empty());
+    }
+
+    #[test]
+    fn load_active_falls_back_when_theme_is_missing() {
+        let dir = TempThemes::new("ausente");
+        let loaded = load_active("nao-existe", &dir.0);
+        assert_eq!(loaded.theme.id, DEFAULT_THEME_ID);
+        assert_eq!(
+            loaded.warnings,
+            vec![ThemeWarning::ThemeInvalid(ThemeError::NotFound)]
+        );
+    }
+
+    #[test]
+    fn load_active_rejects_id_different_from_file_name() {
+        let dir = TempThemes::new("id");
+        dir.copy("valido-azul.json", "outro-nome.json");
+        let loaded = load_active("outro-nome", &dir.0);
+        assert_eq!(loaded.theme.id, DEFAULT_THEME_ID);
+        assert_eq!(
+            loaded.warnings,
+            vec![ThemeWarning::ThemeInvalid(ThemeError::IdMismatch)]
+        );
+    }
+
+    #[test]
+    fn load_active_applies_low_contrast_theme_with_warning() {
+        let dir = TempThemes::new("contraste");
+        dir.copy("contraste-baixo.json", "contraste-baixo.json");
+        let loaded = load_active("contraste-baixo", &dir.0);
+        assert_eq!(loaded.theme.id, "contraste-baixo");
+        assert_eq!(loaded.warnings, vec![ThemeWarning::LowContrast]);
+    }
+
+    #[test]
+    fn load_active_falls_back_on_invalid_content_and_large_file() {
+        let dir = TempThemes::new("invalido");
+        dir.copy("cor-invalida.json", "cor-invalida.json");
+        dir.copy("nao-e-json.txt", "nao-e-json.json");
+        let mut big = fixture("valido-azul.json").replace("valido-azul", "grande");
+        big.push_str(&" ".repeat(MAX_THEME_BYTES as usize));
+        std::fs::write(dir.0.join("grande.json"), big).unwrap();
+        let cases = [
+            ("cor-invalida", ThemeError::Field("colors.background")),
+            ("nao-e-json", ThemeError::NotJson),
+            ("grande", ThemeError::TooLarge),
+        ];
+        for (id, error) in cases {
+            let loaded = load_active(id, &dir.0);
+            assert_eq!(loaded.theme.id, DEFAULT_THEME_ID, "{id}");
+            assert_eq!(
+                loaded.warnings,
+                vec![ThemeWarning::ThemeInvalid(error)],
+                "{id}"
+            );
+        }
+    }
+
+    #[test]
+    fn theme_saved_with_bom_is_accepted() {
+        assert!(fixture("com-bom.json").starts_with('\u{FEFF}'));
+        assert_eq!(
+            parse_and_validate(&fixture("com-bom.json")).unwrap().id,
+            "com-bom"
+        );
+    }
+
+    #[test]
+    fn load_active_never_writes_to_the_themes_folder() {
+        let dir = TempThemes::new("leitura");
+        dir.copy("valido-azul.json", "valido-azul.json");
+        dir.copy("cor-invalida.json", "cor-invalida.json");
+        let before = dir.snapshot();
+        for id in [
+            "valido-azul",
+            "cor-invalida",
+            "nao-existe",
+            DEFAULT_THEME_ID,
+        ] {
+            let _ = load_active(id, &dir.0);
+        }
+        assert_eq!(dir.snapshot(), before);
+    }
+}

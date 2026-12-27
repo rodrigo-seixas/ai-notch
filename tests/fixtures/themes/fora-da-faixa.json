@@ -1,0 +1,18 @@
+{
+  "formatVersion": 1,
+  "id": "fora-da-faixa",
+  "name": "Azul",
+  "shape": "pill",
+  "size": {
+    "width": 1000,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  }
+}

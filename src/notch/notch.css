@@ -1,0 +1,42 @@
+/* Aparência do notch: só variáveis do tema (princípio VII; FR-012).
+   Os valores vêm de themeToCss.ts. Não escreva cores nem medidas aqui. */
+html,
+body,
+#root {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+#root {
+  box-sizing: border-box;
+  padding: var(--notch-margin);
+}
+
+.notch {
+  box-sizing: border-box;
+  width: var(--notch-width);
+  height: var(--notch-height);
+  border-radius: var(--notch-radius);
+  background: var(--notch-bg);
+  color: var(--notch-fg);
+  border: var(--notch-border-width) solid var(--notch-border-color);
+  box-shadow: var(--notch-shadow);
+  opacity: var(--notch-opacity);
+  font-family: var(--notch-font-family);
+  font-size: var(--notch-font-size);
+  font-weight: var(--notch-font-weight);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--notch-gap);
+  user-select: none;
+  cursor: default;
+}
+
+.notch__icon {
+  display: var(--notch-icon-display);
+  width: var(--notch-icon-size);
+  height: var(--notch-icon-size);
+}
