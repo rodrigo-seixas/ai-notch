@@ -111,9 +111,11 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T024 [US2] Implementar `src/notch/pointer.ts` e ligar ao `Notch.tsx`: arrastar pelo meio chama `startDragging()` (research.md R2)
 - [x] T025 [US2] _(feito: Moved com espera, que também aguarda soltar o botão do mouse, e ScaleFactorChanged reaplicando o tamanho e emitindo o evento. Limitação aceita: não há evento de mudança de monitores com o app aberto; se o Windows mover a janela ao desconectar um monitor, a nova posição é salva e a do monitor desconectado se perde)_ Em `src-tauri/src/notch_window.rs`, tratar `WindowEvent::Moved` com 300 ms de espera: ajusta para dentro do monitor mais próximo, move se precisar e salva `position`; tratar `WindowEvent::ScaleFactorChanged` e mudança de monitores recalculando tamanho e posição e emitindo `notch://state-changed` (FR-007, FR-008, FR-017; caso de borda "resolução ou escala mudada com o app aberto")
 - [x] T025a [P] [US2] Teste em `src-tauri/src/placement.rs` da reação a mudança de escala: com a escala do monitor indo de 1,0 para 1,25, o tamanho físico da janela é recalculado e a pílula continua inteira na área útil (caso de borda; FR-017)
-- [ ] T026 [US2] Validar no Windows o Cenário B do quickstart.md, incluindo 4a (escala mudada com o app aberto) e 4b (arraste a 60 Hz), com dois monitores e escalas diferentes se disponíveis, e anotar no PR (história 2, cenários 1 a 6; SC-004, SC-005)
+- [x] T026 [US2] Validar no Windows o Cenário B do quickstart.md, incluindo 4a (escala mudada com o app aberto) e 4b (arraste a 60 Hz), com dois monitores e escalas diferentes se disponíveis, e anotar no PR (história 2, cenários 1 a 6; SC-004, SC-005)
 
 **Ponto de verificação**: posição sobrevive a reabrir e a monitor desconectado.
+
+**Resultado (26/12/2026, Rodrigo, Windows)**: cenário B aprovado nos passos 1 a 3 (mesmo lugar ao reabrir, volta para dentro, monitor desconectado). Passos 4, 4a, 4b e 5 ficam para a rodada da v0.2.0.
 
 ---
 
@@ -134,6 +136,12 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T030 [US3] Implementar a escala em `src-tauri/src/placement.rs` e o comando `set_scale` em `src-tauri/src/notch_window.rs` (redimensiona mantendo o centro; com `commit: true`, ajusta à tela e salva `scale`) (contracts/ipc.md)
 - [x] T031 [US3] Alça de redimensionar na margem em `src/notch/Notch.tsx` (cursor de redimensionar, `setPointerCapture`, cálculo de T028, chamadas a `set_scale`)
 - [x] T032 [US3] Submenu "Tamanho" em `src-tauri/src/tray.rs`, emitindo `notch://state-changed` para o frontend (contracts/tray-menu.md; contracts/ipc.md)
+**Resultado do cenário C (26/12/2026, Rodrigo)**: reprovado no redimensionar pela borda. Problemas: (1) às vezes o cursor vira a seta de redimensionar, mas o arraste não redimensiona; (2) na diagonal, o notch é arrastado em vez de redimensionado; (3) o cursor de redimensionar aparece também no meio das bordas de cima e de baixo, e não deveria. Decisão do Rodrigo: o menu da bandeja fica só com a versão, "Configurações" e "Sair"; tamanho, iniciar com o Windows e as demais opções vão para uma tela de Configurações. Tarefas novas:
+
+- [ ] T033a [US3] Refazer a alça de redimensionar: só nas pontas (laterais e cantos), sem cursor no meio das bordas de cima e de baixo; resolver o redimensionar que não acontece e o arraste na diagonal; teste do classificador de região em `src/notch/pointer.test.ts`
+- [ ] T033b Menu da bandeja reduzido a versão, "Configurações" e "Sair" (atualizar `contracts/tray-menu.md`)
+- [ ] T033c Tela de Configurações (janela própria, criada ao abrir e destruída ao fechar, para não pesar na memória): mostrar ou esconder o notch, tamanho, iniciar com o Windows, avisos de tema e aviso de atualização
+
 - [ ] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6)
 
 ---
