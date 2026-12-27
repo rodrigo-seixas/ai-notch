@@ -1,21 +1,25 @@
-// Regras do ponteiro na janela do notch (specs/002-notch-base/research.md R2):
-// apertar no meio e mover mais de 4 px arrasta; na margem, redimensiona pela
-// distância do cursor ao centro, em coordenadas de tela. A distância é
-// normalizada pela meia largura e pela meia altura da pílula, para a borda de
-// cima e a lateral terem a mesma sensibilidade.
+// Regras do ponteiro na janela do notch (specs/002-notch-base/research.md R2 e
+// FR-023): as pontas da pílula (laterais e cantos) redimensionam; o resto,
+// inclusive o meio das bordas de cima e de baixo, arrasta depois de 4 px. A
+// escala segue a distância horizontal do cursor ao centro, em coordenadas de
+// tela, em relação à meia largura da pílula.
 import type { NotchState } from "./types";
 
 export const DRAG_THRESHOLD = 4;
+/// Quanto da ponta da pílula, além da margem, também redimensiona (px).
+export const EDGE_INSIDE = 8;
 export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 2;
 
 export type PressKind = "press" | "resize";
 
-/// Onde o botão foi apertado: dentro da pílula ou na margem em volta.
-export function classifyPress(x: number, y: number, pill: NotchState["pill"]): PressKind {
-  const inside =
-    x >= pill.x && x <= pill.x + pill.width && y >= pill.y && y <= pill.y + pill.height;
-  return inside ? "press" : "resize";
+/// Região sob o cursor: as pontas (margem lateral, cantos e os primeiros
+/// px da pílula) redimensionam; o resto arrasta. Só o x importa, para os
+/// cantos e a diagonal também redimensionarem.
+export function classifyPress(x: number, pill: NotchState["pill"]): PressKind {
+  const edge = Math.min(EDGE_INSIDE, pill.width / 4);
+  const atEnd = x < pill.x + edge || x > pill.x + pill.width - edge;
+  return atEnd ? "resize" : "press";
 }
 
 /// Movimento suficiente para virar arraste (menos que isso é clique sem efeito).
@@ -40,12 +44,9 @@ export interface Point {
   y: number;
 }
 
-/// Distância ao centro em "meias pílulas": 1 = na borda, em qualquer lado.
-export function normalizedDistance(point: Point, center: Point, half: Point): number {
-  return Math.max(
-    Math.abs(point.x - center.x) / Math.max(half.x, 1),
-    Math.abs(point.y - center.y) / Math.max(half.y, 1),
-  );
+/// Distância horizontal ao centro em "meias larguras": 1 = na ponta da pílula.
+export function normalizedDistance(point: Point, center: Point, halfWidth: number): number {
+  return Math.abs(point.x - center.x) / Math.max(halfWidth, 1);
 }
 
 export type SetScale = (scale: number, commit: boolean) => void;
@@ -61,24 +62,24 @@ export class ResizeSession {
   private ended = false;
   private readonly startDistance: number;
 
-  /// `half`: meia largura e meia altura da pílula, em px de tela.
+  /// `halfWidth`: meia largura da pílula, em px de tela.
   constructor(
     private readonly center: Point,
     start: Point,
-    private readonly half: Point,
+    private readonly halfWidth: number,
     private readonly startScale: number,
     private readonly setScale: SetScale,
     private readonly schedule: Schedule = (cb) => requestAnimationFrame(cb),
     private readonly cancel: Cancel = (h) => cancelAnimationFrame(h),
   ) {
-    this.startDistance = normalizedDistance(start, center, half);
+    this.startDistance = normalizedDistance(start, center, halfWidth);
     this.latest = clampScale(startScale);
     this.sent = this.latest;
   }
 
   move(point: Point) {
     if (this.ended) return;
-    const distance = normalizedDistance(point, this.center, this.half);
+    const distance = normalizedDistance(point, this.center, this.halfWidth);
     this.latest = scaleFromDistance(this.startScale, this.startDistance, distance);
     // Escala arredondada igual à última enviada: nada a fazer.
     if (this.latest === this.sent) return;

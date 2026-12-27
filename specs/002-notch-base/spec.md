@@ -149,6 +149,10 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 - **FR-018**: Nesta feature, a pílula mostra apenas a identidade do app (nome "AI Notch" e, se o tema pedir, o ícone do app), sem dados de consumo.
 - **FR-019**: O app DEVE se registrar para abrir no login do usuário do Windows na primeira execução depois de instalado, sem pedir administrador, e o menu da bandeja DEVE ter o item marcável "Iniciar com o Windows", que liga e desliga esse registro e mostra o estado real.
 - **FR-020**: A escolha do usuário sobre iniciar com o Windows DEVE sobreviver a atualizações, e a desinstalação DEVE remover o registro.
+- **FR-021** *(26/12/2026, depois do teste do cenário C)*: O menu da bandeja DEVE ter só três itens: a versão (informativa), "Configurações" e "Sair". Mostrar ou esconder o notch (FR-004), o tamanho (FR-010), iniciar com o Windows (FR-019), os avisos de tema (FR-014, FR-015) e o aviso de atualização passam para a tela de Configurações. Onde FR-004, FR-010, FR-014, FR-015 e FR-019 dizem "menu da bandeja", vale a tela de Configurações.
+- **FR-022** *(26/12/2026)*: "Configurações" DEVE abrir uma janela própria com: mostrar ou esconder o notch; tamanho (aumentar, diminuir, padrão, com o percentual atual); iniciar com o Windows; avisos de tema, quando houver; e a versão instalada, com o botão de atualizar quando houver versão nova. A janela é criada ao abrir e destruída ao fechar, para não pesar na memória do notch parado (SC-001). Uma segunda abertura traz a janela existente para a frente.
+- **FR-023** *(26/12/2026)*: O redimensionar pela borda DEVE funcionar só pelas laterais e pelos cantos da pílula. O meio das bordas de cima e de baixo não mostra o cursor de redimensionar e, como o meio da pílula, arrasta.
+- **FR-024** *(26/12/2026)*: Quando houver versão nova, o app DEVE avisar por notificação do Windows (como na spec 001) e pela tela de Configurações, já que o item de atualizar sai do menu.
 
 ### Entidades Principais
 
@@ -165,7 +169,7 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 - **SC-004**: Em 100% das reaberturas, reinícios e atualizações testados, o notch volta na posição e no tamanho salvos (ou na posição padrão, se o monitor salvo não existir).
 - **SC-005**: Arrastar o notch acompanha o cursor sem atraso perceptível (sem "pulos" visíveis num monitor de 60 Hz).
 - **SC-006**: Uma mudança de cor feita num tema do usuário aparece no notch ao reabrir o app, sem mudar nenhuma linha de código.
-- **SC-007**: O Rodrigo usa o notch no dia a dia por pelo menos 3 dias antes de a spec 003 começar, e registra o que incomodou.
+- **SC-007**: ~~O Rodrigo usa o notch no dia a dia por pelo menos 3 dias antes de a spec 003 começar, e registra o que incomodou.~~ Dispensado em 26/12/2026: o Rodrigo já usa a ferramenta de referência há tempo e sabe o que quer.
 
 ## Premissas
 

@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from "vitest";
+import { createRoot } from "react-dom/client";
+import { act } from "react";
+import { Settings, type SettingsApi } from "./Settings";
+import type { SettingsView } from "./types";
+
+// @ts-expect-error flag do React para act() fora de um runner de testes do React
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+const base: SettingsView = {
+  version: "0.2.0",
+  visible: true,
+  scalePercent: 100,
+  canGrow: true,
+  canShrink: true,
+  isDefaultSize: true,
+  autostart: true,
+  warnings: [],
+  update: null,
+};
+
+function fakeApi(view: SettingsView = base) {
+  let listener: ((v: SettingsView) => void) | null = null;
+  const api: SettingsApi = {
+    load: vi.fn(async () => view),
+    setVisible: vi.fn(async (visible: boolean) => ({ ...view, visible })),
+    changeSize: vi.fn(async () => ({ ...view, scalePercent: 110, isDefaultSize: false })),
+    setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
+    installUpdate: vi.fn(async () => view),
+    onChanged: (apply) => {
+      listener = apply;
+      return () => (listener = null);
+    },
+  };
+  return { api, push: (v: SettingsView) => listener?.(v) };
+}
+
+async function render(api: SettingsApi) {
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  await act(async () => createRoot(el).render(<Settings api={api} />));
+  return el;
+}
+
+const button = (el: HTMLElement, text: string) =>
+  [...el.querySelectorAll("button")].find(
+    (b) => b.textContent === text || b.getAttribute("aria-label") === text,
+  )!;
+
+describe("tela de Configurações", () => {
+  it("mostra versão, tamanho e as opções do estado", async () => {
+    const el = await render(fakeApi().api);
+    expect(el.textContent).toContain("AI Notch v0.2.0");
+    expect(el.textContent).toContain("Tamanho: 100%");
+    expect(el.textContent).toContain("Você está na versão mais recente.");
+    expect(button(el, "Tamanho padrão").disabled).toBe(true);
+  });
+
+  it("os botões de tamanho chamam o Rust e mostram o novo valor", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await act(async () => button(el, "Aumentar o notch").click());
+    expect(api.changeSize).toHaveBeenCalledWith(1);
+    expect(el.textContent).toContain("Tamanho: 110%");
+    await act(async () => button(el, "Tamanho padrão").click());
+    expect(api.changeSize).toHaveBeenCalledWith(0);
+  });
+
+  it("limites desabilitam aumentar e diminuir", async () => {
+    const el = await render(fakeApi({ ...base, canGrow: false, canShrink: false }).api);
+    expect(button(el, "Aumentar o notch").disabled).toBe(true);
+    expect(button(el, "Diminuir o notch").disabled).toBe(true);
+  });
+
+  it("caixas de visível e iniciar com o Windows mandam o novo valor", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const [visible, autostart] = [...el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    await act(async () => visible.click());
+    expect(api.setVisible).toHaveBeenCalledWith(false);
+    await act(async () => autostart.click());
+    expect(api.setAutostart).toHaveBeenCalledWith(false);
+  });
+
+  it("avisos de tema e botão de atualização aparecem quando existem", async () => {
+    const view = {
+      ...base,
+      warnings: ["Tema com erro (arquivo não encontrado): usando o padrão."],
+      update: { label: "Atualizar para v0.2.1", enabled: true },
+    };
+    const { api } = fakeApi(view);
+    const el = await render(api);
+    expect(el.textContent).toContain("Tema com erro (arquivo não encontrado)");
+    await act(async () => button(el, "Atualizar para v0.2.1").click());
+    expect(api.installUpdate).toHaveBeenCalled();
+  });
+
+  it("acompanha mudanças que chegam pelo evento", async () => {
+    const { api, push } = fakeApi();
+    const el = await render(api);
+    await act(async () => push({ ...base, update: { label: "Atualizando para v0.2.1…", enabled: false } }));
+    expect(button(el, "Atualizando para v0.2.1…").disabled).toBe(true);
+  });
+
+  it("mostra erro se o Rust não responder", async () => {
+    const api = { ...fakeApi().api, load: vi.fn(async () => Promise.reject(new Error("x"))) };
+    const el = await render(api);
+    expect(el.querySelector("[role=alert]")).not.toBeNull();
+  });
+});

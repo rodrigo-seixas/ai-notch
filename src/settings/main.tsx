@@ -1,0 +1,25 @@
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { Settings, type SettingsApi } from "./Settings";
+import { SETTINGS_CHANGED, type SettingsView } from "./types";
+import "./settings.css";
+
+const api: SettingsApi = {
+  load: () => invoke<SettingsView>("get_settings"),
+  setVisible: (visible) => invoke<SettingsView>("set_notch_visible", { visible }),
+  changeSize: (steps) => invoke<SettingsView>("change_size", { steps }),
+  setAutostart: (enabled) => invoke<SettingsView>("set_autostart", { enabled }),
+  installUpdate: () => invoke<SettingsView>("install_update"),
+  onChanged: (apply) => {
+    const unlisten = listen<SettingsView>(SETTINGS_CHANGED, (event) => apply(event.payload));
+    return () => void unlisten.then((stop) => stop());
+  },
+};
+
+ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
+  <React.StrictMode>
+    <Settings api={api} />
+  </React.StrictMode>,
+);

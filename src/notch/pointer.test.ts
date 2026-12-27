@@ -12,11 +12,14 @@ import { defaultState } from "./fixtures";
 const pill = defaultState.pill; // x 10, y 10, 200 x 36
 
 describe("classificação do aperto", () => {
-  it("no meio da pílula é aperto; na margem é redimensionar", () => {
-    expect(classifyPress(100, 28, pill)).toBe("press");
-    expect(classifyPress(5, 28, pill)).toBe("resize");
-    expect(classifyPress(100, 50, pill)).toBe("resize");
-    expect(classifyPress(215, 2, pill)).toBe("resize");
+  it("pontas e cantos redimensionam; meio, inclusive em cima e embaixo, arrasta", () => {
+    // Pílula de x 10 a 210.
+    expect(classifyPress(110, pill)).toBe("press"); // meio
+    expect(classifyPress(5, pill)).toBe("resize"); // margem esquerda (qualquer altura: canto)
+    expect(classifyPress(215, pill)).toBe("resize"); // margem direita
+    expect(classifyPress(14, pill)).toBe("resize"); // ponta esquerda da pílula
+    expect(classifyPress(205, pill)).toBe("resize"); // ponta direita da pílula
+    expect(classifyPress(20, pill)).toBe("press"); // já fora da ponta
   });
 
   it("mais de 4 px vira arraste; menos é clique sem efeito", () => {
@@ -44,7 +47,7 @@ describe("escala pela distância ao centro", () => {
     const session = new ResizeSession(
       { x: 0, y: 0 },
       { x: 100, y: 0 },
-      { x: 100, y: 18 },
+      100,
       1,
       (scale, commit) => calls.push([scale, commit]),
       (cb) => frames.push(cb),
@@ -70,13 +73,11 @@ describe("escala pela distância ao centro", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("borda de cima e lateral têm a mesma sensibilidade", () => {
+  it("só a distância horizontal conta, então a diagonal também redimensiona", () => {
     const center = { x: 0, y: 0 };
-    const half = { x: 100, y: 18 };
-    expect(normalizedDistance({ x: 100, y: 0 }, center, half)).toBe(1);
-    expect(normalizedDistance({ x: 0, y: 18 }, center, half)).toBe(1);
-    // Deslizar ao longo da borda de cima não muda a escala.
-    expect(normalizedDistance({ x: 50, y: 18 }, center, half)).toBe(1);
+    expect(normalizedDistance({ x: 100, y: 0 }, center, 100)).toBe(1);
+    expect(normalizedDistance({ x: 150, y: 40 }, center, 100)).toBe(1.5);
+    expect(normalizedDistance({ x: -150, y: -40 }, center, 100)).toBe(1.5);
   });
 
   it("sem mudança na escala arredondada, não chama o Rust", () => {
@@ -85,7 +86,7 @@ describe("escala pela distância ao centro", () => {
     const session = new ResizeSession(
       { x: 0, y: 0 },
       { x: 100, y: 0 },
-      { x: 100, y: 18 },
+      100,
       1,
       (scale, commit) => calls.push([scale, commit]),
       (cb) => frames.push(cb),

@@ -138,9 +138,9 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T032 [US3] Submenu "Tamanho" em `src-tauri/src/tray.rs`, emitindo `notch://state-changed` para o frontend (contracts/tray-menu.md; contracts/ipc.md)
 **Resultado do cenário C (26/12/2026, Rodrigo)**: reprovado no redimensionar pela borda. Problemas: (1) às vezes o cursor vira a seta de redimensionar, mas o arraste não redimensiona; (2) na diagonal, o notch é arrastado em vez de redimensionado; (3) o cursor de redimensionar aparece também no meio das bordas de cima e de baixo, e não deveria. Decisão do Rodrigo: o menu da bandeja fica só com a versão, "Configurações" e "Sair"; tamanho, iniciar com o Windows e as demais opções vão para uma tela de Configurações. Tarefas novas:
 
-- [ ] T033a [US3] Refazer a alça de redimensionar: só nas pontas (laterais e cantos), sem cursor no meio das bordas de cima e de baixo; resolver o redimensionar que não acontece e o arraste na diagonal; teste do classificador de região em `src/notch/pointer.test.ts`
-- [ ] T033b Menu da bandeja reduzido a versão, "Configurações" e "Sair" (atualizar `contracts/tray-menu.md`)
-- [ ] T033c Tela de Configurações (janela própria, criada ao abrir e destruída ao fechar, para não pesar na memória): mostrar ou esconder o notch, tamanho, iniciar com o Windows, avisos de tema e aviso de atualização
+- [x] T033a [US3] Refazer a alça de redimensionar (FR-023): só nas pontas (laterais e cantos), sem cursor no meio das bordas de cima e de baixo; resolver o redimensionar que não acontece e o arraste na diagonal; teste do classificador de região em `src/notch/pointer.test.ts`
+- [x] T033b Menu da bandeja reduzido (FR-021) a versão, "Configurações" e "Sair" (atualizar `contracts/tray-menu.md`; testes em `src-tauri/src/tray.rs`)
+- [x] T033c Tela de Configurações (FR-022, FR-024) (janela própria, criada ao abrir e destruída ao fechar, para não pesar na memória): mostrar ou esconder o notch, tamanho, iniciar com o Windows, avisos de tema e aviso de atualização (contrato em `contracts/settings.md`; testes em `src-tauri/src/settings_window.rs` e `src/settings/Settings.test.tsx`; validar pelo Cenário F do quickstart)
 
 - [ ] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6)
 
@@ -170,8 +170,8 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 - [ ] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI)
 - [ ] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
-- [ ] T042 Subir a versão para `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles, e publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
-- [ ] T043 Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue
+- [ ] T042 (versão já em 0.2.0 neste PR) Subir a versão para `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles, e publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
+- [x] T043 _(dispensada pelo Rodrigo em 26/12/2026; ver SC-007)_ Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue
 
 ---
 

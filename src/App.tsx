@@ -20,6 +20,7 @@ interface Press {
 function App() {
   const [state, setState] = useState<NotchState | null>(null);
   const press = useRef<Press | null>(null);
+  const [overEdge, setOverEdge] = useState(false);
   const resize = useRef<ResizeSession | null>(null);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ function App() {
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    if (classifyPress(event.clientX, event.clientY, state.pill) === "resize") {
+    if (classifyPress(event.clientX, state.pill) === "resize") {
       // O centro da janela, em coordenadas de tela, não muda ao redimensionar.
       const center = {
         x: event.screenX - event.clientX + state.windowSize.width / 2,
@@ -54,7 +55,7 @@ function App() {
       resize.current = new ResizeSession(
         center,
         { x: event.screenX, y: event.screenY },
-        { x: state.pill.width / 2, y: state.pill.height / 2 },
+        state.pill.width / 2,
         state.scale,
         setScale,
       );
@@ -65,6 +66,10 @@ function App() {
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!resize.current && !press.current) {
+      // Cursor de redimensionar só nas pontas (FR-023).
+      setOverEdge(classifyPress(event.clientX, state.pill) === "resize");
+    }
     if (resize.current) {
       resize.current.move({ x: event.screenX, y: event.screenY });
     } else if (press.current) {
@@ -92,12 +97,13 @@ function App() {
 
   return (
     <div
-      className="notch-frame"
+      className={overEdge ? "notch-frame notch-frame--edge" : "notch-frame"}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finish}
       onPointerCancel={finish}
       onLostPointerCapture={finish}
+      onPointerLeave={() => setOverEdge(false)}
     >
       <Notch />
     </div>

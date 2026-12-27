@@ -9,13 +9,19 @@ body,
   overflow: hidden;
 }
 
-/* A margem em volta da pílula é a alça de redimensionar. */
+/* As pontas da pílula são a alça de redimensionar (FR-023); quem decide a
+   região é pointer.ts, que liga a classe --edge. */
 .notch-frame {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
   padding: var(--notch-margin);
-  cursor: nwse-resize;
+  cursor: default;
+}
+
+.notch-frame--edge,
+.notch-frame--edge .notch {
+  cursor: ew-resize;
 }
 
 .notch {

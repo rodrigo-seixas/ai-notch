@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "Permissões da tela de Configurações (spec 002, FR-022): só eventos e os comandos do próprio app",
+  "windows": [
+    "settings"
+  ],
+  "permissions": [
+    "core:default"
+  ]
+}

@@ -213,12 +213,13 @@ pub fn notification_text(effect: &Effect, installed: &Version) -> Option<(String
     match effect {
         Effect::NotifyAvailable(v) => Some((
             format!("AI Notch v{v} disponível"),
-            "Clique com o botão direito no ícone da bandeja e escolha \"Atualizar\".".to_string(),
+            "Clique no ícone da bandeja, abra \"Configurações\" e clique em \"Atualizar\"."
+                .to_string(),
         )),
         Effect::NotifyFailed(v) => Some((
             format!("Não foi possível atualizar para v{v}"),
             format!(
-                "A versão v{installed} continua funcionando. Tente de novo pelo menu da bandeja."
+                "A versão v{installed} continua funcionando. Tente de novo pela tela de Configurações."
             ),
         )),
         Effect::RefreshMenu => None,
@@ -602,14 +603,16 @@ mod tests {
             notification_text(&Effect::NotifyAvailable(v("0.1.1")), &installed),
             Some((
                 "AI Notch v0.1.1 disponível".into(),
-                "Clique com o botão direito no ícone da bandeja e escolha \"Atualizar\".".into()
+                "Clique no ícone da bandeja, abra \"Configurações\" e clique em \"Atualizar\"."
+                    .into()
             ))
         );
         assert_eq!(
             notification_text(&Effect::NotifyFailed(v("0.1.1")), &installed),
             Some((
                 "Não foi possível atualizar para v0.1.1".into(),
-                "A versão v0.1.0 continua funcionando. Tente de novo pelo menu da bandeja.".into()
+                "A versão v0.1.0 continua funcionando. Tente de novo pela tela de Configurações."
+                    .into()
             ))
         );
         assert_eq!(notification_text(&Effect::RefreshMenu, &installed), None);
