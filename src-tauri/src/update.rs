@@ -2,7 +2,7 @@
 //!
 //! A lógica fica separada da chamada ao plugin: `UpdateMachine` e `Schedule`
 //! são puras e testadas sem rede; `spawn_loop` e `start_install` só ligam
-//! essa lógica ao `tauri-plugin-updater`, ao menu da bandeja e às notificações.
+//! essa lógica ao `tauri-plugin-updater`, à tela de Configurações e às notificações.
 //! Modelo: `specs/001-installable-skeleton/data-model.md` (Estado da atualização).
 
 use std::sync::Mutex;
@@ -213,12 +213,13 @@ pub fn notification_text(effect: &Effect, installed: &Version) -> Option<(String
     match effect {
         Effect::NotifyAvailable(v) => Some((
             format!("AI Notch v{v} disponível"),
-            "Clique com o botão direito no ícone da bandeja e escolha \"Atualizar\".".to_string(),
+            "Clique no ícone da bandeja, abra \"Configurações\" e clique em \"Atualizar\"."
+                .to_string(),
         )),
         Effect::NotifyFailed(v) => Some((
             format!("Não foi possível atualizar para v{v}"),
             format!(
-                "A versão v{installed} continua funcionando. Tente de novo pelo menu da bandeja."
+                "A versão v{installed} continua funcionando. Tente de novo pela tela de Configurações."
             ),
         )),
         Effect::RefreshMenu => None,
@@ -254,7 +255,7 @@ fn apply_effects<R: Runtime>(app: &AppHandle<R>, effects: &[Effect]) {
     let installed = installed_version(app);
     for effect in effects {
         if let Some((title, body)) = notification_text(effect, &installed) {
-            // Notificação é melhor esforço: se o Windows bloquear, o item do menu basta.
+            // Notificação é melhor esforço: se o Windows bloquear, o botão nas Configurações basta.
             let _ = app.notification().builder().title(title).body(body).show();
         }
     }
@@ -295,7 +296,7 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                 let (outcome, update) = check_once(&app, &rt).await;
                 let effects = rt.machine.lock().unwrap().finish_check(outcome.clone());
                 // Só guarda a atualização quando a máquina adotou a versão como
-                // novo alvo; assim o clique sempre baixa a versão do menu.
+                // novo alvo; assim o clique sempre baixa a versão mostrada nas Configurações.
                 if effects
                     .iter()
                     .any(|e| matches!(e, Effect::NotifyAvailable(_)))
@@ -602,14 +603,16 @@ mod tests {
             notification_text(&Effect::NotifyAvailable(v("0.1.1")), &installed),
             Some((
                 "AI Notch v0.1.1 disponível".into(),
-                "Clique com o botão direito no ícone da bandeja e escolha \"Atualizar\".".into()
+                "Clique no ícone da bandeja, abra \"Configurações\" e clique em \"Atualizar\"."
+                    .into()
             ))
         );
         assert_eq!(
             notification_text(&Effect::NotifyFailed(v("0.1.1")), &installed),
             Some((
                 "Não foi possível atualizar para v0.1.1".into(),
-                "A versão v0.1.0 continua funcionando. Tente de novo pelo menu da bandeja.".into()
+                "A versão v0.1.0 continua funcionando. Tente de novo pela tela de Configurações."
+                    .into()
             ))
         );
         assert_eq!(notification_text(&Effect::RefreshMenu, &installed), None);

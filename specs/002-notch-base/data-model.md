@@ -52,9 +52,9 @@ Entradas em pixels físicos; a escala de cada monitor converte as medidas do tem
 
 ## Estado do notch em execução
 
-| Estado | Menu da bandeja | Janela |
+| Estado | Tela de Configurações | Janela |
 |---|---|---|
-| Visível | "Esconder notch" | mostrada |
-| Escondido | "Mostrar notch" | oculta (o processo continua) |
+| Visível | "Mostrar o notch na tela" marcada | mostrada |
+| Escondido | "Mostrar o notch na tela" desmarcada | oculta (o processo continua) |
 
-Transições: item do menu (alterna e salva); segunda execução do atalho → Visível e `visible: true` salvo (FR-005), por uma função pura `on_second_instance(prefs) -> prefs` testada.
+Transições: caixa da tela de Configurações (alterna e salva); segunda execução do atalho → Visível e `visible: true` salvo (FR-005), por uma função pura `on_second_instance(prefs) -> prefs` testada.

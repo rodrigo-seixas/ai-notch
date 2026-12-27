@@ -8,7 +8,7 @@ A personalização é o principal diferencial do AI Notch em relação ao CodeNo
 
 | ID | Área | Requisito, nas palavras do levantamento |
 |---|---|---|
-| P01 | Visibilidade | O notch pode ficar escondido e só aparecer ao passar o mouse num local específico da tela. |
+| P01 | Visibilidade | O notch pode ficar escondido e só aparecer ao passar o mouse num local específico da tela. **Obrigatório antes do lançamento (26/12/2026).** Referência mostrada pelo Rodrigo: escondido, fica só um traço preto fino, quase imperceptível, na borda da tela; ao passar o mouse sobre ele, o notch completo aparece com as informações. |
 | P02 | Visibilidade | O notch pode ficar visível o tempo todo. |
 | P03 | Visibilidade | O notch pode aparecer por um atalho de teclado que o próprio usuário configura. |
 | P04 | Efeitos | Ao aparecer (e ao sumir), o notch pode ter vários efeitos à escolha do usuário: fade, deslizar a partir da borda, zoom, desfoque e dissolução. |
@@ -61,5 +61,6 @@ Recomendação: fazer as specs 004 a 006 antes de adicionar Codex, Copilot e Gro
 
 ## Perguntas em aberto
 
-1. **Área de hover (P01):** qualquer ponto da borda, um canto, ou uma região que o próprio usuário desenha?
-2. **Tamanho (P05):** como ajustar? Arrastando a borda do notch, roda do mouse com uma tecla, ou um controle na tela de aparência?
+1. **Área de hover e posição (P01):** decidido em 26/12/2026: o notch pode ficar em qualquer borda da tela (topo, base, esquerda ou direita); o usuário arrasta para a borda que quiser, e nas laterais ele fica na vertical, como na referência. O traço de hover fica na borda onde o notch está. Fica para a spec 004 definir como o notch "gruda" na borda ao soltar e o formato vertical.
+2. **Tamanho (P05):** decidido na spec 002 (26/12/2026): arrastando as pontas do notch (laterais e cantos) ou pelos botões da tela de Configurações. Com o notch na vertical (spec 004), as pontas passam a ser em cima e embaixo.
+3. **Tela de Configurações:** hoje abre no centro da tela principal. Com o notch em outro monitor, abrir perto dele? (anotado para a spec 004)

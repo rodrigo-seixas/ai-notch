@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "settings",
+  "description": "Permissões da tela de Configurações (spec 002, FR-022): só ouvir eventos e os comandos da própria tela",
+  "windows": [
+    "settings"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-settings",
+    "allow-set-notch-visible",
+    "allow-change-size",
+    "allow-set-autostart",
+    "allow-install-update"
+  ]
+}

@@ -45,12 +45,12 @@ pub fn apply_first_run<R: Runtime>(app: &AppHandle<R>) {
     runtime.update_prefs(prefs);
 }
 
-/// Estado para o item marcável do menu.
+/// Estado real, para a caixa da tela de Configurações.
 pub fn is_enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
 }
 
-/// Clique no item do menu: alterna.
+/// Caixa "Iniciar com o Windows" das Configurações: alterna.
 pub fn toggle<R: Runtime>(app: &AppHandle<R>) {
     let manager = app.autolaunch();
     let result = if manager.is_enabled().unwrap_or(false) {

@@ -11,8 +11,15 @@ export default defineConfig(() => ({
 
   // A CSP do app (`default-src 'self'`) bloqueia imagens em `data:`. Sem
   // embutir, o ícone vira um arquivo servido pelo próprio app.
+  // Duas páginas: o notch (index.html) e a tela de Configurações (settings.html).
   build: {
     assetsInlineLimit: 0,
+    rollupOptions: {
+      input: {
+        main: "index.html",
+        settings: "settings.html",
+      },
+    },
   },
 
   test: {

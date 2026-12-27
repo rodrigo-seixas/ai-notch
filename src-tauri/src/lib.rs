@@ -6,6 +6,7 @@ mod autostart;
 mod notch_window;
 mod placement;
 mod preferences;
+mod settings_window;
 mod theme;
 mod tray;
 mod update;
@@ -24,7 +25,12 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             notch_window::get_notch_state,
-            notch_window::set_scale
+            notch_window::set_scale,
+            settings_window::get_settings,
+            settings_window::set_notch_visible,
+            settings_window::change_size,
+            settings_window::set_autostart,
+            settings_window::install_update
         ])
         .setup(|app| {
             let installed = app.package_info().version.clone();
