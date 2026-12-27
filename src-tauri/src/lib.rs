@@ -2,6 +2,7 @@ use std::sync::Mutex;
 
 use tauri::Manager;
 
+mod autostart;
 mod notch_window;
 mod placement;
 mod preferences;
@@ -20,19 +21,21 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
-        .invoke_handler(tauri::generate_handler![notch_window::get_notch_state])
+        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .invoke_handler(tauri::generate_handler![
+            notch_window::get_notch_state,
+            notch_window::set_scale
+        ])
         .setup(|app| {
             let installed = app.package_info().version.clone();
             app.manage(update::UpdateRuntime::new(
                 installed,
                 update::Schedule::default(),
             ));
-            let notch = notch_window::load_runtime(app.handle());
-            let state = notch.state();
-            let visible = notch.prefs.visible;
-            app.manage(Mutex::new(notch));
+            app.manage(Mutex::new(notch_window::load_runtime(app.handle())));
+            autostart::apply_first_run(app.handle());
             tray::create(app.handle())?;
-            notch_window::create(app.handle(), &state, visible)?;
+            notch_window::create(app.handle())?;
             update::spawn_loop(app.handle().clone());
             Ok(())
         })

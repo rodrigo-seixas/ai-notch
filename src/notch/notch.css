@@ -9,9 +9,13 @@ body,
   overflow: hidden;
 }
 
-#root {
+/* A margem em volta da pílula é a alça de redimensionar. */
+.notch-frame {
   box-sizing: border-box;
+  width: 100%;
+  height: 100%;
   padding: var(--notch-margin);
+  cursor: nwse-resize;
 }
 
 .notch {

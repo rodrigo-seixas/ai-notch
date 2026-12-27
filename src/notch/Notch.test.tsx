@@ -30,19 +30,11 @@ describe("guarda de aparência fixa", () => {
 });
 
 describe("Notch", () => {
-  it("mostra o ícone e o nome AI Notch e avisa o início do arraste", () => {
+  it("mostra o ícone e o nome AI Notch", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement("div");
-    let drags = 0;
-    act(() => createRoot(container).render(<Notch onDragStart={() => drags++} />));
+    act(() => createRoot(container).render(<Notch />));
     expect(container.textContent).toBe("AI Notch");
     expect(container.querySelector("img.notch__icon")).not.toBeNull();
-
-    const pill = container.querySelector(".notch")!;
-    act(() => {
-      pill.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
-      pill.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true, button: 2 }));
-    });
-    expect(drags).toBe(1);
   });
 });
