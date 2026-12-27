@@ -4,6 +4,7 @@ import {
   classifyPress,
   clampScale,
   isDrag,
+  normalizedDistance,
   scaleFromDistance,
 } from "./pointer";
 import { defaultState } from "./fixtures";
@@ -43,6 +44,7 @@ describe("escala pela distância ao centro", () => {
     const session = new ResizeSession(
       { x: 0, y: 0 },
       { x: 100, y: 0 },
+      { x: 100, y: 18 },
       1,
       (scale, commit) => calls.push([scale, commit]),
       (cb) => frames.push(cb),
@@ -62,5 +64,36 @@ describe("escala pela distância ao centro", () => {
       [1.3, false],
       [1.5, true],
     ]);
+    // Um segundo fim (pointerup depois de perder a captura) não repete o commit.
+    session.end();
+    session.move({ x: 190, y: 0 });
+    expect(calls).toHaveLength(2);
+  });
+
+  it("borda de cima e lateral têm a mesma sensibilidade", () => {
+    const center = { x: 0, y: 0 };
+    const half = { x: 100, y: 18 };
+    expect(normalizedDistance({ x: 100, y: 0 }, center, half)).toBe(1);
+    expect(normalizedDistance({ x: 0, y: 18 }, center, half)).toBe(1);
+    // Deslizar ao longo da borda de cima não muda a escala.
+    expect(normalizedDistance({ x: 50, y: 18 }, center, half)).toBe(1);
+  });
+
+  it("sem mudança na escala arredondada, não chama o Rust", () => {
+    const calls: Array<[number, boolean]> = [];
+    const frames: Array<() => void> = [];
+    const session = new ResizeSession(
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 18 },
+      1,
+      (scale, commit) => calls.push([scale, commit]),
+      (cb) => frames.push(cb),
+      () => {},
+    );
+    session.move({ x: 100.2, y: 0 });
+    expect(frames).toHaveLength(0);
+    session.end();
+    expect(calls).toEqual([[1, true]]);
   });
 });

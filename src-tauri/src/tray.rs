@@ -6,7 +6,7 @@
 //! só traduz esse modelo para a API de bandeja do Tauri.
 
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Runtime};
 
 use std::sync::Mutex;
@@ -239,6 +239,13 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .tooltip(tooltip(&version))
         .menu(&menu)
         .show_menu_on_left_click(true)
+        // Ao passar o mouse, remonta o menu: o "Iniciar com o Windows" pode ter
+        // mudado nas Configurações do Windows com o app aberto.
+        .on_tray_icon_event(|tray, event| {
+            if matches!(event, TrayIconEvent::Enter { .. }) {
+                refresh(tray.app_handle());
+            }
+        })
         .on_menu_event(|app, event| {
             if event.id() == QUIT_ITEM_ID {
                 app.exit(0);

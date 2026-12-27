@@ -43,3 +43,5 @@ tokio = { version = "1", features = ["macros", "rt", "time", "test-util"] }
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+# Saber se o botão do mouse ainda está apertado (fim do arraste).
+windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }

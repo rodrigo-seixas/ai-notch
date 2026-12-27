@@ -21,7 +21,12 @@ pub fn should_enable_on_start(prefs: &Preferences) -> bool {
 }
 
 /// Na abertura: liga na primeira execução e marca que já ligou.
+/// Em `npm run tauri dev` não liga: registraria o executável de debug e
+/// marcaria a primeira execução na mesma pasta do app instalado.
 pub fn apply_first_run<R: Runtime>(app: &AppHandle<R>) {
+    if cfg!(debug_assertions) {
+        return;
+    }
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };

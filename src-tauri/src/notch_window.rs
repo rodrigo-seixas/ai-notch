@@ -192,13 +192,13 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         window.set_position(PhysicalPosition::new(x, y))?;
     }
     let handle = app.clone();
-    window.on_window_event(move |event| {
-        if matches!(
-            event,
-            WindowEvent::Moved(_) | WindowEvent::ScaleFactorChanged { .. }
-        ) {
+    window.on_window_event(move |event| match event {
+        WindowEvent::Moved(_) => schedule_settle(&handle),
+        WindowEvent::ScaleFactorChanged { .. } => {
+            refit_to_monitor_scale(&handle);
             schedule_settle(&handle);
         }
+        _ => {}
     });
     request_low_memory(&window);
     if visible {
@@ -259,16 +259,53 @@ pub fn is_visible<R: Runtime>(app: &AppHandle<R>) -> bool {
         .unwrap_or(true)
 }
 
+/// A escala de exibição do monitor mudou (ou a janela foi para outro
+/// monitor): reaplica o tamanho lógico e avisa o frontend (contracts/ipc.md).
+fn refit_to_monitor_scale<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let state = runtime.lock().unwrap().state();
+    let _ = window.set_size(LogicalSize::new(
+        state.window_size.width,
+        state.window_size.height,
+    ));
+    let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+}
+
+/// O botão esquerdo ainda está apertado? Enquanto estiver, o arraste não
+/// terminou, mesmo que o mouse esteja parado.
+#[cfg(windows)]
+fn mouse_button_down() -> bool {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+    // SAFETY: função sem ponteiros; só lê o estado da tecla.
+    unsafe { (GetAsyncKeyState(VK_LBUTTON as i32) as u16 & 0x8000) != 0 }
+}
+
+#[cfg(not(windows))]
+fn mouse_button_down() -> bool {
+    false
+}
+
 /// Agenda o ajuste para 300 ms depois do último movimento da janela.
 fn schedule_settle<R: Runtime>(app: &AppHandle<R>) {
     let generation = MOVE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(MOVE_SETTLE_DELAY).await;
-        if MOVE_GENERATION.load(Ordering::SeqCst) == generation {
-            let handle = app.clone();
-            let _ = app.run_on_main_thread(move || settle(&handle));
+        if MOVE_GENERATION.load(Ordering::SeqCst) != generation {
+            return;
         }
+        if mouse_button_down() {
+            // Usuário segurando a pílula parada: espera soltar.
+            schedule_settle(&app);
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || settle(&handle));
     });
 }
 

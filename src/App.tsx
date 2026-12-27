@@ -54,6 +54,7 @@ function App() {
       resize.current = new ResizeSession(
         center,
         { x: event.screenX, y: event.screenY },
+        { x: state.pill.width / 2, y: state.pill.height / 2 },
         state.scale,
         setScale,
       );
@@ -76,12 +77,16 @@ function App() {
     }
   };
 
-  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+  // Soltar, cancelar ou perder a captura (janela escondida, troca de foco)
+  // termina o redimensionar com commit, para a escala não ficar provisória.
+  const finish = (event: PointerEvent<HTMLDivElement>) => {
     press.current = null;
     if (resize.current) {
       resize.current.end();
       resize.current = null;
-      event.currentTarget.releasePointerCapture(event.pointerId);
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+        event.currentTarget.releasePointerCapture(event.pointerId);
+      }
     }
   };
 
@@ -90,8 +95,9 @@ function App() {
       className="notch-frame"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={onPointerUp}
-      onPointerCancel={onPointerUp}
+      onPointerUp={finish}
+      onPointerCancel={finish}
+      onLostPointerCapture={finish}
     >
       <Notch />
     </div>
