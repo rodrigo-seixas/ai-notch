@@ -44,9 +44,17 @@ export interface Point {
   y: number;
 }
 
-/// Distância horizontal ao centro em "meias larguras": 1 = na ponta da pílula.
-export function normalizedDistance(point: Point, center: Point, halfWidth: number): number {
-  return Math.abs(point.x - center.x) / Math.max(halfWidth, 1);
+/// Distância horizontal ao centro em "meias larguras", medida para o lado
+/// da ponta que foi pega (`side`: 1 = direita, -1 = esquerda). 1 = na ponta
+/// da pílula; passar do centro para o outro lado conta como 0 (tamanho
+/// mínimo), em vez de voltar a crescer.
+export function normalizedDistance(
+  point: Point,
+  center: Point,
+  halfWidth: number,
+  side: 1 | -1,
+): number {
+  return Math.max(0, side * (point.x - center.x)) / Math.max(halfWidth, 1);
 }
 
 export type SetScale = (scale: number, commit: boolean) => void;
@@ -61,6 +69,7 @@ export class ResizeSession {
   private sent: number;
   private ended = false;
   private readonly startDistance: number;
+  private readonly side: 1 | -1;
 
   /// `halfWidth`: meia largura da pílula, em px de tela.
   constructor(
@@ -72,14 +81,15 @@ export class ResizeSession {
     private readonly schedule: Schedule = (cb) => requestAnimationFrame(cb),
     private readonly cancel: Cancel = (h) => cancelAnimationFrame(h),
   ) {
-    this.startDistance = normalizedDistance(start, center, halfWidth);
+    this.side = start.x >= center.x ? 1 : -1;
+    this.startDistance = normalizedDistance(start, center, halfWidth, this.side);
     this.latest = clampScale(startScale);
     this.sent = this.latest;
   }
 
   move(point: Point) {
     if (this.ended) return;
-    const distance = normalizedDistance(point, this.center, this.halfWidth);
+    const distance = normalizedDistance(point, this.center, this.halfWidth, this.side);
     this.latest = scaleFromDistance(this.startScale, this.startDistance, distance);
     // Escala arredondada igual à última enviada: nada a fazer.
     if (this.latest === this.sent) return;

@@ -6,6 +6,10 @@ import { Settings, type SettingsApi } from "./Settings";
 import { SETTINGS_CHANGED, type SettingsView } from "./types";
 import "./settings.css";
 
+// O menu de contexto do navegador (Voltar, Atualizar, Imprimir...) não faz
+// sentido num app; o WebView2 mostra esse menu se a página não o bloquear.
+document.addEventListener("contextmenu", (event) => event.preventDefault());
+
 const api: SettingsApi = {
   load: () => invoke<SettingsView>("get_settings"),
   setVisible: (visible) => invoke<SettingsView>("set_notch_visible", { visible }),

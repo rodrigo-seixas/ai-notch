@@ -41,6 +41,7 @@ npm test            # Vitest (frontend)
 
 1. Passar o mouse nas pontas da pílula (laterais e cantos). Esperado: cursor de redimensionar (↔). No meio, inclusive no meio das bordas de cima e de baixo: cursor normal (FR-023).
 2. Arrastar uma ponta para fora até o limite e para dentro até o limite, inclusive na diagonal a partir de um canto (o tamanho segue o movimento horizontal; subir ou descer não muda o tamanho). Esperado: redimensiona (não arrasta), para em 200% e 50%, proporção mantida, centro fixo.
+2a. Pegar a ponta direita e arrastar para a esquerda até passar do centro. Esperado: diminui até 50% e para, sem voltar a crescer.
 3. Arrastar pelo meio da borda de cima ou de baixo. Esperado: o notch é arrastado, não redimensionado.
 4. Menu → Configurações → `−`, `+` e "Tamanho padrão". Esperado: passos de 10%, o número na tela acompanha; botões desabilitados nos limites.
 5. Sair e abrir. Esperado: mesmo tamanho.
@@ -62,6 +63,7 @@ npm test            # Vitest (frontend)
 ## Cenário F: menu e tela de Configurações (FR-021, FR-022, FR-024)
 
 1. Clicar no ícone da bandeja. Esperado: só "AI Notch v{versão}", "Configurações" e "Sair".
+1a. Clicar com o botão direito no notch e na tela de Configurações. Esperado: nenhum menu do navegador (Voltar, Atualizar, Imprimir).
 2. Clicar em "Configurações". Esperado: abre a tela com as seções Notch, Windows e Sobre. Clicar de novo no menu com ela aberta: a mesma tela vem para a frente, sem abrir outra.
 3. Com a tela aberta, olhar a memória no Gerenciador de Tarefas; fechar a tela e olhar de novo depois de alguns segundos. Esperado: a memória volta perto do valor do Cenário 0.
 4. Esconder o notch pela tela, mudar o tamanho com `+` e mostrar de novo. Esperado: volta já no tamanho novo.
