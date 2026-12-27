@@ -8,21 +8,33 @@ interface RingProps {
   criticalAt: number;
   dimmed: boolean;
   label: string;
+  /** A janela reiniciou depois da leitura: mostra "—" e o anel vazio. */
+  expired?: boolean;
 }
 
 // Geometria em unidades do viewBox (não são px de tela).
 const R = 15.9155; // circunferência = 100
 const C = 2 * Math.PI * R;
 
-export function Ring({ percent, warningAt, criticalAt, dimmed, label }: RingProps) {
+export function Ring({
+  percent,
+  warningAt,
+  criticalAt,
+  dimmed,
+  label,
+  expired = false,
+}: RingProps) {
   const level = band(percent, warningAt, criticalAt);
-  const filled = (drawPercent(percent) / 100) * C;
-  const text = percentText(percent);
+  const filled = expired ? 0 : (drawPercent(percent) / 100) * C;
+  const text = expired ? "—" : percentText(percent);
+  const spoken = expired
+    ? `${label}: sem dado atual, a janela reiniciou`
+    : `${label}: ${text} usado${dimmed ? " (dado antigo)" : ""}`;
   return (
     <span
       className={`ring ring--${level}${dimmed ? " ring--dimmed" : ""}`}
       role="img"
-      aria-label={`${label}: ${text} usado${dimmed ? " (dado antigo)" : ""}`}
+      aria-label={spoken}
     >
       <svg className="ring__svg" viewBox="0 0 36 36" aria-hidden="true">
         <circle className="ring__track" cx="18" cy="18" r={R} />

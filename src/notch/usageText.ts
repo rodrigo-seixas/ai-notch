@@ -30,9 +30,10 @@ function duration(ms: number): string {
 }
 
 /// Texto de reinício de uma janela.
-export function resetText(resetsAt: number | null, now: number): string {
+export function resetText(resetsAt: number | null, now: number, expired = false): string {
   if (resetsAt === null) return "reinício não informado";
   const diff = resetsAt - now;
+  if (expired) return `reiniciou às ${clock(resetsAt)}`;
   if (diff <= 0) return "reiniciando";
   if (diff > 24 * HOUR) return `reinicia ${weekday(resetsAt)} às ${clock(resetsAt)}`;
   return `reinicia em ${duration(diff)} (às ${clock(resetsAt)})`;
@@ -82,7 +83,9 @@ export function footerText(s: ProviderSnapshot, now: number): string {
         ? "Não consegui atualizar"
         : `Dado de ${age(s.fetchedAt, now)} atrás: não consegui atualizar`;
     case "needsAuth":
-      return "Login do Claude expirado. Abra o Claude Code para entrar de novo.";
+      return s.fetchedAt === null
+        ? "Login do Claude expirado. Abra o Claude Code para entrar de novo."
+        : `Lido há ${age(s.fetchedAt, now)}. Abra o Claude Code para atualizar.`;
     case "backoff":
       return s.retryAt === null
         ? "O Claude pediu para esperar."
@@ -108,7 +111,9 @@ export function settingsLine(s: ProviderSnapshot | null, now: number): string {
     case "stale":
       return `Claude: dado antigo (${s.fetchedAt === null ? "sem leitura" : age(s.fetchedAt, now)})`;
     case "needsAuth":
-      return "Claude: login expirado";
+      return s.fetchedAt === null
+        ? "Claude: login expirado"
+        : `Claude: login expirado (dado de ${age(s.fetchedAt, now)})`;
     case "backoff":
       return s.retryAt === null ? "Claude: aguardando" : `Claude: aguardando (até ${clock(s.retryAt)})`;
     case "error":

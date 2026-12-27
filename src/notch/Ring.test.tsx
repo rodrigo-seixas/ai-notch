@@ -84,3 +84,33 @@ describe("notch com estados", () => {
     expect(notch({ status: "backoff" }).querySelector(".ring--dimmed")).not.toBeNull();
   });
 });
+
+describe("login vencido (v0.3.1)", () => {
+  const notch = (patch: Partial<ProviderSnapshot>) =>
+    render(<Notch snapshot={{ ...okSnapshot, ...patch }} />);
+
+  it("mantém o último percentual esmaecido, com o alerta de login", () => {
+    const el = notch({ status: "needsAuth" });
+    expect(el.textContent).toContain("37%");
+    expect(el.querySelector(".ring--dimmed")).not.toBeNull();
+    expect(el.querySelector(".notch__alert")!.getAttribute("aria-label")).toBe(
+      "Login do Claude expirado",
+    );
+    expect(el.textContent).not.toContain("Login");
+  });
+
+  it("depois do reinício da janela, mostra — e o anel vazio", () => {
+    const el = notch({
+      status: "needsAuth",
+      ring: { label: "Sessão atual (5 h)", percent: 37, expired: true },
+    });
+    expect(el.textContent).toContain("—");
+    expect(el.textContent).not.toContain("37%");
+    const value = el.querySelector(".ring__value")!;
+    const [filled] = value.getAttribute("stroke-dasharray")!.split(" ").map(Number);
+    expect(filled).toBe(0);
+    expect(el.querySelector(".ring")!.getAttribute("aria-label")).toBe(
+      "Sessão atual (5 h): sem dado atual, a janela reiniciou",
+    );
+  });
+});

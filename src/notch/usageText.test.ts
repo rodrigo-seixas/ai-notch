@@ -58,12 +58,18 @@ describe("textos de consumo", () => {
     expect(footerText(stale, NOW)).toBe("Dado de 20 min atrás: não consegui atualizar");
     expect(settingsLine(stale, NOW)).toBe("Claude: dado antigo (20 min)");
 
-    const auth = s({ status: "needsAuth", ring: null });
+    // Login vencido sem nenhuma leitura guardada: só a mensagem.
+    const auth = s({ status: "needsAuth", ring: null, windows: [], fetchedAt: null });
     expect(notchText(auth)).toBe("Login");
     expect(footerText(auth, NOW)).toBe(
       "Login do Claude expirado. Abra o Claude Code para entrar de novo.",
     );
     expect(settingsLine(auth, NOW)).toBe("Claude: login expirado");
+
+    // Com a última leitura (v0.3.1): idade do dado e o que fazer.
+    const authOld = s({ status: "needsAuth", fetchedAt: NOW - 3 * 60 * MIN });
+    expect(footerText(authOld, NOW)).toBe("Lido há 3 h. Abra o Claude Code para atualizar.");
+    expect(settingsLine(authOld, NOW)).toBe("Claude: login expirado (dado de 3 h)");
 
     const backoff = s({ status: "backoff", retryAt: NOW + 20 * MIN });
     expect(footerText(backoff, NOW)).toBe(

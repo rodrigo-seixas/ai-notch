@@ -14,11 +14,20 @@ interface NotchProps {
 // Arrastar e redimensionar ficam no App, que conhece a margem (pointer.ts).
 // Sem retrato (antes da primeira leitura chegar), mostra o nome do app.
 export function Notch({ snapshot = null, warningAt = 70, criticalAt = 90 }: NotchProps) {
-  const dimmed = snapshot?.status === "stale" || snapshot?.status === "backoff";
+  // Login vencido também esmaece: é a última leitura, não a atual (v0.3.1).
+  const dimmed =
+    snapshot?.status === "stale" ||
+    snapshot?.status === "backoff" ||
+    snapshot?.status === "needsAuth";
   return (
     <main className="notch">
       <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
       {!snapshot && <span>AI Notch</span>}
+      {snapshot?.ring && snapshot.status === "needsAuth" && (
+        <span className="notch__alert" role="img" aria-label="Login do Claude expirado">
+          !
+        </span>
+      )}
       {snapshot?.ring && (
         <Ring
           percent={snapshot.ring.percent}
@@ -26,6 +35,7 @@ export function Notch({ snapshot = null, warningAt = 70, criticalAt = 90 }: Notc
           criticalAt={criticalAt}
           dimmed={dimmed}
           label={snapshot.ring.label}
+          expired={snapshot.ring.expired}
         />
       )}
       {snapshot && !snapshot.ring && (

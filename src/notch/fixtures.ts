@@ -40,10 +40,10 @@ export const okSnapshot: ProviderSnapshot = {
   provider: "claude",
   status: "ok",
   noneReason: null,
-  ring: { label: "Sessão atual (5 h)", percent: 37 },
+  ring: { label: "Sessão atual (5 h)", percent: 37, expired: false },
   windows: [
-    { id: "five_hour", label: "Sessão atual (5 h)", percent: 37, resetsAt: NOW + 135 * MIN },
-    { id: "seven_day", label: "Semana", percent: 12, resetsAt: NOW + 3 * 24 * 60 * MIN },
+    { id: "five_hour", label: "Sessão atual (5 h)", percent: 37, resetsAt: NOW + 135 * MIN, expired: false },
+    { id: "seven_day", label: "Semana", percent: 12, resetsAt: NOW + 3 * 24 * 60 * MIN, expired: false },
   ],
   plan: "Plano Max",
   fetchedAt: NOW - 3 * MIN,

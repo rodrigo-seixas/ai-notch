@@ -18,7 +18,8 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
 ) {
   const windows = cardWindows(snapshot);
   // Dado antigo: as barras esmaecem; os textos mantêm o contraste.
-  const dimmed = snapshot.status === "stale" || snapshot.status === "backoff";
+  const dimmed =
+    snapshot.status === "stale" || snapshot.status === "backoff" || snapshot.status === "needsAuth";
   return (
     <section
       ref={ref}
@@ -33,7 +34,9 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
             <li key={w.id} className="usage-card__row">
               <div className="usage-card__head">
                 <span>{w.label}</span>
-                <span className="usage-card__percent">{percentText(w.percent)}</span>
+                <span className="usage-card__percent">
+                  {w.expired ? "—" : percentText(w.percent)}
+                </span>
               </div>
               <div
                 className={`usage-card__bar usage-card__bar--${band(w.percent, warningAt, criticalAt)}`}
@@ -41,11 +44,12 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
                 aria-label={w.label}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={drawPercent(w.percent)}
+                aria-valuenow={w.expired ? undefined : drawPercent(w.percent)}
+                aria-valuetext={w.expired ? "sem dado atual" : undefined}
               >
-                <span style={{ width: `${drawPercent(w.percent)}%` }} />
+                <span style={{ width: `${w.expired ? 0 : drawPercent(w.percent)}%` }} />
               </div>
-              <div className="usage-card__reset">{resetText(w.resetsAt, now)}</div>
+              <div className="usage-card__reset">{resetText(w.resetsAt, now, w.expired)}</div>
             </li>
           ))}
         </ul>

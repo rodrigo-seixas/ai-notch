@@ -42,7 +42,7 @@ Entradas: `tick(now)`, `finish(now, Outcome)`. `Outcome`: `Read(Reading)`, `NoLo
 | `Read` | `ok` | leitura, `last_attempt` |
 | `NothingMeasured` | `none (nothingMeasured)` | `last_attempt`; apaga leitura guardada |
 | `NoLogin` | `none (notConnected)` | apaga leitura guardada |
-| `AuthFailed` | `needsAuth` | `last_attempt`; mantém a leitura só para o card dizer a idade |
+| `AuthFailed` | `needsAuth` | `last_attempt`; mantém a leitura, que o retrato mostra esmaecida, com `expired` nas janelas cujo reinício já passou (v0.3.1) |
 | `RateLimited` | `backoff` | `retry_at = max(now + retry_after ou 15 min, now + 5 min)` |
 | `Failed` com leitura | `stale` | `last_attempt` |
 | `Failed` sem leitura | `error` | `last_attempt` |
