@@ -245,6 +245,92 @@ pub fn keep_center(origin: (i32, i32), old_size: (f64, f64), new_size: (f64, f64
     )
 }
 
+/// Espaço entre a pílula e o card de detalhes (px lógicos).
+pub const CARD_GAP: f64 = 6.0;
+
+/// Lado do card em relação à pílula.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum CardSide {
+    Below,
+    Above,
+}
+
+/// Retângulo do card dentro da janela, em px lógicos.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct CardRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub side: CardSide,
+}
+
+/// Janela ampliada para o card (spec 003, research.md R5).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CardPlacement {
+    /// Novo canto da janela, em px físicos.
+    pub origin: (i32, i32),
+    /// Novo tamanho da janela, em px lógicos.
+    pub window_size: WindowSize,
+    /// Onde a pílula fica dentro da janela ampliada (px lógicos).
+    pub pill_x: f64,
+    pub pill_y: f64,
+    pub card: CardRect,
+}
+
+/// Decide onde o card abre: centralizado sob a pílula, ou acima se não couber
+/// embaixo, e deslocado na horizontal para ficar inteiro na área útil
+/// (FR-015). A pílula não se move na tela: a janela cresce em volta dela.
+pub fn card_placement(
+    closed_origin: (i32, i32),
+    layout: &Layout,
+    monitor_scale: f64,
+    card_width: f64,
+    card_height: f64,
+    work: &MonitorRect,
+) -> CardPlacement {
+    let s = monitor_scale;
+    let (ox, oy) = (closed_origin.0 as f64, closed_origin.1 as f64);
+    let pill_left = ox + layout.pill.x * s;
+    let pill_top = oy + layout.pill.y * s;
+    let (pw, ph) = (layout.pill.width * s, layout.pill.height * s);
+    let (cw, ch, gap) = (card_width * s, card_height * s, CARD_GAP * s);
+    let (wx, wy) = (work.x as f64, work.y as f64);
+    let (wr, wb) = (wx + work.width as f64, wy + work.height as f64);
+
+    let card_x = clamp_axis(pill_left + pw / 2.0 - cw / 2.0, cw, wx, wr - wx);
+    let below = pill_top + ph + gap;
+    let above = pill_top - gap - ch;
+    let (card_y, side) = if below + ch <= wb || above < wy {
+        (below, CardSide::Below)
+    } else {
+        (above, CardSide::Above)
+    };
+
+    let (closed_w, closed_h) = physical_window_size(layout, s);
+    let left = ox.min(card_x).round();
+    let top = oy.min(card_y).round();
+    let right = (ox + closed_w).max(card_x + cw);
+    let bottom = (oy + closed_h).max(card_y + ch);
+    CardPlacement {
+        origin: (left as i32, top as i32),
+        window_size: WindowSize {
+            width: ((right - left) / s).ceil(),
+            height: ((bottom - top) / s).ceil(),
+        },
+        pill_x: (ox - left) / s + layout.pill.x,
+        pill_y: (oy - top) / s + layout.pill.y,
+        card: CardRect {
+            x: (card_x - left) / s,
+            y: (card_y - top) / s,
+            width: card_width,
+            height: card_height,
+            side,
+        },
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -498,5 +584,82 @@ mod tests {
         let origin = keep_center((1690, 500), (220.0, 56.0), physical_window_size(&big, 1.0));
         let (x, _) = clamp_origin(origin, &big, &ms[0]);
         assert_eq!(x + 10 + 400, 1920);
+    }
+
+    fn work_1080() -> MonitorRect {
+        MonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1040,
+        }
+    }
+
+    fn pill_layout() -> Layout {
+        layout(&crate::theme::default_theme(), 1.0)
+    }
+
+    #[test]
+    fn card_opens_below_and_centered_with_room() {
+        let l = pill_layout();
+        let p = card_placement((800, 0), &l, 1.0, 280.0, 160.0, &work_1080());
+        assert_eq!(p.card.side, CardSide::Below);
+        // A pílula continua no mesmo lugar da tela.
+        assert_eq!(p.origin.0 as f64 + p.pill_x, 800.0 + l.pill.x);
+        assert_eq!(p.origin.1 as f64 + p.pill_y, 0.0 + l.pill.y);
+        // Centro do card = centro da pílula.
+        let card_center = p.origin.0 as f64 + p.card.x + 140.0;
+        let pill_center = 800.0 + l.pill.x + l.pill.width / 2.0;
+        assert!((card_center - pill_center).abs() < 1.0);
+        assert!(p.card.y >= p.pill_y + l.pill.height);
+    }
+
+    #[test]
+    fn card_opens_above_near_the_bottom() {
+        let l = pill_layout();
+        let p = card_placement((800, 980), &l, 1.0, 280.0, 160.0, &work_1080());
+        assert_eq!(p.card.side, CardSide::Above);
+        assert!(p.origin.1 as f64 + p.card.y >= 0.0);
+        assert!(p.card.y + p.card.height <= p.pill_y);
+    }
+
+    #[test]
+    fn card_is_pushed_inside_on_the_sides() {
+        let l = pill_layout();
+        let left = card_placement((-6, 0), &l, 1.0, 280.0, 160.0, &work_1080());
+        assert!(left.origin.0 as f64 + left.card.x >= 0.0);
+        let right = card_placement((1920 - 212, 0), &l, 1.0, 280.0, 160.0, &work_1080());
+        assert!(right.origin.0 as f64 + right.card.x + 280.0 <= 1920.0 + 0.5);
+    }
+
+    #[test]
+    fn card_respects_monitor_scale_and_offset_monitors() {
+        let l = pill_layout();
+        let work = MonitorRect {
+            x: 1920,
+            y: 0,
+            width: 2560,
+            height: 1400,
+        };
+        let p = card_placement((2900, 10), &l, 1.5, 280.0, 160.0, &work);
+        assert_eq!(p.card.side, CardSide::Below);
+        assert_eq!(p.card.width, 280.0);
+        let screen_x = p.origin.0 as f64 + p.card.x * 1.5;
+        assert!(screen_x >= 1920.0);
+        // Pílula fixa na tela também com escala.
+        assert!(((p.origin.0 as f64 + p.pill_x * 1.5) - (2900.0 + l.pill.x * 1.5)).abs() < 1.0);
+    }
+
+    #[test]
+    fn tall_card_that_fits_nowhere_opens_below() {
+        let l = pill_layout();
+        let small = MonitorRect {
+            x: 0,
+            y: 0,
+            width: 800,
+            height: 200,
+        };
+        let p = card_placement((300, 80), &l, 1.0, 280.0, 400.0, &small);
+        assert_eq!(p.card.side, CardSide::Below);
     }
 }

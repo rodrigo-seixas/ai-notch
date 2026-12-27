@@ -28,6 +28,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             notch_window::get_notch_state,
             notch_window::set_scale,
+            notch_window::set_card_open,
             settings_window::get_settings,
             settings_window::set_notch_visible,
             settings_window::change_size,

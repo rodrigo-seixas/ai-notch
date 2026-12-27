@@ -6,6 +6,7 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "get_notch_state",
             "set_scale",
+            "set_card_open",
             "get_settings",
             "set_notch_visible",
             "change_size",

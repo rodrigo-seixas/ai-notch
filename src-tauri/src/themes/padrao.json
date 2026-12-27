@@ -10,5 +10,13 @@
   "shadow": { "x": 0, "y": 2, "blur": 8, "color": "#00000059" },
   "font": { "family": "Segoe UI Variable", "size": 13, "weight": 600 },
   "opacity": 1,
-  "showIcon": true
+  "showIcon": true,
+  "usage": {
+    "colors": { "normal": "#4ADE80", "warning": "#FBBF24", "critical": "#F87171", "track": "#FFFFFF26" },
+    "staleOpacity": 0.45,
+    "warningAt": 70,
+    "criticalAt": 90,
+    "ringWidth": 3,
+    "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 280, "cornerRadius": 12 }
+  }
 }
