@@ -1,0 +1,63 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it } from "vitest";
+import { UsageCard } from "./UsageCard";
+import type { ProviderSnapshot } from "./provider";
+import { okSnapshot } from "./fixtures";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NOW = Date.UTC(2026, 11, 27, 15, 0, 0);
+
+function card(patch: Partial<ProviderSnapshot> = {}) {
+  const container = document.createElement("div");
+  act(() =>
+    createRoot(container).render(
+      <UsageCard
+        snapshot={{ ...okSnapshot, ...patch }}
+        now={NOW}
+        warningAt={70}
+        criticalAt={90}
+        hidden={false}
+      />,
+    ),
+  );
+  return container;
+}
+
+describe("card de detalhes", () => {
+  it("uma linha por janela, com percentual, barra e reinício", () => {
+    const el = card();
+    const rows = el.querySelectorAll(".usage-card__row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain("Sessão atual (5 h)");
+    expect(rows[0].textContent).toContain("37%");
+    expect(rows[0].textContent).toContain("reinicia em 2 h 15 min");
+    expect(rows[0].querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("37");
+    expect(rows[1].textContent).toContain("Semana");
+  });
+
+  it("rodapé com idade e plano", () => {
+    const el = card();
+    expect(el.querySelector(".usage-card__footer")!.textContent).toBe("Lido há 3 minPlano Max");
+  });
+
+  it("janela sem reinício diz que não foi informado", () => {
+    const el = card({
+      windows: [{ id: "five_hour", label: "Sessão atual (5 h)", percent: 10, resetsAt: null }],
+    });
+    expect(el.textContent).toContain("reinício não informado");
+  });
+
+  it("estado sem dados mostra só a mensagem, sem linhas", () => {
+    const el = card({ status: "none", noneReason: "notConnected", ring: null, windows: [], plan: null });
+    expect(el.querySelectorAll(".usage-card__row")).toHaveLength(0);
+    expect(el.textContent).toContain("Entre no Claude Code para ver seu consumo aqui.");
+  });
+
+  it("nunca mostra nada parecido com e-mail ou token", () => {
+    const text = card().textContent ?? "";
+    expect(text).not.toMatch(/@/);
+    expect(text).not.toMatch(/sk-ant/);
+  });
+});

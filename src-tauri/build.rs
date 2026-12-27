@@ -6,11 +6,13 @@ fn main() {
         tauri_build::AppManifest::new().commands(&[
             "get_notch_state",
             "set_scale",
+            "set_card_open",
             "get_settings",
             "set_notch_visible",
             "change_size",
             "set_autostart",
             "install_update",
+            "get_provider_snapshot",
         ]),
     ))
     .expect("falha ao gerar o manifesto do app");

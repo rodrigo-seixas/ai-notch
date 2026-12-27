@@ -1,0 +1,37 @@
+{
+  "formatVersion": 1,
+  "id": "usage-cor-invalida",
+  "name": "Azul",
+  "shape": "pill",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  },
+  "usage": {
+    "colors": {
+      "normal": "#4ADE80",
+      "warning": "#FBBF24",
+      "critical": "vermelho",
+      "track": "#FFFFFF26"
+    },
+    "staleOpacity": 0.5,
+    "warningAt": 60,
+    "criticalAt": 85,
+    "ringWidth": 4,
+    "card": {
+      "background": "#0B1220F7",
+      "text": "#F5F5F5",
+      "muted": "#A3A3A3",
+      "width": 320,
+      "cornerRadius": 10
+    }
+  }
+}

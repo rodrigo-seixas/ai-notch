@@ -50,3 +50,166 @@ body,
   width: var(--notch-icon-size);
   height: var(--notch-icon-size);
 }
+
+/* Com o card (spec 003), a janela cresce em volta da pílula: a pílula e o
+   card ficam em posições absolutas calculadas pelo Rust. */
+.notch-frame {
+  position: relative;
+  padding: 0;
+}
+
+.notch {
+  position: absolute;
+  left: var(--notch-x);
+  top: var(--notch-y);
+}
+
+/* Anel de consumo (contracts/theme-usage.md). */
+.ring {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--notch-gap);
+}
+
+.ring__svg {
+  width: var(--ring-size);
+  height: var(--ring-size);
+}
+
+.ring__track,
+.ring__value {
+  fill: none;
+  stroke-width: var(--ring-width);
+  /* A espessura vale em px de tela, sem escalar com o viewBox. */
+  vector-effect: non-scaling-stroke;
+}
+
+.ring__track {
+  stroke: var(--ring-track);
+}
+
+.ring--normal .ring__value {
+  stroke: var(--ring-normal);
+}
+
+.ring--warning .ring__value {
+  stroke: var(--ring-warning);
+}
+
+.ring--critical .ring__value {
+  stroke: var(--ring-critical);
+}
+
+/* Dado antigo: esmaece só o traço; o percentual em texto continua com o
+   contraste do tema (princípios III e V). */
+.ring--dimmed .ring__track,
+.ring--dimmed .ring__value {
+  opacity: var(--ring-stale-opacity);
+}
+
+.notch__status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--notch-gap);
+}
+
+.notch__alert {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ring-size);
+  height: var(--ring-size);
+  border-radius: 50%;
+  background: var(--ring-critical);
+  color: var(--notch-bg);
+  font-weight: var(--notch-font-weight);
+}
+
+/* Card de detalhes. */
+.usage-card {
+  position: absolute;
+  left: var(--card-x);
+  top: var(--card-y);
+  box-sizing: border-box;
+  width: var(--card-width);
+  padding: var(--card-padding);
+  border-radius: var(--card-radius);
+  background: var(--card-bg);
+  color: var(--card-fg);
+  box-shadow: var(--notch-shadow);
+  font-family: var(--notch-font-family);
+  font-size: var(--card-font-size);
+  user-select: none;
+}
+
+/* Medido fora da tela antes de a janela crescer. */
+.usage-card--measuring {
+  visibility: hidden;
+  left: 0;
+  top: 0;
+}
+
+.usage-card__title {
+  margin: 0 0 var(--notch-gap);
+  font-size: var(--notch-font-size);
+  font-weight: var(--notch-font-weight);
+}
+
+.usage-card__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.usage-card__list--dimmed .usage-card__bar {
+  opacity: var(--ring-stale-opacity);
+}
+
+.usage-card__row {
+  margin-bottom: var(--card-padding);
+}
+
+.usage-card__head {
+  display: flex;
+  justify-content: space-between;
+}
+
+.usage-card__percent {
+  font-weight: var(--notch-font-weight);
+}
+
+.usage-card__bar {
+  height: var(--ring-width);
+  margin: calc(var(--notch-gap) / 2) 0;
+  border-radius: var(--ring-width);
+  background: var(--ring-track);
+  overflow: hidden;
+}
+
+.usage-card__bar > span {
+  display: block;
+  height: 100%;
+}
+
+.usage-card__bar--normal > span {
+  background: var(--ring-normal);
+}
+
+.usage-card__bar--warning > span {
+  background: var(--ring-warning);
+}
+
+.usage-card__bar--critical > span {
+  background: var(--ring-critical);
+}
+
+.usage-card__reset,
+.usage-card__footer {
+  color: var(--card-muted);
+}
+
+.usage-card__footer {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--notch-gap);
+}

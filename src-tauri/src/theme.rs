@@ -31,6 +31,37 @@ pub struct Theme {
     pub font: Font,
     pub opacity: f64,
     pub show_icon: bool,
+    /// Anel e card de consumo (spec 003, contracts/theme-usage.md).
+    pub usage: Usage,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Usage {
+    pub colors: UsageColors,
+    pub stale_opacity: f64,
+    pub warning_at: f64,
+    pub critical_at: f64,
+    pub ring_width: f64,
+    pub card: Card,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct UsageColors {
+    pub normal: String,
+    pub warning: String,
+    pub critical: String,
+    pub track: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Card {
+    pub background: String,
+    pub text: String,
+    pub muted: String,
+    pub width: f64,
+    pub corner_radius: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
@@ -77,6 +108,7 @@ struct RawTheme {
     font: RawFont,
     opacity: Option<f64>,
     show_icon: Option<bool>,
+    usage: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -198,6 +230,11 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
     let opacity = raw.opacity.unwrap_or(1.0);
     check(in_range(opacity, 0.2, 1.0), "opacity")?;
 
+    let usage = match raw.usage {
+        Some(value) => parse_usage(value)?,
+        None => default_usage(),
+    };
+
     Ok(Theme {
         format_version: 1,
         id: raw.id,
@@ -219,7 +256,46 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         },
         opacity,
         show_icon: raw.show_icon.unwrap_or(true),
+        usage,
     })
+}
+
+/// Valida a seção `usage` (contracts/theme-usage.md).
+fn parse_usage(value: serde_json::Value) -> Result<Usage, ThemeError> {
+    let usage: Usage = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
+    let c = &usage.colors;
+    check(parse_color(&c.normal).is_some(), "usage.colors.normal")?;
+    check(parse_color(&c.warning).is_some(), "usage.colors.warning")?;
+    check(parse_color(&c.critical).is_some(), "usage.colors.critical")?;
+    check(parse_color(&c.track).is_some(), "usage.colors.track")?;
+    check(
+        in_range(usage.stale_opacity, 0.2, 1.0),
+        "usage.staleOpacity",
+    )?;
+    check(in_range(usage.warning_at, 1.0, 100.0), "usage.warningAt")?;
+    check(in_range(usage.critical_at, 1.0, 100.0), "usage.criticalAt")?;
+    check(usage.warning_at < usage.critical_at, "usage.warningAt")?;
+    check(in_range(usage.ring_width, 1.0, 8.0), "usage.ringWidth")?;
+    let card = &usage.card;
+    check(
+        parse_color(&card.background).is_some(),
+        "usage.card.background",
+    )?;
+    check(parse_color(&card.text).is_some(), "usage.card.text")?;
+    check(parse_color(&card.muted).is_some(), "usage.card.muted")?;
+    check(in_range(card.width, 200.0, 480.0), "usage.card.width")?;
+    check(
+        in_range(card.corner_radius, 0.0, 24.0),
+        "usage.card.cornerRadius",
+    )?;
+    Ok(usage)
+}
+
+/// Seção `usage` do tema padrão, para temas que não a têm (spec 002).
+fn default_usage() -> Usage {
+    let value: serde_json::Value =
+        serde_json::from_str(DEFAULT_THEME_JSON).expect("o tema padrão embutido é JSON");
+    parse_usage(value["usage"].clone()).expect("a seção usage do tema padrão é válida")
 }
 
 /// Tema padrão embutido no executável; um teste garante que é válido.
@@ -272,16 +348,40 @@ fn composite(top: [f64; 3], alpha: f64, under: [f64; 3]) -> [f64; 3] {
 /// sobre o fundo já esmaecido é uma aproximação que erra para o lado seguro
 /// (dá contraste menor ou igual ao real).
 pub fn theme_contrast(theme: &Theme) -> f64 {
-    let bg = parse_color(&theme.colors.background).unwrap_or([0.0, 0.0, 0.0, 1.0]);
-    let fg = parse_color(&theme.colors.text).unwrap_or([255.0, 255.0, 255.0, 1.0]);
+    worst_contrast(&theme.colors.text, &theme.colors.background, theme.opacity)
+}
+
+/// Contraste no pior caso de uma cor sobre um fundo translúcido (mesma conta
+/// de `theme_contrast`).
+fn worst_contrast(foreground: &str, background: &str, opacity: f64) -> f64 {
+    let bg = parse_color(background).unwrap_or([0.0, 0.0, 0.0, 1.0]);
+    let fg = parse_color(foreground).unwrap_or([255.0, 255.0, 255.0, 1.0]);
     [[0.0; 3], [255.0; 3]]
         .into_iter()
         .map(|backdrop| {
-            let behind_text = composite([bg[0], bg[1], bg[2]], bg[3] * theme.opacity, backdrop);
-            let text = composite([fg[0], fg[1], fg[2]], fg[3] * theme.opacity, behind_text);
-            contrast_ratio(text, behind_text)
+            let behind = composite([bg[0], bg[1], bg[2]], bg[3] * opacity, backdrop);
+            let front = composite([fg[0], fg[1], fg[2]], fg[3] * opacity, behind);
+            contrast_ratio(front, behind)
         })
         .fold(f64::INFINITY, f64::min)
+}
+
+/// Contraste mínimo de objetos gráficos (WCAG 1.4.11), usado no anel.
+pub const MIN_GRAPHIC_CONTRAST: f64 = 3.0;
+
+/// Cores do anel contra o fundo do notch (3:1) e textos do card contra o
+/// fundo do card (4,5:1) (contracts/theme-usage.md, Validação).
+pub fn usage_contrast_ok(theme: &Theme) -> bool {
+    let u = &theme.usage;
+    let ring_ok = [&u.colors.normal, &u.colors.warning, &u.colors.critical]
+        .into_iter()
+        .all(|c| {
+            worst_contrast(c, &theme.colors.background, theme.opacity) >= MIN_GRAPHIC_CONTRAST
+        });
+    let card_ok = [&u.card.text, &u.card.muted]
+        .into_iter()
+        .all(|c| worst_contrast(c, &u.card.background, 1.0) >= MIN_CONTRAST);
+    ring_ok && card_ok
 }
 
 /// Aviso mostrado no menu da bandeja (contracts/tray-menu.md, itens 2a e 2b).
@@ -326,7 +426,7 @@ pub fn load_active(active_id: &str, themes_dir: &Path) -> LoadedTheme {
     }
     match read_user_theme(active_id, themes_dir) {
         Ok(theme) => {
-            let warnings = if theme_contrast(&theme) < MIN_CONTRAST {
+            let warnings = if theme_contrast(&theme) < MIN_CONTRAST || !usage_contrast_ok(&theme) {
                 vec![ThemeWarning::LowContrast]
             } else {
                 vec![]
@@ -362,6 +462,42 @@ mod tests {
         let theme = default_theme();
         assert_eq!(theme.id, DEFAULT_THEME_ID);
         assert!(theme_contrast(&theme) >= MIN_CONTRAST);
+        assert!(usage_contrast_ok(&theme), "anel e card do padrão legíveis");
+        assert_eq!(theme.usage.warning_at, 70.0);
+        assert_eq!(theme.usage.critical_at, 90.0);
+    }
+
+    #[test]
+    fn theme_without_usage_section_gets_the_default_one() {
+        // Temas da spec 002 continuam válidos.
+        let theme = parse_and_validate(&fixture("valido-azul.json")).unwrap();
+        assert_eq!(theme.usage, default_theme().usage);
+    }
+
+    #[test]
+    fn custom_usage_section_is_read() {
+        let theme = parse_and_validate(&fixture("usage-valido.json")).unwrap();
+        assert_eq!(theme.usage.warning_at, 60.0);
+        assert_eq!(theme.usage.card.width, 320.0);
+    }
+
+    #[test]
+    fn invalid_usage_section_makes_the_theme_invalid() {
+        assert_eq!(
+            parse_and_validate(&fixture("usage-faixas-invertidas.json")).err(),
+            Some(ThemeError::Field("usage.warningAt"))
+        );
+        assert_eq!(
+            parse_and_validate(&fixture("usage-cor-invalida.json")).err(),
+            Some(ThemeError::Field("usage.colors.critical"))
+        );
+    }
+
+    #[test]
+    fn low_contrast_ring_or_card_is_flagged() {
+        let theme = parse_and_validate(&fixture("usage-contraste-baixo.json")).unwrap();
+        assert!(theme_contrast(&theme) >= MIN_CONTRAST);
+        assert!(!usage_contrast_ok(&theme));
     }
 
     #[test]

@@ -15,7 +15,7 @@ use tauri::{
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::placement::{self, Layout, MonitorInfo, Pill, WindowSize};
+use crate::placement::{self, CardRect, Layout, MonitorInfo, Pill, WindowSize};
 use crate::preferences::MonitorRect;
 use crate::preferences::{self, Preferences};
 use crate::theme::{self, LoadedTheme, Theme, ThemeWarning};
@@ -39,6 +39,15 @@ pub struct NotchRuntime {
     pub config_dir: Option<PathBuf>,
     /// Escala provisória enquanto o usuário arrasta a borda (`commit: false`).
     pub live_scale: Option<f64>,
+    /// Card de detalhes aberto: a janela está ampliada (spec 003, research.md R5).
+    pub card: Option<OpenCard>,
+}
+
+/// Janela ampliada para o card, com o canto de antes para voltar exatamente.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OpenCard {
+    pub closed_origin: (i32, i32),
+    pub placement: placement::CardPlacement,
 }
 
 impl NotchRuntime {
@@ -58,12 +67,25 @@ impl NotchRuntime {
     pub fn state(&self) -> NotchState {
         let scale = self.scale();
         let layout = self.layout();
+        let (window_size, pill, card) = match &self.card {
+            Some(open) => (
+                open.placement.window_size,
+                Pill {
+                    x: open.placement.pill_x,
+                    y: open.placement.pill_y,
+                    ..layout.pill
+                },
+                Some(open.placement.card),
+            ),
+            None => (layout.window_size, layout.pill, None),
+        };
         NotchState {
             theme: self.loaded.theme.clone(),
             scale,
-            window_size: layout.window_size,
-            pill: layout.pill,
+            window_size,
+            pill,
             margin: layout.margin,
+            card,
         }
     }
 
@@ -91,6 +113,8 @@ pub struct NotchState {
     pub window_size: WindowSize,
     pub pill: Pill,
     pub margin: f64,
+    /// Card de detalhes aberto (spec 003, contracts/provider-snapshot.md).
+    pub card: Option<CardRect>,
 }
 
 #[tauri::command]
@@ -118,6 +142,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         prefs,
         config_dir,
         live_scale: None,
+        card: None,
     }
 }
 
@@ -224,6 +249,7 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
             let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
         }
     } else {
+        close_card(app);
         let _ = window.hide();
         suspend(&window);
     }
@@ -326,8 +352,9 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     };
     let layout = {
         let runtime = runtime.lock().unwrap();
-        // Durante o arraste da borda, quem posiciona é o `set_scale`.
-        if runtime.live_scale.is_some() {
+        // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
+        // card aberto, a janela ampliada não é a posição do notch.
+        if runtime.live_scale.is_some() || runtime.card.is_some() {
             return;
         }
         runtime.layout()
@@ -369,6 +396,7 @@ pub fn set_scale<R: Runtime>(app: AppHandle<R>, scale: f64, commit: bool) -> Sca
 /// `commit`, ajusta à tela e salva; sem, só redimensiona (arraste da borda).
 pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> f64 {
     let scale = placement::clamp_scale(scale);
+    close_card(app);
     let (Some(window), Some(runtime)) = (
         app.get_webview_window(NOTCH_LABEL),
         app.try_state::<Mutex<NotchRuntime>>(),
@@ -424,6 +452,113 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
     scale
 }
 
+/// Abre ou fecha o card de detalhes ampliando a janela em volta da pílula,
+/// sem mudar a posição salva (spec 003, FR-013, FR-015; research.md R5).
+/// `height`: altura do card medida pelo frontend, em px lógicos (já com a escala).
+#[tauri::command]
+pub fn set_card_open<R: Runtime>(app: AppHandle<R>, open: bool, height: f64) -> NotchState {
+    if open {
+        open_card(&app, height);
+    } else {
+        close_card(&app);
+    }
+    app.state::<Mutex<NotchRuntime>>().lock().unwrap().state()
+}
+
+fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let height = if height.is_finite() {
+        height.clamp(40.0, 1200.0)
+    } else {
+        160.0
+    };
+    let (layout, card_width, closed_origin) = {
+        let rt = runtime.lock().unwrap();
+        if rt.live_scale.is_some() {
+            return;
+        }
+        let closed = match rt.card {
+            Some(open) => open.closed_origin,
+            None => match window.outer_position() {
+                Ok(p) => (p.x, p.y),
+                Err(_) => return,
+            },
+        };
+        let width = rt.loaded.theme.usage.card.width * rt.scale();
+        (rt.layout(), width, closed)
+    };
+    let monitor_scale = window.scale_factor().unwrap_or(1.0);
+    let (list, _) = monitors(&window);
+    let center = (
+        closed_origin.0 as f64 + (layout.pill.x + layout.pill.width / 2.0) * monitor_scale,
+        closed_origin.1 as f64 + (layout.pill.y + layout.pill.height / 2.0) * monitor_scale,
+    );
+    let Some(work) = placement::monitor_for_point(center.0, center.1, &list).map(|i| list[i].work)
+    else {
+        return;
+    };
+    let placed = placement::card_placement(
+        closed_origin,
+        &layout,
+        monitor_scale,
+        card_width,
+        height,
+        &work,
+    );
+    runtime.lock().unwrap().card = Some(OpenCard {
+        closed_origin,
+        placement: placed,
+    });
+    // Só muda o canto quando o card abre acima; abaixo, a janela só cresce e
+    // a pílula não pisca em outro lugar (research.md R11).
+    let moved = window
+        .outer_position()
+        .map(|p| (p.x, p.y) != placed.origin)
+        .unwrap_or(true);
+    let _ = window.set_size(LogicalSize::new(
+        placed.window_size.width,
+        placed.window_size.height,
+    ));
+    if moved {
+        let _ = window.set_position(PhysicalPosition::new(placed.origin.0, placed.origin.1));
+    }
+}
+
+/// Fecha o card e devolve a janela ao tamanho e ao canto de antes.
+pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let (open, layout) = {
+        let mut rt = runtime.lock().unwrap();
+        (rt.card.take(), rt.layout())
+    };
+    let Some(open) = open else { return };
+    let moved = window
+        .outer_position()
+        .map(|p| (p.x, p.y) != open.closed_origin)
+        .unwrap_or(true);
+    let _ = window.set_size(LogicalSize::new(
+        layout.window_size.width,
+        layout.window_size.height,
+    ));
+    if moved {
+        let _ = window.set_position(PhysicalPosition::new(
+            open.closed_origin.0,
+            open.closed_origin.1,
+        ));
+    }
+    request_low_memory(&window);
+}
+
 /// Escala salva, para o submenu "Tamanho".
 pub fn current_scale<R: Runtime>(app: &AppHandle<R>) -> f64 {
     app.try_state::<Mutex<NotchRuntime>>()
@@ -434,11 +569,16 @@ pub fn current_scale<R: Runtime>(app: &AppHandle<R>) -> f64 {
 /// Mitigação 1 do gate de memória (research.md R6): pede ao WebView2 o nível
 /// de memória baixo, porque o notch passa quase todo o tempo parado. Se o
 /// runtime do WebView2 for antigo e não tiver a interface, segue sem o ajuste.
+///
+/// O WebView2 só libera memória na passagem para o nível baixo; por isso,
+/// depois de o card fechar, o nível volta ao normal e desce de novo (spec 003,
+/// research.md R11), devolvendo o que a abertura do card ocupou.
 #[cfg(windows)]
 fn request_low_memory<R: Runtime>(window: &WebviewWindow<R>) {
     let _ = window.with_webview(|webview| {
         use webview2_com::Microsoft::Web::WebView2::Win32::{
-            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, ICoreWebView2_19,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW,
+            COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL, ICoreWebView2_19,
         };
         use windows_core::Interface;
 
@@ -449,6 +589,8 @@ fn request_low_memory<R: Runtime>(window: &WebviewWindow<R>) {
                 return;
             };
             if let Ok(core19) = core.cast::<ICoreWebView2_19>() {
+                let _ =
+                    core19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL);
                 let _ =
                     core19.SetMemoryUsageTargetLevel(COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW);
             }
@@ -526,6 +668,7 @@ mod tests {
             prefs: Preferences::default(),
             config_dir: Some(dir.clone()),
             live_scale: None,
+            card: None,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -551,6 +694,7 @@ mod tests {
             },
             config_dir: None,
             live_scale: None,
+            card: None,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);

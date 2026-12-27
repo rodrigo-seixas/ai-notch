@@ -17,6 +17,7 @@ const base: SettingsView = {
   autostart: true,
   warnings: [],
   update: null,
+  claude: null,
 };
 
 function fakeApi(view: SettingsView = base) {
@@ -117,6 +118,28 @@ describe("tela de Configurações", () => {
     await render(api);
     await act(async () => window.dispatchEvent(new Event("focus")));
     expect(api.load).toHaveBeenCalledTimes(2);
+  });
+
+  it("mostra a linha de estado do Claude (spec 003, FR-017)", async () => {
+    const el = await render(
+      fakeApi({
+        ...base,
+        claude: {
+          provider: "claude",
+          status: "needsAuth",
+          noneReason: null,
+          ring: null,
+          windows: [],
+          plan: null,
+          fetchedAt: null,
+          retryAt: null,
+          nextAttemptAt: null,
+        },
+      }).api,
+    );
+    expect(el.textContent).toContain("Claude: login expirado");
+    const empty = await render(fakeApi().api);
+    expect(empty.textContent).toContain("Claude: sem dados");
   });
 
   it("mostra erro se o Rust não responder", async () => {

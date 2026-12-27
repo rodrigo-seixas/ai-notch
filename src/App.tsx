@@ -6,11 +6,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Notch } from "./notch/Notch";
+import { UsageCard } from "./notch/UsageCard";
+import { PROVIDER_CHANGED, type ProviderSnapshot } from "./notch/provider";
 import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, themeToCss } from "./notch/themeToCss";
 import type { NotchState } from "./notch/types";
 
 const STATE_CHANGED = "notch://state-changed";
+/// Espera antes de abrir o card, para não abrir de passagem (research.md R5).
+export const CARD_DELAY_MS = 150;
 
 interface Press {
   x: number;
@@ -22,6 +26,11 @@ function App() {
   const press = useRef<Press | null>(null);
   const [overEdge, setOverEdge] = useState(false);
   const resize = useRef<ResizeSession | null>(null);
+  const [snapshot, setSnapshot] = useState<ProviderSnapshot | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const cardRef = useRef<HTMLElement | null>(null);
+  const cardTimer = useRef<number | null>(null);
+  const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
 
   useEffect(() => {
     const apply = (next: NotchState) => {
@@ -34,8 +43,35 @@ function App() {
       // não virar uma área invisível que segura os cliques. A bandeja segue.
       .catch(() => void getCurrentWindow().hide());
     const unlisten = listen<NotchState>(STATE_CHANGED, (event) => apply(event.payload));
-    return () => void unlisten.then((stop) => stop());
+    invoke<ProviderSnapshot>("get_provider_snapshot")
+      .then(setSnapshot)
+      .catch(() => undefined);
+    const unlistenProvider = listen<ProviderSnapshot>(PROVIDER_CHANGED, (event) =>
+      setSnapshot(event.payload),
+    );
+    return () => {
+      void unlisten.then((stop) => stop());
+      void unlistenProvider.then((stop) => stop());
+    };
   }, []);
+
+  const cardOpen = state?.card != null;
+
+  // Conteúdo novo com o card aberto (por exemplo, de erro para quatro
+  // janelas): mede de novo e ajusta a janela, para o card não sair cortado.
+  const cardOpenRef = useRef(false);
+  cardOpenRef.current = cardOpen;
+  useEffect(() => {
+    if (cardOpenRef.current) void setCardRef.current(true);
+  }, [snapshot]);
+
+  // Com o card aberto, os textos relativos ("há 3 min") andam a cada 30 s.
+  // Fechado, não há timer nenhum (princípio IV).
+  useEffect(() => {
+    if (!cardOpen) return;
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [cardOpen]);
 
   if (!state) {
     return null;
@@ -44,13 +80,59 @@ function App() {
   const setScale = (scale: number, commit: boolean) =>
     void invoke("set_scale", { scale, commit });
 
+  const cancelCardTimer = () => {
+    if (cardTimer.current !== null) {
+      window.clearTimeout(cardTimer.current);
+      cardTimer.current = null;
+    }
+  };
+
+  function setCard(open: boolean, retry = true): Promise<void> {
+    const height = cardRef.current?.offsetHeight ?? 0;
+    return invoke<NotchState>("set_card_open", { open, height })
+      .then((next) => {
+        applyCssVars(themeToCss(next));
+        setState(next);
+        // Perto da borda da tela o card pode ficar mais estreito e mais alto:
+        // mede de novo e ajusta a janela uma vez.
+        const measured = cardRef.current?.offsetHeight ?? 0;
+        if (open && retry && next.card && measured > 0 && Math.abs(measured - next.card.height) > 1) {
+          return setCard(true, false);
+        }
+      })
+      .catch(() => undefined);
+  }
+  setCardRef.current = setCard;
+
+  // Mouse parado na pílula: abre o card depois de um instante (FR-013).
+  const onPillEnter = () => {
+    if (cardOpen || press.current || resize.current) return;
+    cancelCardTimer();
+    cardTimer.current = window.setTimeout(() => {
+      cardTimer.current = null;
+      if (press.current || resize.current) return;
+      setNow(Date.now());
+      void setCard(true);
+    }, CARD_DELAY_MS);
+  };
+
+  const onFrameLeave = () => {
+    setOverEdge(false);
+    cancelCardTimer();
+    if (cardOpen) void setCard(false);
+  };
+
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    // Não abre o card no meio de um aperto; se ele já estiver aberto, fecha
+    // quando o arraste ou o redimensionar começar.
+    cancelCardTimer();
     if (classifyPress(event.clientX, state.pill) === "resize") {
-      // O centro da janela, em coordenadas de tela, não muda ao redimensionar.
+      // O centro da pílula, em coordenadas de tela, não muda ao redimensionar
+      // (nem quando o card fecha: a janela encolhe em volta da pílula).
       const center = {
-        x: event.screenX - event.clientX + state.windowSize.width / 2,
-        y: event.screenY - event.clientY + state.windowSize.height / 2,
+        x: event.screenX - event.clientX + state.pill.x + state.pill.width / 2,
+        y: event.screenY - event.clientY + state.pill.y + state.pill.height / 2,
       };
       resize.current = new ResizeSession(
         center,
@@ -66,6 +148,12 @@ function App() {
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    // Na área transparente da janela ampliada (fora da pílula e do card):
+    // fecha o card e devolve os cliques ao app de baixo.
+    if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {
+      void setCard(false);
+      return;
+    }
     if (!resize.current && !press.current) {
       // Cursor de redimensionar só nas pontas (FR-023).
       setOverEdge(classifyPress(event.clientX, state.pill) === "resize");
@@ -77,7 +165,10 @@ function App() {
       const dy = event.screenY - press.current.y;
       if (isDrag(dx, dy)) {
         press.current = null;
-        void getCurrentWindow().startDragging();
+        // Com o card aberto, volta ao tamanho da pílula antes de arrastar,
+        // para a posição salva ser a da pílula.
+        const ready = cardOpen ? setCard(false) : Promise.resolve();
+        void ready.then(() => getCurrentWindow().startDragging());
       }
     }
   };
@@ -103,9 +194,25 @@ function App() {
       onPointerUp={finish}
       onPointerCancel={finish}
       onLostPointerCapture={finish}
-      onPointerLeave={() => setOverEdge(false)}
+      onPointerLeave={onFrameLeave}
     >
-      <Notch />
+      <div className="notch-hover" onPointerEnter={onPillEnter}>
+        <Notch
+          snapshot={snapshot}
+          warningAt={state.theme.usage.warningAt}
+          criticalAt={state.theme.usage.criticalAt}
+        />
+      </div>
+      {snapshot && (
+        <UsageCard
+          ref={cardRef}
+          snapshot={snapshot}
+          now={now}
+          warningAt={state.theme.usage.warningAt}
+          criticalAt={state.theme.usage.criticalAt}
+          hidden={!cardOpen}
+        />
+      )}
     </div>
   );
 }

@@ -1,5 +1,6 @@
 // Estado de exemplo para os testes: o tema padrão de contracts/theme-format.md.
 import type { NotchState } from "./types";
+import type { ProviderSnapshot } from "./provider";
 
 export const defaultState: NotchState = {
   theme: {
@@ -15,9 +16,37 @@ export const defaultState: NotchState = {
     font: { family: "Segoe UI Variable", size: 13, weight: 600 },
     opacity: 1,
     showIcon: true,
+    usage: {
+      colors: { normal: "#4ADE80", warning: "#FBBF24", critical: "#F87171", track: "#FFFFFF26" },
+      staleOpacity: 0.45,
+      warningAt: 70,
+      criticalAt: 90,
+      ringWidth: 3,
+      card: { background: "#111111F7", text: "#F5F5F5", muted: "#A3A3A3", width: 280, cornerRadius: 12 },
+    },
   },
   scale: 1,
   windowSize: { width: 220, height: 56 },
   pill: { x: 10, y: 10, width: 200, height: 36, radius: 18 },
   margin: 10,
+  card: null,
+};
+
+// Retrato de exemplo (spec 003): 37% na janela de 5 horas, lido há 3 min.
+export const NOW = Date.UTC(2026, 11, 27, 15, 0, 0);
+const MIN = 60_000;
+
+export const okSnapshot: ProviderSnapshot = {
+  provider: "claude",
+  status: "ok",
+  noneReason: null,
+  ring: { label: "Sessão atual (5 h)", percent: 37 },
+  windows: [
+    { id: "five_hour", label: "Sessão atual (5 h)", percent: 37, resetsAt: NOW + 135 * MIN },
+    { id: "seven_day", label: "Semana", percent: 12, resetsAt: NOW + 3 * 24 * 60 * MIN },
+  ],
+  plan: "Plano Max",
+  fetchedAt: NOW - 3 * MIN,
+  retryAt: null,
+  nextAttemptAt: NOW + 2 * MIN,
 };
