@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
 // ação devolve a visão atualizada, e o evento `settings://changed` cobre o
-// que muda por fora (atualização encontrada, segunda instância, etc.).
+// que muda por fora (atualização encontrada, segunda instância, etc.). Ao
+// voltar o foco para a tela, o estado é lido de novo: o "Iniciar com o
+// Windows" pode ter mudado nas Configurações do Windows.
 export interface SettingsApi {
   load(): Promise<SettingsView>;
   setVisible(visible: boolean): Promise<SettingsView>;
@@ -16,14 +18,43 @@ export interface SettingsApi {
 export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [actionError, setActionError] = useState(false);
+  // Conta as mudanças: uma leitura antiga não sobrescreve um evento mais novo.
+  const revision = useRef(0);
 
   useEffect(() => {
-    api.load().then(setView, () => setFailed(true));
-    return api.onChanged(setView);
+    const apply = (next: SettingsView) => {
+      revision.current += 1;
+      setView(next);
+      setFailed(false);
+    };
+    const load = () => {
+      const asked = revision.current;
+      api.load().then(
+        (next) => {
+          if (revision.current === asked) apply(next);
+        },
+        () => setFailed(true),
+      );
+    };
+    const stop = api.onChanged(apply);
+    load();
+    window.addEventListener("focus", load);
+    return () => {
+      stop();
+      window.removeEventListener("focus", load);
+    };
   }, [api]);
 
   const run = (action: Promise<SettingsView>) => {
-    action.then(setView, () => setFailed(true));
+    action.then(
+      (next) => {
+        revision.current += 1;
+        setView(next);
+        setActionError(false);
+      },
+      () => setActionError(true),
+    );
   };
 
   if (failed) {
@@ -40,6 +71,11 @@ export function Settings({ api }: { api: SettingsApi }) {
   return (
     <main className="settings">
       <h1>Configurações</h1>
+      {actionError && (
+        <p role="alert" className="error">
+          Não foi possível aplicar a mudança. Tente de novo.
+        </p>
+      )}
 
       <section aria-labelledby="sec-notch">
         <h2 id="sec-notch">Notch</h2>
@@ -52,7 +88,7 @@ export function Settings({ api }: { api: SettingsApi }) {
           Mostrar o notch na tela
         </label>
         <div className="row" role="group" aria-labelledby="size-label">
-          <span id="size-label">Tamanho: {view.scalePercent}%</span>
+          <span id="size-label" aria-live="polite">Tamanho: {view.scalePercent}%</span>
           <button
             type="button"
             onClick={() => run(api.changeSize(-1))}
@@ -78,7 +114,7 @@ export function Settings({ api }: { api: SettingsApi }) {
           </button>
         </div>
         {view.warnings.length > 0 && (
-          <ul className="warnings" aria-label="Avisos do tema">
+          <ul className="warnings" role="status" aria-label="Avisos do tema">
             {view.warnings.map((w) => (
               <li key={w}>{w}</li>
             ))}

@@ -22,7 +22,7 @@ npm test            # Vitest (frontend)
 
 1. Instalar por cima da v0.1.1 e abrir. Esperado: pílula no topo central da tela principal em menos de 2 s (SC-003).
 2. Maximizar o navegador e clicar nele. Esperado: notch continua por cima; o foco fica no navegador.
-3. Conferir barra de tarefas e Alt+Tab. Esperado: o AI Notch não aparece.
+3. Conferir barra de tarefas e Alt+Tab. Esperado: o notch não aparece (a tela de Configurações, quando aberta, aparece: é uma janela normal).
 4. Clicar logo ao lado da pílula. Esperado: o clique chega ao app de baixo.
 5. Menu → Configurações → desmarcar "Mostrar o notch na tela", depois marcar. Esperado: some e volta no mesmo lugar.
 6. Esconder e abrir o atalho de novo. Esperado: o notch volta, sem segundo ícone na bandeja.
@@ -40,7 +40,7 @@ npm test            # Vitest (frontend)
 ## Cenário C: tamanho (história 3)
 
 1. Passar o mouse nas pontas da pílula (laterais e cantos). Esperado: cursor de redimensionar (↔). No meio, inclusive no meio das bordas de cima e de baixo: cursor normal (FR-023).
-2. Arrastar uma ponta para fora até o limite e para dentro até o limite, inclusive na diagonal a partir de um canto. Esperado: redimensiona (não arrasta), para em 200% e 50%, proporção mantida, centro fixo.
+2. Arrastar uma ponta para fora até o limite e para dentro até o limite, inclusive na diagonal a partir de um canto (o tamanho segue o movimento horizontal; subir ou descer não muda o tamanho). Esperado: redimensiona (não arrasta), para em 200% e 50%, proporção mantida, centro fixo.
 3. Arrastar pelo meio da borda de cima ou de baixo. Esperado: o notch é arrastado, não redimensionado.
 4. Menu → Configurações → `−`, `+` e "Tamanho padrão". Esperado: passos de 10%, o número na tela acompanha; botões desabilitados nos limites.
 5. Sair e abrir. Esperado: mesmo tamanho.
@@ -64,7 +64,9 @@ npm test            # Vitest (frontend)
 1. Clicar no ícone da bandeja. Esperado: só "AI Notch v{versão}", "Configurações" e "Sair".
 2. Clicar em "Configurações". Esperado: abre a tela com as seções Notch, Windows e Sobre. Clicar de novo no menu com ela aberta: a mesma tela vem para a frente, sem abrir outra.
 3. Com a tela aberta, olhar a memória no Gerenciador de Tarefas; fechar a tela e olhar de novo depois de alguns segundos. Esperado: a memória volta perto do valor do Cenário 0.
-4. Com uma versão nova publicada: esperado uma notificação do Windows pedindo para abrir Configurações e o botão "Atualizar para v{nova}" na tela.
+4. Esconder o notch pela tela, mudar o tamanho com `+` e mostrar de novo. Esperado: volta já no tamanho novo.
+5. Com a tela aberta, desligar o início em Configurações do Windows → Aplicativos → Inicialização e voltar para a tela. Esperado: a caixa "Iniciar com o Windows" aparece desmarcada.
+6. Com uma versão nova publicada: esperado uma notificação do Windows pedindo para abrir Configurações e o botão "Atualizar para v{nova}" na tela.
 
 ## Uso no dia a dia
 

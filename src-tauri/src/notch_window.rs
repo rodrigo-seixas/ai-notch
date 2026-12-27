@@ -217,13 +217,19 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
         resume(&window);
         // A janela não é focável: mostrar não tira o foco do app em uso.
         let _ = window.show();
+        // Reenvia o estado: um tamanho mudado com o notch escondido pode ter
+        // chegado à página enquanto ela estava suspensa.
+        if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
+            let state = runtime.lock().unwrap().state();
+            let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+        }
     } else {
         let _ = window.hide();
         suspend(&window);
     }
 }
 
-/// Item "Esconder notch"/"Mostrar notch" do menu: alterna e salva (FR-004).
+/// Caixa "Mostrar o notch na tela" das Configurações: alterna e salva (FR-004).
 pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     let visible = {
         let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
@@ -252,7 +258,7 @@ pub fn on_second_instance<R: Runtime>(app: &AppHandle<R>) {
     tray::refresh(app);
 }
 
-/// Visibilidade atual, para o texto do item do menu.
+/// Visibilidade atual, para a tela de Configurações.
 pub fn is_visible<R: Runtime>(app: &AppHandle<R>) -> bool {
     app.try_state::<Mutex<NotchRuntime>>()
         .map(|rt| rt.lock().unwrap().prefs.visible)

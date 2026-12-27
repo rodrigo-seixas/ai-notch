@@ -36,7 +36,7 @@ Ao abrir o AI Notch, o usuário vê uma pílula discreta no centro da borda supe
 1. **Dado** o app instalado pela primeira vez, **Quando** o usuário o abre, **Então** a pílula aparece centralizada na borda superior da tela principal, com a aparência do tema padrão.
 2. **Dado** o notch visível, **Quando** o usuário maximiza outra janela ou clica nela, **Então** o notch continua visível por cima e o foco fica na janela em que ele clicou.
 3. **Dado** o notch visível, **Quando** o usuário olha a barra de tarefas e o Alt+Tab, **Então** o AI Notch não aparece em nenhum dos dois.
-4. **Dado** o notch visível, **Quando** o usuário escolhe "Esconder notch" no menu da bandeja, **Então** a pílula some e o item passa a se chamar "Mostrar notch"; escolhendo "Mostrar notch", ela volta no mesmo lugar.
+4. **Dado** o notch visível, **Quando** o usuário desmarca "Mostrar o notch na tela" na tela de Configurações, **Então** a pílula some; marcando de novo, ela volta no mesmo lugar.
 5. **Dado** o notch escondido, **Quando** o usuário abre o atalho do AI Notch de novo (o app já está rodando), **Então** o notch volta a aparecer, sem abrir uma segunda instância.
 6. **Dado** o notch visível, **Quando** o usuário clica numa área da tela ao lado da pílula (fora do desenho dela), **Então** o clique chega normalmente ao aplicativo que está embaixo.
 
@@ -73,7 +73,7 @@ Com o notch visível, o usuário aumenta ou diminui o tamanho da pílula. O tama
 
 1. **Dado** o notch visível, **Quando** o usuário passa o mouse na borda da pílula, **Então** o cursor muda para o de redimensionar; **Quando** ele arrasta a borda para fora ou para dentro, **Então** o notch aumenta ou diminui mantendo a proporção do tema e o centro no mesmo lugar.
 2. **Dado** o usuário segurando a pílula pelo meio (fora da borda), **Quando** ele arrasta, **Então** o notch se move em vez de mudar de tamanho (História 2).
-3. **Dado** o menu da bandeja, **Quando** o usuário escolhe "Tamanho" → "Aumentar", "Diminuir" ou "Tamanho padrão", **Então** o notch muda de tamanho da mesma forma, sem precisar do mouse sobre a pílula.
+3. **Dado** a tela de Configurações, **Quando** o usuário usa `+`, `−` ou "Tamanho padrão", **Então** o notch muda de tamanho da mesma forma, sem precisar do mouse sobre a pílula.
 4. **Dado** o notch no tamanho mínimo (50% do padrão) ou máximo (200%), **Quando** o usuário tenta passar do limite, **Então** a pílula para de crescer ou diminuir.
 5. **Dado** um tamanho escolhido, **Quando** o usuário sai e abre o app, ou o app é atualizado, **Então** o notch volta com o mesmo tamanho.
 6. **Dado** um tamanho que faria a pílula sair da tela na posição atual, **Quando** o usuário aumenta o notch, **Então** ele é reposicionado para continuar inteiro dentro da área visível.
@@ -92,8 +92,8 @@ Tudo o que define a aparência do notch (forma, medidas, cores, cantos, sombra, 
 
 1. **Dado** o app recém-instalado, **Quando** ele abre, **Então** a pílula usa o tema padrão, que vem junto com o app.
 2. **Dado** um tema do usuário válido na pasta de dados do app e marcado como ativo, **Quando** o app abre, **Então** a pílula usa as cores, medidas e cantos desse tema.
-3. **Dado** um tema do usuário com erro (arquivo ilegível, campo obrigatório faltando ou valor fora do permitido), **Quando** o app abre, **Então** o notch usa o tema padrão e o menu da bandeja mostra um aviso informativo "Tema com erro: usando o padrão", sem fechar o app.
-4. **Dado** um tema do usuário que deixa o texto do notch com contraste abaixo do mínimo de acessibilidade, **Quando** o app carrega esse tema, **Então** o tema é aplicado e o menu da bandeja mostra o aviso informativo "Tema com contraste baixo: o texto pode ficar ilegível" (princípio VII).
+3. **Dado** um tema do usuário com erro (arquivo ilegível, campo obrigatório faltando ou valor fora do permitido), **Quando** o app abre, **Então** o notch usa o tema padrão e a tela de Configurações mostra um aviso informativo "Tema com erro ({motivo}): usando o padrão.", sem fechar o app.
+4. **Dado** um tema do usuário que deixa o texto do notch com contraste abaixo do mínimo de acessibilidade, **Quando** o app carrega esse tema, **Então** o tema é aplicado e a tela de Configurações mostra o aviso informativo "Tema com contraste baixo: o texto pode ficar ilegível" (princípio VII).
 5. **Dado** uma atualização do app que muda o tema padrão, **Quando** o usuário tem um tema próprio ativo, **Então** o tema dele continua sendo usado e não é sobrescrito.
 
 ---
@@ -104,14 +104,14 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 
 **Por que esta prioridade**: o notch só tem valor se estiver na tela o tempo todo, e o teste de uso no dia a dia (SC-007) depende disso. Decisão do Rodrigo em 26/12/2026: ligado por padrão, com opção de desligar.
 
-**Teste independente**: instalar, reiniciar o Windows e ver o notch aparecer sozinho; desmarcar a opção no menu da bandeja, reiniciar e confirmar que o app não abre.
+**Teste independente**: instalar, reiniciar o Windows e ver o notch aparecer sozinho; desmarcar a opção na tela de Configurações, reiniciar e confirmar que o app não abre.
 
 **Cenários de aceitação**:
 
 1. **Dado** o app recém-instalado, **Quando** o usuário reinicia o computador e entra no Windows, **Então** o AI Notch abre sozinho, com o notch na posição salva.
-2. **Dado** o menu da bandeja, **Quando** o usuário desmarca "Iniciar com o Windows", **Então** o app deixa de abrir sozinho no próximo login; marcando de novo, volta a abrir.
+2. **Dado** a tela de Configurações, **Quando** o usuário desmarca "Iniciar com o Windows", **Então** o app deixa de abrir sozinho no próximo login; marcando de novo, volta a abrir.
 3. **Dado** que o usuário desligou a opção, **Quando** o app é atualizado, **Então** a opção continua desligada.
-4. **Dado** que o usuário ligou ou desligou a opção pelas Configurações do Windows (Aplicativos de inicialização), **Quando** ele abre o menu da bandeja, **Então** a marcação do item reflete o estado real.
+4. **Dado** que o usuário ligou ou desligou a opção pelas Configurações do Windows (Aplicativos de inicialização), **Quando** ele abre a tela de Configurações (ou volta para ela), **Então** a caixa reflete o estado real.
 5. **Dado** o app desinstalado, **Quando** o usuário entra no Windows, **Então** nada do AI Notch tenta abrir.
 
 ---
@@ -175,13 +175,13 @@ Depois de instalado, o AI Notch abre sozinho sempre que o usuário entra no Wind
 
 - O tema é um arquivo de texto legível (formato a definir no plano), editável à mão nesta feature; a tela de aparência para trocar de tema sem editar arquivos é da spec 004.
 - A posição padrão é o centro da borda superior da área útil da tela principal (descontando a barra de tarefas se ela estiver no topo).
-- Redimensionar é arrastando a borda da pílula (decisão do Rodrigo em 26/12/2026), com os itens do menu da bandeja como alternativa sem mouse.
-- Ainda não existe tela de configurações: nesta feature, as opções (esconder/mostrar, tamanho, iniciar com o Windows) ficam no menu da bandeja. Quando a tela de aparência chegar (spec 004), elas passam para lá.
+- Redimensionar é arrastando a borda da pílula (decisão do Rodrigo em 26/12/2026), pelas pontas (laterais e cantos), com os botões da tela de Configurações como alternativa sem mouse.
+- Decisão de 26/12/2026 (FR-021, FR-022): as opções (mostrar o notch, tamanho, iniciar com o Windows) e os avisos ficam numa tela de Configurações simples; o menu da bandeja tem só versão, "Configurações" e "Sair". A tela de aparência (spec 004) amplia essa tela.
 - O consumo de memória medido inclui todos os processos do app que o Gerenciador de Tarefas agrupa sob "AI Notch".
 
 ## Fora de Escopo
 
-- Lugar definitivo dos avisos e erros (tema inválido, contraste baixo): decisão de 26/12/2026 de tirar do menu da bandeja, porque o Rodrigo não encontrou o aviso no teste. O novo lugar fica para uma spec futura; nesta feature o menu continua mostrando os avisos.
+- Lugar definitivo dos avisos e erros (tema inválido, contraste baixo): decisão de 26/12/2026 de tirar do menu da bandeja, porque o Rodrigo não encontrou o aviso no teste. O novo lugar, decidido em 26/12/2026, é a tela de Configurações (FR-022); um lugar mais visível (por exemplo, no próprio notch) fica para uma spec futura.
 - Escolha de tema por tela: nesta feature o tema ativo é trocado editando `preferences.json`. O teste mostrou que editar JSON à mão é frágil (extensão `.txt` escondida pelo Windows), então a escolha por tela é obrigatória antes do lançamento.
 
 - Dados de consumo das IAs e o card de detalhes no hover (spec 003).

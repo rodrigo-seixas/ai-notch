@@ -62,4 +62,5 @@ Recomendação: fazer as specs 004 a 006 antes de adicionar Codex, Copilot e Gro
 ## Perguntas em aberto
 
 1. **Área de hover e posição (P01):** decidido em 26/12/2026: o notch pode ficar em qualquer borda da tela (topo, base, esquerda ou direita); o usuário arrasta para a borda que quiser, e nas laterais ele fica na vertical, como na referência. O traço de hover fica na borda onde o notch está. Fica para a spec 004 definir como o notch "gruda" na borda ao soltar e o formato vertical.
-2. **Tamanho (P05):** como ajustar? Arrastando a borda do notch, roda do mouse com uma tecla, ou um controle na tela de aparência?
+2. **Tamanho (P05):** decidido na spec 002 (26/12/2026): arrastando as pontas do notch (laterais e cantos) ou pelos botões da tela de Configurações. Com o notch na vertical (spec 004), as pontas passam a ser em cima e embaixo.
+3. **Tela de Configurações:** hoje abre no centro da tela principal. Com o notch em outro monitor, abrir perto dele? (anotado para a spec 004)

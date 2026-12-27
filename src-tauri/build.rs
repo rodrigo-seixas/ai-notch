@@ -1,3 +1,17 @@
+// Os comandos do app são declarados no manifesto para cada janela receber só
+// os seus (capabilities/default.json e capabilities/settings.json). Sem isso,
+// todo comando valeria para todas as janelas.
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(
+        tauri_build::AppManifest::new().commands(&[
+            "get_notch_state",
+            "set_scale",
+            "get_settings",
+            "set_notch_visible",
+            "change_size",
+            "set_autostart",
+            "install_update",
+        ]),
+    ))
+    .expect("falha ao gerar o manifesto do app");
 }

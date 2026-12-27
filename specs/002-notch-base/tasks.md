@@ -170,7 +170,7 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 - [ ] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI)
 - [ ] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
-- [ ] T042 (versão já em 0.2.0 neste PR) Subir a versão para `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles, e publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
+- [ ] T042 Versão `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles (feito no PR final); publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
 - [x] T043 _(dispensada pelo Rodrigo em 26/12/2026; ver SC-007)_ Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue
 
 ---

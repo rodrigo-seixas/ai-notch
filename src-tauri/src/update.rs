@@ -2,7 +2,7 @@
 //!
 //! A lógica fica separada da chamada ao plugin: `UpdateMachine` e `Schedule`
 //! são puras e testadas sem rede; `spawn_loop` e `start_install` só ligam
-//! essa lógica ao `tauri-plugin-updater`, ao menu da bandeja e às notificações.
+//! essa lógica ao `tauri-plugin-updater`, à tela de Configurações e às notificações.
 //! Modelo: `specs/001-installable-skeleton/data-model.md` (Estado da atualização).
 
 use std::sync::Mutex;
@@ -255,7 +255,7 @@ fn apply_effects<R: Runtime>(app: &AppHandle<R>, effects: &[Effect]) {
     let installed = installed_version(app);
     for effect in effects {
         if let Some((title, body)) = notification_text(effect, &installed) {
-            // Notificação é melhor esforço: se o Windows bloquear, o item do menu basta.
+            // Notificação é melhor esforço: se o Windows bloquear, o botão nas Configurações basta.
             let _ = app.notification().builder().title(title).body(body).show();
         }
     }
@@ -296,7 +296,7 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                 let (outcome, update) = check_once(&app, &rt).await;
                 let effects = rt.machine.lock().unwrap().finish_check(outcome.clone());
                 // Só guarda a atualização quando a máquina adotou a versão como
-                // novo alvo; assim o clique sempre baixa a versão do menu.
+                // novo alvo; assim o clique sempre baixa a versão mostrada nas Configurações.
                 if effects
                     .iter()
                     .any(|e| matches!(e, Effect::NotifyAvailable(_)))

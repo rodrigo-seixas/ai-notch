@@ -107,11 +107,22 @@ pub fn notify_changed<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Item "Configurações" do menu: abre a janela ou traz a existente para frente.
+/// A criação roda numa tarefa à parte: criar um WebView2 de dentro do handler
+/// do menu pode travar no Windows.
 pub fn open<R: Runtime>(app: &AppHandle<R>) {
     if let Some(window) = app.get_webview_window(SETTINGS_LABEL) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move { create(&app) });
+}
+
+fn create<R: Runtime>(app: &AppHandle<R>) {
+    // Dois cliques rápidos podem chegar aqui juntos.
+    if app.get_webview_window(SETTINGS_LABEL).is_some() {
         return;
     }
     let built =

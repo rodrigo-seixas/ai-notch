@@ -102,6 +102,23 @@ describe("tela de Configurações", () => {
     expect(button(el, "Atualizando para v0.2.1…").disabled).toBe(true);
   });
 
+  it("uma ação que falha mostra aviso sem apagar a tela", async () => {
+    const { api } = fakeApi();
+    api.setAutostart = vi.fn(async () => Promise.reject(new Error("x")));
+    const el = await render(api);
+    const autostart = el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1];
+    await act(async () => autostart.click());
+    expect(el.querySelector("[role=alert]")?.textContent).toContain("Não foi possível aplicar");
+    expect(el.textContent).toContain("Tamanho: 100%");
+  });
+
+  it("lê o estado de novo quando a tela volta a ter foco", async () => {
+    const { api } = fakeApi();
+    await render(api);
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(api.load).toHaveBeenCalledTimes(2);
+  });
+
   it("mostra erro se o Rust não responder", async () => {
     const api = { ...fakeApi().api, load: vi.fn(async () => Promise.reject(new Error("x"))) };
     const el = await render(api);

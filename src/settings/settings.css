@@ -36,10 +36,22 @@ body {
   padding: 4px 10px;
 }
 
-.settings .warnings {
+/* Contraste de pelo menos 4,5:1 nos dois esquemas (princípio de acessibilidade). */
+.settings .warnings,
+.settings .error {
   margin: 8px 0;
+  color: #9a3412;
+}
+
+.settings .warnings {
   padding-left: 20px;
-  color: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+  .settings .warnings,
+  .settings .error {
+    color: #fdba74;
+  }
 }
 
 .settings .muted {
