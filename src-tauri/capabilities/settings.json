@@ -12,6 +12,7 @@
     "allow-set-notch-visible",
     "allow-change-size",
     "allow-set-autostart",
-    "allow-install-update"
+    "allow-install-update",
+    "allow-get-provider-snapshot"
   ]
 }

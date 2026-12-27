@@ -21,6 +21,8 @@ dependencies = [
 name = "ai-notch"
 version = "0.2.0"
 dependencies = [
+ "reqwest",
+ "rustls",
  "semver",
  "serde",
  "serde_json",
@@ -30,6 +32,7 @@ dependencies = [
  "tauri-plugin-notification",
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
+ "time",
  "tokio",
  "webview2-com",
  "windows-core",

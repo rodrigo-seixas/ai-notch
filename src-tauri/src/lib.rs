@@ -3,9 +3,11 @@ use std::sync::Mutex;
 use tauri::Manager;
 
 mod autostart;
+mod claude;
 mod notch_window;
 mod placement;
 mod preferences;
+mod provider;
 mod settings_window;
 mod theme;
 mod tray;
@@ -30,7 +32,8 @@ pub fn run() {
             settings_window::set_notch_visible,
             settings_window::change_size,
             settings_window::set_autostart,
-            settings_window::install_update
+            settings_window::install_update,
+            claude::get_provider_snapshot
         ])
         .setup(|app| {
             let installed = app.package_info().version.clone();
@@ -39,10 +42,12 @@ pub fn run() {
                 update::Schedule::default(),
             ));
             app.manage(Mutex::new(notch_window::load_runtime(app.handle())));
+            app.manage(Mutex::new(claude::load_runtime(app.handle())));
             autostart::apply_first_run(app.handle());
             tray::create(app.handle())?;
             notch_window::create(app.handle())?;
             update::spawn_loop(app.handle().clone());
+            claude::spawn_loop(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

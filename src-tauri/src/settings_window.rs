@@ -10,9 +10,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 use crate::autostart;
+use crate::claude;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
 use crate::preferences::{MAX_SCALE, MIN_SCALE};
+use crate::provider::ProviderSnapshot;
 use crate::theme::ThemeWarning;
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
@@ -39,6 +41,8 @@ pub struct SettingsView {
     pub autostart: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
+    /// Estado do Claude, para a linha da tela (spec 003, FR-017).
+    pub claude: Option<ProviderSnapshot>,
 }
 
 /// Texto dos avisos de tema, agora na tela (antes itens 2a e 2b do menu).
@@ -78,6 +82,7 @@ pub fn build_view(
             label: u.label,
             enabled: u.enabled,
         }),
+        claude: None,
     }
 }
 
@@ -89,14 +94,16 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
     let update = app
         .try_state::<UpdateRuntime>()
         .and_then(|rt| rt.machine.lock().unwrap().menu_item());
-    build_view(
+    let mut view = build_view(
         &app.package_info().version.to_string(),
         notch_window::is_visible(app),
         notch_window::current_scale(app),
         autostart::is_enabled(app),
         &warnings,
         update,
-    )
+    );
+    view.claude = claude::current_snapshot(app);
+    view
 }
 
 /// Avisa a tela (se estiver aberta) que algo mudou.
