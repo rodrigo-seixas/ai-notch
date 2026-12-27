@@ -63,6 +63,8 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 **Ponto de verificação**: Cenário D do quickstart passa com fixtures copiadas para a pasta de temas.
 
+**Resultado (26/12/2026, Rodrigo, Windows)**: cenário D aprovado nos três passos (tema azul; tema com erro e motivo no menu; contraste baixo com aviso). O teste revelou e corrigiu: ícone bloqueado pela CSP (o Vite embutia a imagem em `data:`) e a falta do motivo no aviso de tema com erro. Decisão do Rodrigo: avisos e erros no menu da bandeja não são intuitivos e vão para outro lugar do app, a definir numa spec futura (provavelmente a de configurações); nesta feature, o menu continua sendo o lugar dos avisos.
+
 ---
 
 ## Fase 4: História de Usuário 1 - Ver o notch na tela (Prioridade: P1)
