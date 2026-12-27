@@ -87,12 +87,18 @@ function App() {
     }
   };
 
-  function setCard(open: boolean): Promise<void> {
+  function setCard(open: boolean, retry = true): Promise<void> {
     const height = cardRef.current?.offsetHeight ?? 0;
     return invoke<NotchState>("set_card_open", { open, height })
       .then((next) => {
         applyCssVars(themeToCss(next));
         setState(next);
+        // Perto da borda da tela o card pode ficar mais estreito e mais alto:
+        // mede de novo e ajusta a janela uma vez.
+        const measured = cardRef.current?.offsetHeight ?? 0;
+        if (open && retry && next.card && measured > 0 && Math.abs(measured - next.card.height) > 1) {
+          return setCard(true, false);
+        }
       })
       .catch(() => undefined);
   }

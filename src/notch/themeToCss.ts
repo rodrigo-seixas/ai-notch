@@ -50,7 +50,8 @@ export function themeToCss(state: NotchState): NotchCssVars {
     "--card-bg": usage.card.background,
     "--card-fg": usage.card.text,
     "--card-muted": usage.card.muted,
-    "--card-width": px(usage.card.width * scale),
+    // O card nunca é mais largo que a janela fechada (research.md R11).
+    "--card-width": px(card ? card.width : Math.min(usage.card.width * scale, pill.width + 2 * margin)),
     "--card-radius": px(usage.card.cornerRadius * scale),
     "--card-font-size": px(Math.round(theme.font.size * scale * 0.92)),
     "--card-padding": px(Math.round(12 * scale)),

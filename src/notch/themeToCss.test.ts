@@ -38,7 +38,7 @@ describe("themeToCss", () => {
       "--card-bg": "#111111F7",
       "--card-fg": "#F5F5F5",
       "--card-muted": "#A3A3A3",
-      "--card-width": "280px",
+      "--card-width": "220px",
       "--card-radius": "12px",
       "--card-x": "0px",
       "--card-y": "0px",
@@ -46,7 +46,7 @@ describe("themeToCss", () => {
     const open = themeToCss({
       ...defaultState,
       scale: 1.5,
-      card: { x: 4, y: 60, width: 280, height: 150, side: "below" },
+      card: { x: 4, y: 60, width: 420, height: 150, side: "below" },
     });
     expect(open["--card-x"]).toBe("4px");
     expect(open["--card-y"]).toBe("60px");
@@ -83,9 +83,14 @@ describe("themeToCss", () => {
   it("limpa caracteres perigosos do nome da fonte", () => {
     const state: NotchState = {
       ...defaultState,
-      theme: { ...defaultState.theme, font: { family: 'X"; color: red; {', size: 13, weight: 600 } },
+      theme: {
+        ...defaultState.theme,
+        font: { family: 'X"; color: red; {', size: 13, weight: 600 },
+      },
     };
-    expect(themeToCss(state)["--notch-font-family"]).toBe('"X color: red", "Segoe UI", sans-serif');
+    expect(themeToCss(state)["--notch-font-family"]).toBe(
+      '"X color: red", "Segoe UI", sans-serif',
+    );
   });
 
   it("nenhuma variável fica sem valor", () => {
@@ -100,5 +105,27 @@ describe("themeToCss", () => {
     const el = document.createElement("div");
     applyCssVars(themeToCss(defaultState), el);
     expect(el.style.getPropertyValue("--notch-bg")).toBe("#111111F2");
+  });
+  it("card não fica mais largo que a janela fechada; aberto, usa a largura decidida pelo Rust", () => {
+    const narrow = {
+      ...defaultState,
+      theme: {
+        ...defaultState.theme,
+        usage: {
+          ...defaultState.theme.usage,
+          card: { ...defaultState.theme.usage.card, width: 150 },
+        },
+      },
+    };
+    expect(themeToCss(narrow)["--card-width"]).toBe("150px");
+    const open = {
+      ...defaultState,
+      card: { x: 4, y: 52, width: 190, height: 160, side: "below" as const },
+    };
+    expect(themeToCss(open)).toMatchObject({
+      "--card-width": "190px",
+      "--card-x": "4px",
+      "--card-y": "52px",
+    });
   });
 });

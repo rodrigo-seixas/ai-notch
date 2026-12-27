@@ -514,11 +514,19 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
         closed_origin,
         placement: placed,
     });
+    // Só muda o canto quando o card abre acima; abaixo, a janela só cresce e
+    // a pílula não pisca em outro lugar (research.md R11).
+    let moved = window
+        .outer_position()
+        .map(|p| (p.x, p.y) != placed.origin)
+        .unwrap_or(true);
     let _ = window.set_size(LogicalSize::new(
         placed.window_size.width,
         placed.window_size.height,
     ));
-    let _ = window.set_position(PhysicalPosition::new(placed.origin.0, placed.origin.1));
+    if moved {
+        let _ = window.set_position(PhysicalPosition::new(placed.origin.0, placed.origin.1));
+    }
 }
 
 /// Fecha o card e devolve a janela ao tamanho e ao canto de antes.
@@ -534,14 +542,20 @@ pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
         (rt.card.take(), rt.layout())
     };
     let Some(open) = open else { return };
+    let moved = window
+        .outer_position()
+        .map(|p| (p.x, p.y) != open.closed_origin)
+        .unwrap_or(true);
     let _ = window.set_size(LogicalSize::new(
         layout.window_size.width,
         layout.window_size.height,
     ));
-    let _ = window.set_position(PhysicalPosition::new(
-        open.closed_origin.0,
-        open.closed_origin.1,
-    ));
+    if moved {
+        let _ = window.set_position(PhysicalPosition::new(
+            open.closed_origin.0,
+            open.closed_origin.1,
+        ));
+    }
 }
 
 /// Escala salva, para o submenu "Tamanho".
