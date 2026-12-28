@@ -4,10 +4,12 @@ use tauri::Manager;
 
 mod autostart;
 mod claude;
+mod codex;
 mod notch_window;
 mod placement;
 mod preferences;
 mod provider;
+mod providers;
 mod settings_window;
 mod theme;
 mod tray;
@@ -34,7 +36,7 @@ pub fn run() {
             settings_window::change_size,
             settings_window::set_autostart,
             settings_window::install_update,
-            claude::get_provider_snapshot
+            providers::get_provider_snapshots
         ])
         .setup(|app| {
             let installed = app.package_info().version.clone();
@@ -43,12 +45,12 @@ pub fn run() {
                 update::Schedule::default(),
             ));
             app.manage(Mutex::new(notch_window::load_runtime(app.handle())));
-            app.manage(Mutex::new(claude::load_runtime(app.handle())));
+            app.manage(providers::Providers::load(app.handle()));
             autostart::apply_first_run(app.handle());
             tray::create(app.handle())?;
             notch_window::create(app.handle())?;
             update::spawn_loop(app.handle().clone());
-            claude::spawn_loop(app.handle().clone());
+            providers::spawn_loop(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

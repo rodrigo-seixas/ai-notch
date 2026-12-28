@@ -1,0 +1,2 @@
+{"id":1,"result":{"userAgent":"codex_cli_rs/0.180.0 (Windows 10.0.26100; x86_64) ai_notch","platformFamily":"windows","platformOs":"windows"}}
+{"id":2,"result":{"rateLimits":{"limitId":"codex","limitName":null,"primary":{"usedPercent":37,"windowDurationMins":300,"resetsAt":1767003600},"secondary":{"usedPercent":12,"windowDurationMins":10080,"resetsAt":1767400000},"credits":null,"planType":"plus","rateLimitReachedType":null},"rateLimitsByLimitId":null}}

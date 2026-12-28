@@ -10,11 +10,11 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuilder};
 
 use crate::autostart;
-use crate::claude;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
 use crate::preferences::{MAX_SCALE, MIN_SCALE};
 use crate::provider::ProviderSnapshot;
+use crate::providers;
 use crate::theme::ThemeWarning;
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
@@ -41,8 +41,9 @@ pub struct SettingsView {
     pub autostart: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
-    /// Estado do Claude, para a linha da tela (spec 003, FR-017).
-    pub claude: Option<ProviderSnapshot>,
+    /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
+    /// tela (spec 003, FR-017; spec 005, FR-016).
+    pub providers: Vec<ProviderSnapshot>,
 }
 
 /// Texto dos avisos de tema, agora na tela (antes itens 2a e 2b do menu).
@@ -82,7 +83,7 @@ pub fn build_view(
             label: u.label,
             enabled: u.enabled,
         }),
-        claude: None,
+        providers: Vec::new(),
     }
 }
 
@@ -102,7 +103,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         &warnings,
         update,
     );
-    view.claude = claude::current_snapshot(app);
+    view.providers = providers::current_snapshots(app);
     view
 }
 

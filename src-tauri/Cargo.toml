@@ -30,7 +30,8 @@ tauri-plugin-notification = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
-tokio = { version = "1", features = ["time"] }
+# `process`: o Codex CLI aberto por alguns segundos a cada leitura (spec 005).
+tokio = { version = "1", features = ["time", "process", "io-util"] }
 
 # Otimizações de tamanho: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
@@ -41,7 +42,7 @@ panic = "abort"
 strip = true
 
 [dev-dependencies]
-tokio = { version = "1", features = ["macros", "rt", "time", "test-util"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time", "test-util", "process", "io-util"] }
 
 # Só no Windows: ajuste de memória do WebView2 (spec 002, research.md R6).
 # As versões acompanham as que o wry já usa, para não duplicar dependências.
@@ -49,4 +50,13 @@ tokio = { version = "1", features = ["macros", "rt", "time", "test-util"] }
 webview2-com = "0.39"
 windows-core = "0.62"
 # Saber se o botão do mouse ainda está apertado (fim do arraste).
-windows-sys = { version = "0.61", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+# Spec 005: Job Object (o Codex aberto pelo app é encerrado com os filhos) e
+# PATH do usuário relido do registro.
+windows-sys = { version = "0.61", features = [
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Registry",
+    "Win32_System_Threading",
+] }

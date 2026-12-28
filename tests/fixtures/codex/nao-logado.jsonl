@@ -1,0 +1,3 @@
+{"id":1,"result":{"userAgent":"codex_cli_rs/0.180.0 (Windows 10.0.26100; x86_64) ai_notch","platformFamily":"windows","platformOs":"windows"}}
+{"id":2,"error":{"code":-32600,"message":"codex account authentication required to read rate limits"}}
+{"id":3,"result":{"account":null,"userId":null,"requiresOpenaiAuth":true}}
