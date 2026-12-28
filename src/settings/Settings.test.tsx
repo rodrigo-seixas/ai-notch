@@ -41,7 +41,7 @@ function fakeApi(view: SettingsView = base) {
       ...view,
       appearance: { ...view.appearance, mode },
     })),
-    setEffect: vi.fn(async (effect: "none" | "fade" | "slide") => ({
+    setEffect: vi.fn(async (effect: "none" | "fade" | "slide" | "zoom" | "blur") => ({
       ...view,
       appearance: { ...view.appearance, effect },
     })),
@@ -93,15 +93,26 @@ describe("tela de Configurações", () => {
     expect(radios[1].checked).toBe(true);
   });
 
-  it("efeito: Nenhum, Fade ou Deslizar, salvo pelo Rust (FR-013)", async () => {
+  it("efeito: Nenhum, Fade, Deslizar, Zoom ou Desfoque, salvo pelo Rust (FR-013, 004b FR-012)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')];
-    expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Nenhum", "Fade", "Deslizar"]);
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual([
+      "Nenhum",
+      "Fade",
+      "Deslizar",
+      "Zoom",
+      "Desfoque",
+    ]);
     expect(radios[1].checked).toBe(true);
     await act(async () => radios[2].click());
     expect(api.setEffect).toHaveBeenCalledWith("slide");
     expect(radios[2].checked).toBe(true);
+    await act(async () => radios[3].click());
+    expect(api.setEffect).toHaveBeenCalledWith("zoom");
+    await act(async () => radios[4].click());
+    expect(api.setEffect).toHaveBeenCalledWith("blur");
+    expect(radios[4].checked).toBe(true);
   });
 
   it("opacidade em repouso de 30% a 100% em passos de 10%, com aviso de contraste (FR-015, FR-017)", async () => {

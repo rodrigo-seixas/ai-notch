@@ -45,7 +45,7 @@ A spec 004b fecha três pontos do teste da v0.6.0 e traz o atalho de teclado (P0
 | IV. Leveza e simplicidade | Sem dependência nova; atalho por mensagem do sistema, sem leitura contínua | ✅ |
 | V. Qualidade | Reduzir movimento vale para os efeitos novos; aviso quando o atalho é recusado | ✅ |
 | VI. Rastreabilidade | Decisões em [research.md](research.md) | ✅ |
-| VII. Personalização | Padrões novos vêm do tema; atalho e efeito salvos | ✅ |
+| VII. Personalização | Padrões novos vêm do tema; atalho e efeito salvos. Exceção consciente, registrada na revisão de QA da história 3: a escala do Zoom (0,6) e o desfoque (8 px) são fixos, como a região de 8 px do traço; vão para o tema se algum tema precisar mudá-los | ✅ |
 
 **Reavaliação depois do design**: sem violações.
 

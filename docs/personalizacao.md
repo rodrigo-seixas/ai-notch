@@ -1,6 +1,14 @@
 # Personalização do notch: levantamento e plano
 
-_Levantamento feito pelo Rodrigo em 24/12/2026. Status: requisitos levantados; nenhuma spec criada ainda._
+_Levantamento feito pelo Rodrigo em 24/12/2026. Status em 28/12/2026: P01, P02, P04a e P05 entregues; P03 entregue de forma provisória; P04 entregue sem a dissolução (specs 004 e 004b)._
+
+## Situação das entregas (28/12/2026)
+
+- **P01, P02 e P04a:** entregues na spec 004, com o traço ajustado na 004b.
+- **P03 (atalho):** entregue na spec 004b, versão 0.7.0. O atalho mostra e esconde o notch. O Rodrigo testou e aprovou para manter por enquanto, mas disse que **não é nesse formato de funcionalidade que ele vai querer**. Vamos voltar nele mais para a frente, com uma spec própria, começando por entender o que ele espera do atalho.
+- **P04 (efeitos):** Fade e Deslizar entregues na spec 004; Zoom e Desfoque na 004b, versão 0.7.1. A dissolução fica para depois.
+- **P05 e P06:** entregues na spec 002.
+- **Próximas:** formas (P08), depois ícones e fontes (P07, P09).
 
 A personalização é o principal diferencial do AI Notch em relação ao CodeNotch, que inspirou o projeto. Por isso ela virou o princípio VII da constituição: nenhum valor visual ou de comportamento do notch fica fixo no código, e o tema padrão é só um tema entre outros.
 

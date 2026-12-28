@@ -64,7 +64,8 @@ body,
   top: var(--notch-y);
   transition:
     opacity var(--notch-reveal-duration) var(--notch-reveal-curve),
-    transform var(--notch-reveal-duration) var(--notch-reveal-curve);
+    transform var(--notch-reveal-duration) var(--notch-reveal-curve),
+    filter var(--notch-reveal-duration) var(--notch-reveal-curve);
 }
 
 /* Mouse em cima ou card aberto: 100% (spec 004, FR-016). */
@@ -79,6 +80,33 @@ body,
 
 .notch-frame--slide.notch-frame--bottom.notch-frame--concealed .notch {
   transform: translateY(calc(var(--notch-height) + var(--notch-margin)));
+}
+
+/* Zoom: cresce a partir do traço, no centro da borda onde o notch está,
+   junto com o Fade (spec 004b, research.md R6). Visível, sem transform. */
+.notch-frame--zoom .notch {
+  transform-origin: center top;
+}
+
+.notch-frame--zoom.notch-frame--bottom .notch {
+  transform-origin: center bottom;
+}
+
+.notch-frame--zoom.notch-frame--concealed .notch {
+  transform: scale(0.6);
+}
+
+/* Desfoque: transição contínua, como o Fade, para voltar do ponto onde
+   estava (spec 004b, research.md R6). Escondido, o notch fica com
+   visibility: hidden e não é pintado, então o filtro não custa nada em
+   repouso. Visível, sem filtro. */
+.notch-frame--blur.notch-frame--concealed .notch {
+  filter: blur(var(--notch-blur));
+}
+
+.notch-frame--blur[data-phase="hidden"] .notch,
+.notch-frame--blur[data-phase="arming"] .notch {
+  visibility: hidden;
 }
 
 /* Modo escondido (spec 004): só o traço na borda; o resto da janela está
@@ -125,8 +153,13 @@ body,
     transition: none;
   }
 
-  .notch-frame--slide.notch-frame--concealed .notch {
+  .notch-frame--slide.notch-frame--concealed .notch,
+  .notch-frame--zoom.notch-frame--concealed .notch {
     transform: none;
+  }
+
+  .notch-frame--blur.notch-frame--concealed .notch {
+    filter: none;
   }
 }
 
