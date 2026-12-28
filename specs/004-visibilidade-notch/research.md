@@ -14,6 +14,8 @@
 
 - **Bug do teste da v0.5.1 (Rodrigo, 28/12/2026)**: com a região da pílula na base, o Windows passou a desenhar a moldura clássica (barra de título e botões) e ela não saía mais. Causa: o tao mantém os estilos de moldura (`WS_CAPTION`, `WS_THICKFRAME`) numa janela sem decoração e só os esconde; com uma região, o Windows volta a desenhá-los. Os mesmos estilos fazem o arraste do Windows puxar a janela para baixo quando ela passa do topo, o que, somado ao ajuste 300 ms depois, dava o "passo para cima". Correção: `window_region::apply` tira esses estilos a cada chamada (o tao os reaplica ao mostrar a janela), e o ajuste depois de soltar caiu para 100 ms.
 
+**Correção na v0.6.0 (28/12/2026)**: no teste da história 3, a barra de título "AI Notch" voltou a aparecer no topo do traço e acima do card na base. Tirar os estilos a cada `apply` não bastava, porque o tao reaplica os estilos em outros momentos além do `show`. Agora a janela do notch tem um subclass (`SetWindowSubclass`) que recusa os bits de moldura em `WM_STYLECHANGING` e não pinta área de moldura (`WM_NCPAINT` e `WM_NCACTIVATE` sem redesenho). A validação é visual, no Windows (Cenários B e C).
+
 ## R2. Card acima na borda de baixo (FR-012)
 
 - **Decisão**: com o notch grudado na base, a janela fica com a altura máxima do card acima da pílula, e a região mostra só a pílula (ou o traço). Ao abrir o card, a região passa a incluir o card; a janela não se move.

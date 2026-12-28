@@ -19,6 +19,7 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, rect: Option<RegionRect>) {
         return;
     };
     let hwnd = hwnd.0 as windows_sys::Win32::Foundation::HWND;
+    keep_frameless(hwnd);
     remove_frame(hwnd);
     // SAFETY: `hwnd` é a janela viva do notch. Depois de `SetWindowRgn`
     // aceitar a região, ela passa a ser do sistema: não chamar `DeleteObject`.
@@ -47,11 +48,9 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, rect: Option<RegionRect>) {
 fn remove_frame(hwnd: windows_sys::Win32::Foundation::HWND) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         GWL_STYLE, GetWindowLongPtrW, SWP_FRAMECHANGED, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-        SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos, WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX,
-        WS_SYSMENU, WS_THICKFRAME,
+        SWP_NOZORDER, SetWindowLongPtrW, SetWindowPos,
     };
-    let frame =
-        (WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX) as isize;
+    let frame = FRAME_STYLES as isize;
     // SAFETY: `hwnd` é a janela viva do notch; só lê e troca bits de estilo.
     unsafe {
         let style = GetWindowLongPtrW(hwnd, GWL_STYLE);
@@ -67,6 +66,68 @@ fn remove_frame(hwnd: windows_sys::Win32::Foundation::HWND) {
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
             );
         }
+    }
+}
+
+/// Bits de estilo da moldura que a janela do notch nunca deve ter.
+#[cfg(windows)]
+const FRAME_STYLES: u32 = {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        WS_CAPTION, WS_MAXIMIZEBOX, WS_MINIMIZEBOX, WS_SYSMENU, WS_THICKFRAME,
+    };
+    WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX
+};
+
+/// Identificador do nosso subclass na janela do notch.
+#[cfg(windows)]
+const SUBCLASS_ID: usize = 0x414E_4F54; // "ANOT"
+
+/// Impede a moldura de voltar entre um `apply` e outro (v0.6.0: a barra de
+/// título "AI Notch" reapareceu no topo do traço e acima do card na base).
+/// O tao reaplica os estilos da janela em vários momentos, não só ao mostrar;
+/// em vez de correr atrás de cada um, a janela recusa os bits de moldura
+/// (`WM_STYLECHANGING`) e não pinta área de moldura (`WM_NCPAINT`,
+/// `WM_NCACTIVATE`). `SetWindowSubclass` com o mesmo id e a mesma função não
+/// instala de novo, então pode rodar a cada `apply`.
+#[cfg(windows)]
+fn keep_frameless(hwnd: windows_sys::Win32::Foundation::HWND) {
+    use windows_sys::Win32::UI::Shell::SetWindowSubclass;
+    // SAFETY: `hwnd` é a janela viva do notch, na thread dela (os comandos
+    // que chegam aqui rodam na thread principal do Tauri). O subclass sai
+    // sozinho quando a janela é destruída.
+    unsafe {
+        SetWindowSubclass(hwnd, Some(frameless_proc), SUBCLASS_ID, 0);
+    }
+}
+
+#[cfg(windows)]
+unsafe extern "system" fn frameless_proc(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    msg: u32,
+    wparam: windows_sys::Win32::Foundation::WPARAM,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+    _id: usize,
+    _data: usize,
+) -> windows_sys::Win32::Foundation::LRESULT {
+    use windows_sys::Win32::UI::Shell::DefSubclassProc;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GWL_STYLE, STYLESTRUCT, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING,
+    };
+    // SAFETY: chamado pelo Windows com mensagens desta janela; em
+    // `WM_STYLECHANGING`, `lparam` aponta para um `STYLESTRUCT` gravável.
+    unsafe {
+        match msg {
+            WM_STYLECHANGING if wparam as i32 == GWL_STYLE => {
+                let change = &mut *(lparam as *mut STYLESTRUCT);
+                change.styleNew &= !FRAME_STYLES;
+            }
+            // Sem moldura não há o que pintar fora da área do webview.
+            WM_NCPAINT => return 0,
+            // `lparam = -1`: ativa e desativa sem redesenhar a barra de título.
+            WM_NCACTIVATE => return DefSubclassProc(hwnd, msg, wparam, -1),
+            _ => {}
+        }
+        DefSubclassProc(hwnd, msg, wparam, lparam)
     }
 }
 
