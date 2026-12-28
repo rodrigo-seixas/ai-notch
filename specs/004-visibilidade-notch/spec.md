@@ -84,7 +84,7 @@ Nas Configurações, o Rodrigo escolhe como o notch aparece e some (sem efeito, 
 - **Vários monitores**: o traço fica na borda do monitor onde o notch está. Se esse monitor for desconectado, o notch vai para a borda de cima do monitor principal, como na spec 002.
 - **Borda compartilhada entre monitores**: com um monitor em cima do outro, a borda de baixo do monitor de cima encosta na de cima do outro. O notch gruda na borda do monitor onde ele foi solto.
 - **Tela cheia**: o traço e o notch continuam por cima de apps em tela cheia, como hoje. Esconder em tela cheia fica para uma spec futura.
-- **Toque e caneta**: sem mouse, tocar no traço mostra o notch; tocar fora esconde.
+- **Toque e caneta**: sem mouse, tocar no traço mostra o notch. Como o app não percebe toques fora dele, o notch volta a ser traço sozinho 3 s depois do último toque nele, a não ser que o card esteja aberto (ajuste da revisão de QA, 28/12/2026).
 - **Notch escondido pelo menu**: a opção de esconder o notch de vez continua existindo nas Configurações e esconde também o traço.
 - **Card aberto e mouse saindo pela área transparente**: o card fecha e o notch volta a ser traço, como o card já faz hoje.
 - **Arrastar a partir do traço**: o traço não é arrastável; para mover, o Rodrigo chama o notch pelo hover e arrasta o notch.
