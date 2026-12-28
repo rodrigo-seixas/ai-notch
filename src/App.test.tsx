@@ -240,3 +240,82 @@ describe("borda de baixo (spec 004, história 2)", () => {
     expect(el.querySelector(".notch-strip")).not.toBeNull();
   });
 });
+
+describe("efeito e opacidade (spec 004, história 3)", () => {
+  const withVisibility = (v: Partial<typeof defaultState.visibility>) => ({
+    ...defaultState,
+    visibility: { ...defaultState.visibility, ...v },
+  });
+
+  function serve(state: typeof defaultState) {
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean; revealed?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(state);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve({ ...state, revealed: !!args?.revealed });
+      if (cmd === "set_card_open")
+        return Promise.resolve(args?.open ? { ...state, card: openState.card } : state);
+      return Promise.resolve(null);
+    });
+  }
+
+  it("a opacidade em repouso vira a variável do notch; mouse em cima ou card aberto: 100%", async () => {
+    serve(withVisibility({ restOpacity: 0.6 }));
+    const el = await render();
+    expect(document.documentElement.style.getPropertyValue("--notch-opacity")).toBe("0.6");
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+    await act(async () => pointer("pointerover", el.querySelector(".notch")!));
+    expect(frame.classList.contains("notch-frame--active")).toBe(true);
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    await act(async () => pointer("pointerout", frame));
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+  });
+
+  it("Deslizar liga a classe do efeito, com a direção da borda", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "bottom", effect: "slide" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--slide")).toBe(true);
+    expect(frame.classList.contains("notch-frame--bottom")).toBe(true);
+  });
+
+  it("card aberto (por exemplo, por toque) com o mouse fora: 100%", async () => {
+    serve({ ...withVisibility({ restOpacity: 0.5 }), card: openState.card as typeof defaultState.card });
+    const el = await render();
+    expect(el.querySelector(".notch-frame")!.classList.contains("notch-frame--active")).toBe(true);
+  });
+
+  it("no modo escondido, 100% depois de aparecer com o mouse em cima, e só na pílula", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", restOpacity: 0.5 }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(200));
+    // Margem transparente: ainda em repouso.
+    await act(async () => pointer("pointermove", frame));
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+    await act(async () => pointer("pointermove", el.querySelector(".notch-hover")!));
+    expect(frame.classList.contains("notch-frame--active")).toBe(true);
+  });
+
+  it("Deslizar no topo: classe do efeito sem a da base", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "slide" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--slide")).toBe(true);
+    expect(frame.classList.contains("notch-frame--bottom")).toBe(false);
+  });
+
+  it("Nenhum: aparece sem duração de efeito", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "none" }), revealed: false });
+    const el = await render();
+    expect(document.documentElement.style.getPropertyValue("--notch-reveal-duration")).toBe("0ms");
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+  });
+});

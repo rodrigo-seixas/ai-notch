@@ -17,6 +17,8 @@ const api: SettingsApi = {
   setAutostart: (enabled) => invoke<SettingsView>("set_autostart", { enabled }),
   installUpdate: () => invoke<SettingsView>("install_update"),
   setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
+  setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),
+  setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
   onChanged: (apply) => {
     const unlisten = listen<SettingsView>(SETTINGS_CHANGED, (event) => apply(event.payload));
     return () => void unlisten.then((stop) => stop());

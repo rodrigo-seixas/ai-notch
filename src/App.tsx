@@ -65,6 +65,16 @@ function App() {
   const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
   // Modo escondido (spec 004): a máquina decide quando o notch aparece.
   const [phase, setPhase] = useState<Phase>("shown");
+  // Mouse dentro do notch: opacidade de 100% (FR-016).
+  const [pointerInside, setPointerInside] = useState(false);
+  // Janela escondida pela bandeja com o mouse em cima: volta ao repouso.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) setPointerInside(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const machine = useRef<RevealMachine | null>(null);
 
   useEffect(() => {
@@ -203,6 +213,11 @@ function App() {
 
   // Depois de aparecer, o mouse já está sobre a pílula e não há novo
   // `pointerenter`: o primeiro movimento arma o card.
+  // 100% só com o mouse sobre a pílula, não na margem transparente (FR-016).
+  const markInside = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "touch" && !pointerInside) setPointerInside(true);
+  };
+
   const onPillMove = () => {
     if (hoverMode && !concealed && !cardOpen && cardTimer.current === null) onPillEnter();
   };
@@ -211,6 +226,7 @@ function App() {
     // Depois de um toque o navegador manda `pointerleave`: não é saída, e o
     // card aberto por toque continua aberto (some pelo tempo do toque).
     if (hoverMode && event?.pointerType === "touch") return;
+    setPointerInside(false);
     if (hoverMode) {
       if (isConcealed(phase)) machine.current?.stripLeave();
       else machine.current?.leave();
@@ -262,6 +278,8 @@ function App() {
     // Na área transparente da janela ampliada (fora da pílula e do card):
     // fecha o card e devolve os cliques ao app de baixo.
     if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {
+      // A janela encolhe debaixo do cursor e o `pointerleave` pode não vir.
+      setPointerInside(false);
       void setCard(false);
       return;
     }
@@ -302,6 +320,8 @@ function App() {
     overEdge && !concealed ? "notch-frame--edge" : "",
     concealed ? "notch-frame--concealed" : "",
     state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
+    state.visibility.effect === "slide" ? "notch-frame--slide" : "",
+    (pointerInside || cardOpen) && !concealed ? "notch-frame--active" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -322,9 +342,15 @@ function App() {
       )}
       <div
         className="notch-hover"
-        onPointerEnter={onPillEnter}
+        onPointerEnter={(event) => {
+          markInside(event);
+          onPillEnter();
+        }}
         onPointerOver={onPillOver}
-        onPointerMove={onPillMove}
+        onPointerMove={(event) => {
+          markInside(event);
+          onPillMove();
+        }}
       >
         <Notch
           snapshots={snapshots}

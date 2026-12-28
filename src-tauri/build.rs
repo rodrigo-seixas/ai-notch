@@ -15,6 +15,8 @@ fn main() {
             "get_provider_snapshots",
             "set_revealed",
             "set_visibility_mode",
+            "set_effect",
+            "set_rest_opacity",
         ]),
     ))
     .expect("falha ao gerar o manifesto do app");
