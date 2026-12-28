@@ -77,9 +77,8 @@ pub struct ShapeOption {
     pub name: &'static str,
 }
 
-/// Formas na tela. A Gota entra no PR 2 da spec 006, quando o desenho dela
-/// estiver pronto (tasks.md, Fase 4).
-pub const SHAPES: [ShapeOption; 2] = [
+/// Formas na tela (spec 006, FR-002).
+pub const SHAPES: [ShapeOption; 3] = [
     ShapeOption {
         id: Shape::Pill,
         name: "Pílula",
@@ -87,6 +86,10 @@ pub const SHAPES: [ShapeOption; 2] = [
     ShapeOption {
         id: Shape::Card,
         name: "Cartão",
+    },
+    ShapeOption {
+        id: Shape::Drop,
+        name: "Gota",
     },
 ];
 
@@ -217,7 +220,6 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shortcut = rt.prefs.shortcut.clone();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
-        view.appearance.shapes = shape_options(chosen);
         view.appearance.shape_hint = chosen == Shape::Drop
             && rt.prefs.visibility.edge == Edge::Free
             && v.mode == Mode::Always;
@@ -330,23 +332,6 @@ pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> Setting
 pub fn set_effect<R: Runtime>(app: AppHandle<R>, effect: Effect) -> SettingsView {
     notch_window::update_visibility(&app, |v| v.effect = Some(effect));
     current_view(&app)
-}
-
-/// Formas da tela. Uma forma que veio do tema e ainda não está na lista
-/// (a Gota, até o PR 2) aparece no fim, para a escolhida ficar marcada.
-pub fn shape_options(chosen: Shape) -> Vec<ShapeOption> {
-    let mut list = SHAPES.to_vec();
-    if !list.iter().any(|o| o.id == chosen) {
-        list.push(ShapeOption {
-            id: chosen,
-            name: match chosen {
-                Shape::Pill => "Pílula",
-                Shape::Card => "Cartão",
-                Shape::Drop => "Gota",
-            },
-        });
-    }
-    list
 }
 
 /// Forma do notch (spec 006, FR-002): vale na hora, fecha o card de
@@ -607,12 +592,12 @@ mod tests {
         assert_eq!(json["shapeHint"], true);
         assert_eq!(
             json["shapes"],
-            serde_json::json!([{ "id": "pill", "name": "Pílula" }, { "id": "card", "name": "Cartão" }])
+            serde_json::json!([
+                { "id": "pill", "name": "Pílula" },
+                { "id": "card", "name": "Cartão" },
+                { "id": "drop", "name": "Gota" }
+            ])
         );
-        // Tema em Gota: a forma escolhida continua na lista.
-        let names: Vec<_> = shape_options(Shape::Drop).iter().map(|o| o.name).collect();
-        assert_eq!(names, ["Pílula", "Cartão", "Gota"]);
-        assert_eq!(shape_options(Shape::Card).len(), 2);
         // Sem escolha do usuário, a forma do tema.
         let mut theme = theme::default_theme();
         theme.shape = Shape::Card;

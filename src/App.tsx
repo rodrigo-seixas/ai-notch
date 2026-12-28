@@ -373,6 +373,16 @@ function App() {
       >
         <Notch
           shape={state.shape}
+          drop={
+            state.shape === "drop"
+              ? {
+                  width: state.pill.width,
+                  height: state.pill.height,
+                  shoulder: state.theme.shapes.drop.shoulderRadius * state.scale,
+                  edge: state.visibility.edge,
+                }
+              : undefined
+          }
           now={now}
           snapshots={snapshots}
           warningAt={state.theme.usage.warningAt}

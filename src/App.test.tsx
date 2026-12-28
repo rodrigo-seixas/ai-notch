@@ -488,6 +488,91 @@ describe("atalho de teclado no notch (spec 004b, história 2)", () => {
 describe("formas (spec 006)", () => {
   const cardState = { ...defaultState, shape: "card" as const, rows: 2 };
 
+  // Nas três formas, no modo escondido (FR-008): o traço centrado na forma,
+  // o efeito escolhido e o card abrindo por cima da forma revelada.
+  const shapes = ["pill", "card", "drop"] as const;
+  const effects = ["fade", "slide", "zoom", "blur"] as const;
+  const shapeCases = shapes.flatMap((shape) => effects.map((effect) => ({ shape, effect })));
+
+  it.each(shapeCases)("$shape com $effect: traço centrado, aparece e abre o card", async ({ shape, effect }) => {
+    const pill = shape === "drop" ? { x: 10, y: 10, width: 116, height: 40, radius: 0 } : defaultState.pill;
+    const hidden = {
+      ...hiddenState,
+      shape,
+      pill,
+      visibility: { ...hiddenState.visibility, effect },
+    };
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean; revealed?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hidden);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve({ ...hidden, revealed: !!args?.revealed });
+      if (cmd === "set_card_open")
+        return Promise.resolve(
+          args?.open
+            ? { ...hidden, revealed: true, card: openState.card as typeof defaultState.card }
+            : { ...hidden, revealed: true },
+        );
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains(`notch-frame--shape-${shape}`)).toBe(true);
+    expect(frame.classList.contains("notch-frame--concealed")).toBe(true);
+    expect(el.querySelector(".notch-strip")).not.toBeNull();
+    const style = document.documentElement.style;
+    const left = parseFloat(style.getPropertyValue("--notch-strip-left"));
+    const width = parseFloat(style.getPropertyValue("--notch-strip-width"));
+    expect(left + width / 2).toBeCloseTo(pill.x + pill.width / 2, 1);
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    expect(frame.classList.contains(`notch-frame--shape-${shape}`)).toBe(true);
+    expect(el.querySelector(shape === "pill" ? ".notch" : `.notch--${shape}`)).not.toBeNull();
+    if (shape === "drop") expect(el.querySelector(".notch__drop")).not.toBeNull();
+    await act(async () => pointer("pointerover", el.querySelector("[data-provider=claude]")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(cardCalls()).toContainEqual(["set_card_open", expect.objectContaining({ open: true })]);
+  });
+
+  it("trocar de forma no modo escondido mantém o notch escondido", async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hiddenState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    await act(async () =>
+      handlers.get("notch://state-changed")!({
+        payload: { ...hiddenState, shape: "drop", pill: { x: 10, y: 10, width: 116, height: 40, radius: 0 } },
+      }),
+    );
+    expect(frame.classList.contains("notch-frame--shape-drop")).toBe(true);
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    expect(frame.classList.contains("notch-frame--concealed")).toBe(true);
+    expect(el.querySelector(".notch-strip")).not.toBeNull();
+  });
+
+  it("Gota: fundo com a cor do tema, borda aberta do lado da tela e sombra do tema", async () => {
+    const dropState = { ...defaultState, shape: "drop" as const, pill: { x: 10, y: 10, width: 116, height: 40, radius: 0 } };
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "get_notch_state") return Promise.resolve(dropState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const paths = el.querySelectorAll(".notch__drop path");
+    expect(paths).toHaveLength(2);
+    expect(paths[0].getAttribute("d")).toMatch(/Z$/);
+    expect(paths[1].getAttribute("d")).not.toMatch(/Z/);
+    expect(document.documentElement.style.getPropertyValue("--notch-drop-shoulder")).toBe("10px");
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8");
+    expect(css).toMatch(/\.notch__drop-fill \{\s*fill: var\(--notch-bg\);/);
+    expect(css).toMatch(/\.notch__drop \{[^}]*filter: var\(--notch-drop-shadow\);/);
+  });
+
   it("o quadro leva a classe da forma e o Cartão desenha uma linha por IA", async () => {
     invoke.mockImplementation((cmd: string) => {
       if (cmd === "get_notch_state") return Promise.resolve(cardState);
