@@ -15,7 +15,7 @@ Nada a preparar: sem dependência nova (research.md R3).
 
 ## Fase 2: Base (bloqueia todas as histórias)
 
-- [ ] T001 Campos novos e padrões alterados da seção `visibility` em `src-tauri/src/theme.rs`, conforme [data-model.md](./data-model.md#temavisibility-campos-novos-e-padrões-alterados) → Tema.visibility.stripThickness, .stripLength, .stripBorderColor, .effect, .effectMs; atualizar `src-tauri/src/themes/padrao.json`; testes: tema da v0.6.0 sem os campos novos continua válido com os padrões, `stripLength: 0.1` e `stripThickness: 9` invalidam o tema, `stripBorderColor` inválida também invalida; os padrões 5 e 320 conferidos no `padrao.json`; fixture nova `tests/fixtures/themes/visibilidade-004b.json`
+- [x] T001 Campos novos e padrões alterados da seção `visibility` em `src-tauri/src/theme.rs`, conforme [data-model.md](./data-model.md#temavisibility-campos-novos-e-padrões-alterados) → Tema.visibility.stripThickness, .stripLength, .stripBorderColor, .effect, .effectMs; atualizar `src-tauri/src/themes/padrao.json`; testes: tema da v0.6.0 sem os campos novos continua válido com os padrões, `stripLength: 0.1` e `stripThickness: 9` invalidam o tema, `stripBorderColor` inválida também invalida; os padrões 5 e 320 conferidos no `padrao.json`; fixture nova `tests/fixtures/themes/visibilidade-004b.json`
 
 **Checkpoint**: tema e tipos prontos, sem mudança visível.
 
@@ -27,11 +27,16 @@ Nada a preparar: sem dependência nova (research.md R3).
 
 **Teste independente**: Cenário A do [quickstart](./quickstart.md).
 
-- [ ] T003 [US1] `strip_region` em `src-tauri/src/placement.rs` com `STRIP_REGION_PX = 8` e largura `stripLength × pílula`, centralizada (research.md R1); testes para topo e base em escala 1, 1,25, 1,5 e 2: nenhum ponto a 9 px físicos da borda ou além, nem fora da largura do traço, está na região (SC-003); tabela de casos (escala, largura, `stripLength`) em `tests/fixtures/strip-width-cases.json`, usada também pelo teste do T004, para a largura bater nos dois lados
-- [ ] T004 [P] [US1] `src/notch/themeToCss.ts`: `STRIP_REGION_PX = 8`, novas `--notch-strip-width` e `--notch-strip-border` ([theme-visibility-004b.md](./contracts/theme-visibility-004b.md)); teste em `src/notch/themeToCss.test.ts` com a tabela de `tests/fixtures/strip-width-cases.json`
-- [ ] T005 [US1] `src/notch/notch.css`: traço com largura `--notch-strip-width`, centralizado, borda interna de 1 px com `--notch-strip-border`; curva `cubic-bezier(0.4, 0, 0.2, 1)` no Fade (research.md R2); teste em `src/App.test.tsx`: o traço usa a largura e a borda do tema, e entrar e sair durante a transição só troca a classe (sem reiniciar a animação, FR-005)
-- [ ] T006 [US1] Subir a versão para 0.6.1; rodar `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm test`, `npm run test:node`, `npm run build` e `node scripts/check-version.mjs v0.6.1`
+- [x] T003 [US1] `strip_region` em `src-tauri/src/placement.rs` com `STRIP_REGION_PX = 8` e largura `stripLength × pílula`, centralizada (research.md R1); testes para topo e base em escala 1, 1,25, 1,5 e 2: nenhum ponto a 9 px físicos da borda ou além, nem fora da largura do traço, está na região (SC-003); tabela de casos (escala, largura, `stripLength`) em `tests/fixtures/strip-width-cases.json`, usada também pelo teste do T004, para a largura bater nos dois lados
+- [x] T004 [P] [US1] `src/notch/themeToCss.ts`: `STRIP_REGION_PX = 8`, novas `--notch-strip-width` e `--notch-strip-border` ([theme-visibility-004b.md](./contracts/theme-visibility-004b.md)); teste em `src/notch/themeToCss.test.ts` com a tabela de `tests/fixtures/strip-width-cases.json`
+- [x] T005 [US1] `src/notch/notch.css`: traço com largura `--notch-strip-width`, centralizado, borda interna de 1 px com `--notch-strip-border`; curva `cubic-bezier(0.4, 0, 0.2, 1)` no Fade (research.md R2); teste em `src/App.test.tsx`: o traço usa a largura e a borda do tema, e entrar e sair durante a transição só troca a classe (sem reiniciar a animação, FR-005)
+- [x] T006 [US1] Subir a versão para 0.6.1; rodar `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm test`, `npm run test:node`, `npm run build` e `node scripts/check-version.mjs v0.6.1`
 - [ ] T007 [US1] Validação do Rodrigo no Windows: Cenário A e medição
+
+**Notas da implementação (28/12/2026)**:
+- A largura do traço usa a mesma conta nos dois lados (`strip_region` no Rust e `stripBox` no frontend), conferida pela tabela `tests/fixtures/strip-width-cases.json` com arredondamento meio-para-cima.
+- A borda de destaque tem 1 px físico em qualquer DPI; os cantos do traço são arredondados em até 1 px.
+- A fixture de estado do frontend mantém `effectMs: 180` para os testes de tempo; o padrão real (320 ms) vem do tema.
 
 **Checkpoint**: PR 1 mesclado depois do Cenário A.
 

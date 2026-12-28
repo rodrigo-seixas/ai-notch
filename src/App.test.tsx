@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -317,5 +319,41 @@ describe("efeito e opacidade (spec 004, história 3)", () => {
     await act(async () => vi.advanceTimersByTime(150));
     await act(async () => vi.advanceTimersByTime(0));
     expect(frame.getAttribute("data-phase")).toBe("shown");
+  });
+});
+
+describe("traço e Fade (spec 004b, história 1)", () => {
+  it("o traço usa a largura e a borda do tema; o Fade é transição contínua (FR-005)", async () => {
+    const hidden = {
+      ...defaultState,
+      visibility: { ...defaultState.visibility, mode: "hover" as const, edge: "top" as const },
+      revealed: false,
+    };
+    invoke.mockImplementation((cmd: string, args?: { revealed?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hidden);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve({ ...hidden, revealed: !!args?.revealed });
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const root = document.documentElement.style;
+    expect(root.getPropertyValue("--notch-strip-width")).toBe("100px");
+    expect(root.getPropertyValue("--notch-strip-border")).toBe("#FFFFFF66");
+    const frame = el.querySelector(".notch-frame")!;
+    const notch = el.querySelector(".notch")!;
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(0));
+    expect(frame.classList.contains("notch-frame--concealed")).toBe(false);
+    // Sai e volta no meio do sumiço: o mesmo elemento só troca de classe,
+    // então a transição em CSS continua do ponto onde estava.
+    await act(async () => pointer("pointerout", frame));
+    await act(async () => vi.advanceTimersByTime(600));
+    await act(async () => pointer("pointermove", el.querySelector(".notch-hover")!));
+    expect(el.querySelector(".notch")).toBe(notch);
+    // A folha não usa @keyframes no notch, que recomeçariam do zero.
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8");
+    expect(css).not.toMatch(/@keyframes/);
+    expect(css).toContain("--notch-reveal-curve: cubic-bezier(0.4, 0, 0.2, 1)");
   });
 });

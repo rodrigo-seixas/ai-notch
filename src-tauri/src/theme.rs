@@ -53,7 +53,11 @@ pub enum Effect {
 #[serde(rename_all = "camelCase", default)]
 pub struct ThemeVisibility {
     pub strip_thickness: f64,
+    /// Fração da largura da pílula, centralizada (spec 004b, R1).
+    pub strip_length: f64,
     pub strip_color: String,
+    /// Borda interna de destaque do traço (spec 004b, R1).
+    pub strip_border_color: String,
     pub reveal_delay_ms: u32,
     pub hide_delay_ms: u32,
     pub snap_distance: f64,
@@ -64,13 +68,15 @@ pub struct ThemeVisibility {
 impl Default for ThemeVisibility {
     fn default() -> Self {
         ThemeVisibility {
-            strip_thickness: 3.0,
+            strip_thickness: 5.0,
+            strip_length: 0.5,
             strip_color: "#000000B3".to_string(),
+            strip_border_color: "#FFFFFF66".to_string(),
             reveal_delay_ms: 150,
             hide_delay_ms: 600,
             snap_distance: 24.0,
             effect: Effect::Fade,
-            effect_ms: 180,
+            effect_ms: 320,
         }
     }
 }
@@ -310,8 +316,13 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
 fn parse_visibility(value: serde_json::Value) -> Result<ThemeVisibility, ThemeError> {
     let v: ThemeVisibility = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
     check(
-        in_range(v.strip_thickness, 1.0, 6.0),
+        in_range(v.strip_thickness, 1.0, 8.0),
         "visibility.stripThickness",
+    )?;
+    check(in_range(v.strip_length, 0.2, 1.0), "visibility.stripLength")?;
+    check(
+        parse_color(&v.strip_border_color).is_some(),
+        "visibility.stripBorderColor",
     )?;
     check(
         parse_color(&v.strip_color).is_some(),
@@ -599,7 +610,42 @@ mod tests {
         assert_eq!(v.reveal_delay_ms, 200);
         assert_eq!(v.effect, Effect::Slide);
         assert_eq!(v.hide_delay_ms, 600);
-        assert_eq!(v.effect_ms, 180);
+        assert_eq!(v.effect_ms, 320);
+    }
+
+    #[test]
+    fn strip_fields_of_004b_have_defaults_and_ranges() {
+        // Tema da v0.6.0, sem os campos novos: vale o padrão.
+        let d = ThemeVisibility::default();
+        assert_eq!(
+            (d.strip_thickness, d.strip_length, d.effect_ms),
+            (5.0, 0.5, 320)
+        );
+        assert_eq!(d.strip_border_color, "#FFFFFF66");
+        // O padrao.json traz os mesmos valores.
+        assert_eq!(default_theme().visibility, d);
+        let theme = parse_and_validate(&fixture("visibilidade-004b.json")).unwrap();
+        assert_eq!(theme.visibility.strip_length, 0.4);
+        assert_eq!(theme.visibility.strip_thickness, 8.0);
+        assert_eq!(theme.visibility.strip_border_color, "#FFFFFF99");
+        let with = |field: &str, value: serde_json::Value| {
+            let mut v: serde_json::Value =
+                serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
+            v["visibility"][field] = value;
+            parse_and_validate(&v.to_string()).err()
+        };
+        assert_eq!(
+            with("stripLength", serde_json::json!(0.1)),
+            Some(ThemeError::Field("visibility.stripLength"))
+        );
+        assert_eq!(
+            with("stripThickness", serde_json::json!(9)),
+            Some(ThemeError::Field("visibility.stripThickness"))
+        );
+        assert_eq!(
+            with("stripBorderColor", serde_json::json!("branco")),
+            Some(ThemeError::Field("visibility.stripBorderColor"))
+        );
     }
 
     #[test]

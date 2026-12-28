@@ -112,7 +112,9 @@ impl NotchRuntime {
             reveal_delay_ms: theme.reveal_delay_ms,
             hide_delay_ms: theme.hide_delay_ms,
             strip_thickness: theme.strip_thickness,
+            strip_length: theme.strip_length,
             strip_color: theme.strip_color.clone(),
+            strip_border_color: theme.strip_border_color.clone(),
         }
     }
 
@@ -199,7 +201,9 @@ pub struct VisibilityState {
     pub reveal_delay_ms: u32,
     pub hide_delay_ms: u32,
     pub strip_thickness: f64,
+    pub strip_length: f64,
     pub strip_color: String,
+    pub strip_border_color: String,
 }
 
 #[tauri::command]
@@ -657,6 +661,7 @@ fn sync_region<R: Runtime>(app: &AppHandle<R>) {
             rt.revealed,
             rt.card.is_some(),
             rt.visibility().edge,
+            rt.loaded.theme.visibility.strip_length,
         )
     };
     window_region::apply(&window, region);
@@ -1043,7 +1048,7 @@ mod tests {
         let v = runtime.state().visibility;
         assert_eq!(v.mode, Mode::Always);
         assert_eq!(v.effect, Effect::Fade);
-        assert_eq!(v.effect_ms, 180);
+        assert_eq!(v.effect_ms, 320);
         assert_eq!(v.reveal_delay_ms, 150);
         assert_eq!(v.hide_delay_ms, 600);
         assert_eq!(v.rest_opacity, 1.0);

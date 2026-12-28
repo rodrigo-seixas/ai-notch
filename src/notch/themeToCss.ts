@@ -14,8 +14,15 @@ function fontFamily(family: string): string {
   return `"${clean}", "Segoe UI", sans-serif`;
 }
 
-/// Altura da região do traço, em px físicos (spec 004, research.md R3).
-export const STRIP_REGION_PX = 5;
+/// Altura da região do traço, em px físicos (spec 004b, research.md R1).
+export const STRIP_REGION_PX = 8;
+
+/// Traço centralizado com `stripLength` × a largura da pílula, a mesma conta
+/// do `strip_region` do Rust (tests/fixtures/strip-width-cases.json).
+export function stripBox(pillX: number, pillWidth: number, length: number) {
+  const width = pillWidth * length;
+  return { left: pillX + (pillWidth - width) / 2, width };
+}
 
 /// Duração do efeito: 0 com "Nenhum" ou com reduzir movimento (FR-014).
 export function revealDuration(state: NotchState, reducedMotion: boolean): number {
@@ -29,7 +36,8 @@ export function themeToCss(
   reducedMotion = false,
 ): NotchCssVars {
   const { theme, scale, pill, margin, card, visibility } = state;
-  // O traço desenhado nunca passa da região de 5 px físicos.
+  // O traço desenhado nunca passa da região de 8 px físicos.
+  const strip = stripBox(pill.x, pill.width, visibility.stripLength);
   const stripMax = STRIP_REGION_PX / (devicePixelRatio > 0 ? devicePixelRatio : 1);
   const usage = theme.usage;
   const shadow = theme.shadow
@@ -75,6 +83,12 @@ export function themeToCss(
     // Modo escondido (specs/004-visibilidade-notch/contracts/theme-visibility.md).
     "--notch-strip-thickness": px(Math.min(visibility.stripThickness * scale, stripMax)),
     "--notch-strip-color": visibility.stripColor,
+    "--notch-strip-left": px(strip.left),
+    "--notch-strip-width": px(strip.width),
+    "--notch-strip-border": visibility.stripBorderColor,
+    // Borda de 1 px físico, para ficar fina em qualquer DPI.
+    "--notch-strip-border-width": px(1 / (devicePixelRatio > 0 ? devicePixelRatio : 1)),
+    "--notch-strip-radius": px(Math.min(2, visibility.stripThickness * scale) / 2),
     "--notch-reveal-duration": `${revealDuration(state, reducedMotion)}ms`,
     "--card-x": px(card ? card.x : 0),
     "--card-y": px(card ? card.y : 0),

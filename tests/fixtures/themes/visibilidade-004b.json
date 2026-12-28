@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "id": "visibilidade-004b",
+  "name": "Visibilidade 004b",
+  "shape": "pill",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  },
+  "visibility": {
+    "stripThickness": 8,
+    "stripLength": 0.4,
+    "stripBorderColor": "#FFFFFF99"
+  }
+}

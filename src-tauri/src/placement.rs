@@ -391,9 +391,9 @@ pub fn keep_pill_center(
     (origin.0 as f64 + ox - nx, origin.1 as f64 + oy - ny)
 }
 
-/// Altura da região do traço, em px físicos em qualquer escala (spec 004,
-/// research.md R3): cliques a partir de 6 px da borda chegam ao app de baixo.
-pub const STRIP_REGION_PX: i32 = 5;
+/// Altura da região do traço, em px físicos em qualquer escala (spec 004b,
+/// research.md R1): cliques a partir de 9 px da borda chegam ao app de baixo.
+pub const STRIP_REGION_PX: i32 = 8;
 
 /// Retângulo em px físicos, relativo ao canto da janela.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -404,12 +404,16 @@ pub struct RegionRect {
     pub height: i32,
 }
 
-/// Região do traço: a largura da pílula e os 5 px físicos dela junto da
-/// borda (os primeiros no topo, os últimos na base).
-pub fn strip_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> RegionRect {
+/// Região do traço: `length` × a largura da pílula, centralizada, e os
+/// `STRIP_REGION_PX` físicos junto da borda (os primeiros no topo, os últimos
+/// na base). A mesma conta do `--notch-strip-width` do frontend
+/// (tests/fixtures/strip-width-cases.json).
+pub fn strip_region(layout: &Layout, monitor_scale: f64, edge: Edge, length: f64) -> RegionRect {
     let s = monitor_scale;
-    let x = (layout.pill.x * s).round() as i32;
-    let right = ((layout.pill.x + layout.pill.width) * s).round() as i32;
+    let center = (layout.pill.x + layout.pill.width / 2.0) * s;
+    let half = layout.pill.width * length / 2.0 * s;
+    let x = (center - half).round() as i32;
+    let right = (center + half).round() as i32;
     let y = match edge {
         Edge::Bottom => ((layout.pill.y + layout.pill.height) * s).round() as i32 - STRIP_REGION_PX,
         _ => (layout.pill.y * s).round() as i32,
@@ -444,11 +448,12 @@ pub fn region_for(
     revealed: bool,
     card_open: bool,
     edge: Edge,
+    strip_length: f64,
 ) -> Option<RegionRect> {
     if card_open {
         None
     } else if hover_mode && !revealed {
-        Some(strip_region(layout, monitor_scale, edge))
+        Some(strip_region(layout, monitor_scale, edge, strip_length))
     } else if layout.reserve_above > 0.0 {
         Some(pill_with_margin(layout, monitor_scale))
     } else {
@@ -920,21 +925,24 @@ mod tests {
     fn bottom_region_is_the_strip_at_the_bottom_or_the_pill_without_the_reserve() {
         let l = layout_for(&test_theme(), 1.0, Edge::Bottom);
         for s in [1.0, 1.5] {
-            let strip = strip_region(&l, s, Edge::Bottom);
+            let strip = strip_region(&l, s, Edge::Bottom, 1.0);
             let pill_bottom = ((l.pill.y + l.pill.height) * s).round() as i32;
             assert_eq!(strip.y + strip.height, pill_bottom, "escala {s}");
             assert_eq!(strip.height, STRIP_REGION_PX);
         }
         // À mostra (ou no modo sempre visível), a reserva não segura cliques.
-        let shown = region_for(&l, 1.0, false, true, false, Edge::Bottom).unwrap();
+        let shown = region_for(&l, 1.0, false, true, false, Edge::Bottom, 1.0).unwrap();
         assert_eq!(shown.y, (l.pill.y - l.margin) as i32);
         assert_eq!(shown.y + shown.height, l.window_size.height as i32);
         assert_eq!(
-            region_for(&l, 1.0, true, true, false, Edge::Bottom),
+            region_for(&l, 1.0, true, true, false, Edge::Bottom, 1.0),
             Some(shown)
         );
         // Card aberto: a janela inteira.
-        assert_eq!(region_for(&l, 1.0, true, true, true, Edge::Bottom), None);
+        assert_eq!(
+            region_for(&l, 1.0, true, true, true, Edge::Bottom, 1.0),
+            None
+        );
     }
 
     #[test]
@@ -962,10 +970,10 @@ mod tests {
     }
 
     #[test]
-    fn strip_region_is_five_physical_pixels_at_any_scale() {
+    fn strip_region_is_eight_physical_pixels_at_any_scale() {
         for s in [1.0, 1.25, 1.5, 2.0] {
             let l = base_layout();
-            let r = strip_region(&l, s, Edge::Top);
+            let r = strip_region(&l, s, Edge::Top, 1.0);
             assert_eq!(r.height, STRIP_REGION_PX, "escala {s}");
             assert_eq!(r.y, (l.margin * s).round() as i32);
             assert_eq!(r.x, (l.pill.x * s).round() as i32);
@@ -973,9 +981,35 @@ mod tests {
                 r.width,
                 ((l.pill.x + l.pill.width) * s).round() as i32 - r.x
             );
-            // SC-003: com a pílula no topo, a região acaba antes de 6 px
-            // físicos da borda.
-            assert!(r.height < 6, "escala {s}");
+            // SC-003 (spec 004b): com a pílula no topo, a região acaba antes
+            // de 9 px físicos da borda.
+            assert!(r.height < 9, "escala {s}");
+        }
+    }
+
+    #[test]
+    fn strip_width_follows_the_shared_table_and_stays_centered() {
+        let text = std::fs::read_to_string(
+            std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../tests/fixtures/strip-width-cases.json"),
+        )
+        .unwrap();
+        let table: serde_json::Value = serde_json::from_str(&text).unwrap();
+        for case in table["cases"].as_array().unwrap() {
+            let mut l = base_layout();
+            l.pill.x = case["pillX"].as_f64().unwrap();
+            l.pill.width = case["pillWidth"].as_f64().unwrap();
+            let s = case["scale"].as_f64().unwrap();
+            let len = case["stripLength"].as_f64().unwrap();
+            for edge in [Edge::Top, Edge::Bottom] {
+                let r = strip_region(&l, s, edge, len);
+                assert_eq!(r.x as i64, case["x"].as_i64().unwrap(), "{case}");
+                assert_eq!(r.width as i64, case["width"].as_i64().unwrap(), "{case}");
+                // Centralizado: as sobras dos dois lados diferem no máximo 1 px.
+                let left = r.x - (l.pill.x * s).round() as i32;
+                let right = ((l.pill.x + l.pill.width) * s).round() as i32 - (r.x + r.width);
+                assert!((left - right).abs() <= 1, "{case}");
+            }
         }
     }
 
@@ -983,19 +1017,22 @@ mod tests {
     fn region_is_the_strip_only_when_hidden() {
         let l = base_layout();
         assert_eq!(
-            region_for(&l, 1.0, true, false, false, Edge::Top),
-            Some(strip_region(&l, 1.0, Edge::Top))
+            region_for(&l, 1.0, true, false, false, Edge::Top, 1.0),
+            Some(strip_region(&l, 1.0, Edge::Top, 1.0))
         );
-        assert_eq!(region_for(&l, 1.0, true, true, false, Edge::Top), None);
-        assert_eq!(region_for(&l, 1.0, true, false, true, Edge::Top), None);
-        assert_eq!(region_for(&l, 1.0, false, false, false, Edge::Top), None);
+        assert_eq!(region_for(&l, 1.0, true, true, false, Edge::Top, 1.0), None);
+        assert_eq!(region_for(&l, 1.0, true, false, true, Edge::Top, 1.0), None);
+        assert_eq!(
+            region_for(&l, 1.0, false, false, false, Edge::Top, 1.0),
+            None
+        );
         // DPI mudado com o mesmo layout: x e largura em px físicos.
-        let at2 = region_for(&l, 2.0, true, false, false, Edge::Top).unwrap();
+        let at2 = region_for(&l, 2.0, true, false, false, Edge::Top, 1.0).unwrap();
         assert_eq!((at2.x, at2.width, at2.height), (20, 400, STRIP_REGION_PX));
         // Escala mudada: a região acompanha o novo tamanho.
         let big = layout(&test_theme(), 1.5);
         assert_eq!(
-            region_for(&big, 1.25, true, false, false, Edge::Top)
+            region_for(&big, 1.25, true, false, false, Edge::Top, 1.0)
                 .unwrap()
                 .width,
             375
