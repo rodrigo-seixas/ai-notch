@@ -17,9 +17,10 @@ use tauri::{
 
 use crate::placement::{self, CardRect, Layout, MonitorInfo, Pill, WindowSize};
 use crate::preferences::MonitorRect;
-use crate::preferences::{self, Preferences};
-use crate::theme::{self, LoadedTheme, Theme, ThemeWarning};
+use crate::preferences::{self, Edge, Mode, Preferences};
+use crate::theme::{self, Effect, LoadedTheme, Theme, ThemeWarning};
 use crate::tray;
+use crate::window_region;
 
 pub const NOTCH_LABEL: &str = "notch";
 pub const STATE_CHANGED_EVENT: &str = "notch://state-changed";
@@ -41,6 +42,8 @@ pub struct NotchRuntime {
     pub live_scale: Option<f64>,
     /// Card de detalhes aberto: a janela está ampliada (spec 003, research.md R5).
     pub card: Option<OpenCard>,
+    /// Modo escondido: o notch inteiro está à mostra (spec 004, research.md R4).
+    pub revealed: bool,
 }
 
 /// Janela ampliada para o card, com o canto de antes para voltar exatamente.
@@ -62,6 +65,34 @@ impl NotchRuntime {
 
     pub fn layout(&self) -> Layout {
         placement::layout(&self.loaded.theme, self.scale())
+    }
+
+    pub fn hover_mode(&self) -> bool {
+        self.prefs.visibility.mode == Mode::Hover
+    }
+
+    /// Visibilidade com a escolha do usuário valendo sobre o tema (FR-019).
+    pub fn visibility(&self) -> VisibilityState {
+        let theme = &self.loaded.theme.visibility;
+        let prefs = &self.prefs.visibility;
+        VisibilityState {
+            mode: prefs.mode,
+            // `hover` com `free` (arquivo editado à mão) vai para o topo, a única
+            // borda do MVP (research.md R7).
+            edge: match (prefs.mode, prefs.edge) {
+                (Mode::Hover, Edge::Free) => Edge::Top,
+                (_, edge) => edge,
+            },
+            effect: prefs.effect.unwrap_or(theme.effect),
+            effect_ms: theme.effect_ms,
+            rest_opacity: prefs
+                .rest_opacity
+                .unwrap_or_else(|| preferences::round_rest_opacity(self.loaded.theme.opacity)),
+            reveal_delay_ms: theme.reveal_delay_ms,
+            hide_delay_ms: theme.hide_delay_ms,
+            strip_thickness: theme.strip_thickness,
+            strip_color: theme.strip_color.clone(),
+        }
     }
 
     pub fn state(&self) -> NotchState {
@@ -86,6 +117,8 @@ impl NotchRuntime {
             pill,
             margin: layout.margin,
             card,
+            visibility: self.visibility(),
+            revealed: !self.hover_mode() || self.revealed,
         }
     }
 
@@ -115,6 +148,25 @@ pub struct NotchState {
     pub margin: f64,
     /// Card de detalhes aberto (spec 003, contracts/provider-snapshot.md).
     pub card: Option<CardRect>,
+    /// Spec 004 (contracts/appearance-ipc.md).
+    pub visibility: VisibilityState,
+    /// A região está aberta (notch inteiro). Sempre `true` fora do modo escondido.
+    pub revealed: bool,
+}
+
+/// Valores de visibilidade já resolvidos (data-model.md, Estado do notch).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VisibilityState {
+    pub mode: Mode,
+    pub edge: Edge,
+    pub effect: Effect,
+    pub effect_ms: u32,
+    pub rest_opacity: f64,
+    pub reveal_delay_ms: u32,
+    pub hide_delay_ms: u32,
+    pub strip_thickness: f64,
+    pub strip_color: String,
 }
 
 #[tauri::command]
@@ -143,6 +195,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         config_dir,
         live_scale: None,
         card: None,
+        revealed: false,
     }
 }
 
@@ -188,13 +241,14 @@ fn monitors<R: Runtime>(window: &WebviewWindow<R>) -> (Vec<MonitorInfo>, usize) 
 /// Cria a janela na posição salva (ou na padrão) e a mostra se a preferência
 /// `visible` estiver ligada (FR-001, FR-004, FR-008, FR-009).
 pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let (layout, saved, visible) = {
+    let (layout, saved, visible, hover) = {
         let runtime = app.state::<Mutex<NotchRuntime>>();
         let runtime = runtime.lock().unwrap();
         (
             runtime.layout(),
             runtime.prefs.position.clone(),
             runtime.prefs.visible,
+            runtime.hover_mode(),
         )
     };
     let size = layout.window_size;
@@ -214,8 +268,17 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
 
     let (list, primary) = monitors(&window);
     if let Some((x, y)) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) {
+        // No modo escondido o notch fica sempre encostado no topo (FR-010).
+        let (x, y) = if hover {
+            placement::settle_at_top((x, y), &layout, &list)
+                .map(|(o, _)| o)
+                .unwrap_or((x, y))
+        } else {
+            (x, y)
+        };
         window.set_position(PhysicalPosition::new(x, y))?;
     }
+    sync_region(app);
     let handle = app.clone();
     window.on_window_event(move |event| match event {
         WindowEvent::Moved(_) => schedule_settle(&handle),
@@ -239,6 +302,20 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
         return;
     };
     if visible {
+        // No modo escondido, mostrar pelo menu volta ao traço (research.md R1),
+        // sem card aberto.
+        let hover = app
+            .try_state::<Mutex<NotchRuntime>>()
+            .map(|rt| {
+                let mut rt = rt.lock().unwrap();
+                rt.revealed = false;
+                rt.hover_mode()
+            })
+            .unwrap_or(false);
+        if hover {
+            close_card(app);
+        }
+        sync_region(app);
         resume(&window);
         // A janela não é focável: mostrar não tira o foco do app em uso.
         let _ = window.show();
@@ -305,6 +382,7 @@ fn refit_to_monitor_scale<R: Runtime>(app: &AppHandle<R>) {
         state.window_size.width,
         state.window_size.height,
     ));
+    sync_region(app);
     let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
 }
 
@@ -350,26 +428,30 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let layout = {
+    let (layout, hover) = {
         let runtime = runtime.lock().unwrap();
         // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
         // card aberto, a janela ampliada não é a posição do notch.
         if runtime.live_scale.is_some() || runtime.card.is_some() {
             return;
         }
-        runtime.layout()
+        (runtime.layout(), runtime.hover_mode())
     };
     let Ok(origin) = window.outer_position() else {
         return;
     };
     let (list, _) = monitors(&window);
-    let Some((clamped, position)) =
+    let settled = if hover {
+        placement::settle_at_top((origin.x, origin.y), &layout, &list)
+    } else {
         placement::settle_after_move((origin.x, origin.y), &layout, &list)
-    else {
+    };
+    let Some((clamped, position)) = settled else {
         return;
     };
     if clamped != (origin.x, origin.y) {
         let _ = window.set_position(PhysicalPosition::new(clamped.0, clamped.1));
+        sync_region(app);
     }
     let mut runtime = runtime.lock().unwrap();
     let prefs = Preferences {
@@ -422,7 +504,13 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
     if commit {
         let (list, _) = monitors(&window);
         let rounded = (target.0.round() as i32, target.1.round() as i32);
-        if let Some((clamped, pos)) = placement::settle_after_move(rounded, &new_layout, &list) {
+        let hover = runtime.lock().unwrap().hover_mode();
+        let settled = if hover {
+            placement::settle_at_top(rounded, &new_layout, &list)
+        } else {
+            placement::settle_after_move(rounded, &new_layout, &list)
+        };
+        if let Some((clamped, pos)) = settled {
             target = (clamped.0 as f64, clamped.1 as f64);
             position = Some(pos);
         }
@@ -435,6 +523,7 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         target.0.round() as i32,
         target.1.round() as i32,
     ));
+    sync_region(app);
     if commit {
         let mut runtime = runtime.lock().unwrap();
         runtime.live_scale = None;
@@ -450,6 +539,86 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         tray::refresh(app);
     }
     scale
+}
+
+/// Recalcula e aplica a região da janela (spec 004, research.md R1). Chamada
+/// depois de toda mudança de tamanho ou posição e antes de mostrar.
+fn sync_region<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let region = {
+        let rt = runtime.lock().unwrap();
+        placement::region_for(
+            &rt.layout(),
+            window.scale_factor().unwrap_or(1.0),
+            rt.hover_mode(),
+            rt.revealed,
+            rt.card.is_some(),
+        )
+    };
+    window_region::apply(&window, region);
+}
+
+/// Modo escondido: abre a região inteira ou volta ao traço
+/// (contracts/appearance-ipc.md). Fora do modo escondido, não faz nada.
+#[tauri::command]
+pub fn set_revealed<R: Runtime>(app: AppHandle<R>, revealed: bool) -> NotchState {
+    let changed = {
+        let runtime = app.state::<Mutex<NotchRuntime>>();
+        let mut rt = runtime.lock().unwrap();
+        let changed = rt.hover_mode() && rt.revealed != revealed;
+        if changed {
+            rt.revealed = revealed;
+        }
+        changed
+    };
+    if changed {
+        if !revealed {
+            close_card(&app);
+        }
+        sync_region(&app);
+    }
+    app.state::<Mutex<NotchRuntime>>().lock().unwrap().state()
+}
+
+/// Preferências com o modo novo; `None` se o modo já é esse.
+fn prefs_for_mode(current: &Preferences, mode: Mode) -> Option<Preferences> {
+    if current.visibility.mode == mode {
+        return None;
+    }
+    let mut prefs = current.clone();
+    prefs.visibility.mode = mode;
+    if mode == Mode::Hover {
+        prefs.visibility.edge = Edge::Top;
+    }
+    Some(prefs)
+}
+
+/// Troca o modo de visibilidade e salva (FR-001, FR-018). Ao ligar o modo
+/// escondido, o notch encosta no topo (FR-010) e vira traço.
+pub fn set_visibility_mode<R: Runtime>(app: &AppHandle<R>, mode: Mode) {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return;
+    };
+    {
+        let mut rt = runtime.lock().unwrap();
+        let Some(prefs) = prefs_for_mode(&rt.prefs, mode) else {
+            return;
+        };
+        rt.update_prefs(prefs);
+        rt.revealed = false;
+    }
+    close_card(app);
+    if mode == Mode::Hover {
+        settle(app);
+    }
+    sync_region(app);
+    let state = runtime.lock().unwrap().state();
+    let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
 }
 
 /// Abre ou fecha o card de detalhes ampliando a janela em volta da pílula,
@@ -527,6 +696,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
     if moved {
         let _ = window.set_position(PhysicalPosition::new(placed.origin.0, placed.origin.1));
     }
+    sync_region(app);
 }
 
 /// Fecha o card e devolve a janela ao tamanho e ao canto de antes.
@@ -556,6 +726,7 @@ pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
             open.closed_origin.1,
         ));
     }
+    sync_region(app);
     request_low_memory(&window);
 }
 
@@ -669,6 +840,7 @@ mod tests {
             config_dir: Some(dir.clone()),
             live_scale: None,
             card: None,
+            revealed: false,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -695,6 +867,7 @@ mod tests {
             config_dir: None,
             live_scale: None,
             card: None,
+            revealed: false,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
@@ -708,5 +881,101 @@ mod tests {
         }
         assert_eq!(json["theme"]["showIcon"], true);
         assert_eq!(json["theme"]["cornerRadius"], 18.0);
+    }
+
+    fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {
+        let mut theme = theme::default_theme();
+        theme.opacity = opacity;
+        NotchRuntime {
+            loaded: LoadedTheme {
+                theme,
+                warnings: vec![],
+            },
+            prefs,
+            config_dir: None,
+            live_scale: None,
+            card: None,
+            revealed: false,
+        }
+    }
+
+    #[test]
+    fn visibility_comes_from_the_theme_unless_the_user_chose() {
+        let runtime = runtime_with(Preferences::default(), 1.0);
+        let v = runtime.state().visibility;
+        assert_eq!(v.mode, Mode::Always);
+        assert_eq!(v.effect, Effect::Fade);
+        assert_eq!(v.effect_ms, 180);
+        assert_eq!(v.reveal_delay_ms, 150);
+        assert_eq!(v.hide_delay_ms, 600);
+        assert_eq!(v.rest_opacity, 1.0);
+
+        let mut prefs = Preferences::default();
+        prefs.visibility.effect = Some(Effect::Slide);
+        prefs.visibility.rest_opacity = Some(0.6);
+        let v = runtime_with(prefs, 1.0).state().visibility;
+        assert_eq!(v.effect, Effect::Slide);
+        assert_eq!(v.rest_opacity, 0.6);
+    }
+
+    #[test]
+    fn theme_opacity_becomes_a_rest_opacity_step() {
+        assert_eq!(
+            runtime_with(Preferences::default(), 0.2)
+                .visibility()
+                .rest_opacity,
+            0.3
+        );
+        assert_eq!(
+            runtime_with(Preferences::default(), 0.85)
+                .visibility()
+                .rest_opacity,
+            0.9
+        );
+    }
+
+    #[test]
+    fn hover_mode_with_a_free_edge_goes_to_the_top() {
+        let mut prefs = Preferences::default();
+        prefs.visibility.mode = Mode::Hover;
+        prefs.visibility.edge = Edge::Free;
+        assert_eq!(runtime_with(prefs, 1.0).visibility().edge, Edge::Top);
+        // No modo sempre visível, solto continua solto.
+        assert_eq!(
+            runtime_with(Preferences::default(), 1.0).visibility().edge,
+            Edge::Free
+        );
+    }
+
+    #[test]
+    fn changing_the_mode_saves_it_and_hover_goes_to_the_top() {
+        let dir = std::env::temp_dir().join(format!("ainotch-mode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut runtime = runtime_with(Preferences::default(), 1.0);
+        runtime.config_dir = Some(dir.clone());
+        assert_eq!(prefs_for_mode(&runtime.prefs, Mode::Always), None);
+        let hover = prefs_for_mode(&runtime.prefs, Mode::Hover).unwrap();
+        assert_eq!(hover.visibility.mode, Mode::Hover);
+        assert_eq!(hover.visibility.edge, Edge::Top);
+        runtime.update_prefs(hover.clone());
+        assert_eq!(preferences::load(&dir).visibility, hover.visibility);
+        // Voltar a sempre visível mantém a borda onde o notch está.
+        let back = prefs_for_mode(&hover, Mode::Always).unwrap();
+        assert_eq!(back.visibility.edge, Edge::Top);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn revealed_is_always_true_outside_hover_mode() {
+        let mut runtime = runtime_with(Preferences::default(), 1.0);
+        assert!(runtime.state().revealed);
+        runtime.prefs.visibility.mode = Mode::Hover;
+        assert!(!runtime.state().revealed);
+        runtime.revealed = true;
+        assert!(runtime.state().revealed);
+        let json = serde_json::to_value(runtime.state()).unwrap();
+        assert_eq!(json["visibility"]["mode"], "hover");
+        assert_eq!(json["visibility"]["restOpacity"], 1.0);
+        assert_eq!(json["revealed"], true);
     }
 }

@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuild
 use crate::autostart;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
-use crate::preferences::{MAX_SCALE, MIN_SCALE};
+use crate::preferences::{Edge, MAX_SCALE, MIN_SCALE, Mode};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
 use crate::theme::ThemeWarning;
@@ -44,6 +44,14 @@ pub struct SettingsView {
     /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
     /// tela (spec 003, FR-017; spec 005, FR-016).
     pub providers: Vec<ProviderSnapshot>,
+    /// Seção "Aparência" (spec 004, contracts/appearance-ipc.md).
+    pub appearance: AppearanceView,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
+pub struct AppearanceView {
+    pub mode: Mode,
+    pub edge: Edge,
 }
 
 /// Texto dos avisos de tema, agora na tela (antes itens 2a e 2b do menu).
@@ -84,6 +92,7 @@ pub fn build_view(
             enabled: u.enabled,
         }),
         providers: Vec::new(),
+        appearance: AppearanceView::default(),
     }
 }
 
@@ -104,6 +113,13 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         update,
     );
     view.providers = providers::current_snapshots(app);
+    if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
+        let v = rt.lock().unwrap().prefs.visibility;
+        view.appearance = AppearanceView {
+            mode: v.mode,
+            edge: v.edge,
+        };
+    }
     view
 }
 
@@ -178,6 +194,13 @@ pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsVi
     if autostart::is_enabled(&app) != enabled {
         autostart::toggle(&app);
     }
+    current_view(&app)
+}
+
+/// Modo "Sempre visível" ou "Escondido, aparece ao passar o mouse" (FR-001).
+#[tauri::command]
+pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> SettingsView {
+    notch_window::set_visibility_mode(&app, mode);
     current_view(&app)
 }
 
@@ -258,8 +281,24 @@ mod tests {
             "autostart",
             "warnings",
             "update",
+            "appearance",
         ] {
             assert!(json.get(key).is_some(), "falta {key}");
         }
+        assert_eq!(json["appearance"]["mode"], "always");
+        assert_eq!(json["appearance"]["edge"], "free");
+    }
+
+    #[test]
+    fn visibility_mode_is_read_from_the_contract_names() {
+        assert_eq!(
+            serde_json::from_str::<Mode>("\"hover\"").unwrap(),
+            Mode::Hover
+        );
+        assert_eq!(
+            serde_json::from_str::<Mode>("\"always\"").unwrap(),
+            Mode::Always
+        );
+        assert!(serde_json::from_str::<Mode>("\"zoom\"").is_err());
     }
 }

@@ -62,6 +62,30 @@ body,
   position: absolute;
   left: var(--notch-x);
   top: var(--notch-y);
+  transition: opacity var(--notch-reveal-duration) ease;
+}
+
+/* Modo escondido (spec 004): só o traço na borda; o resto da janela está
+   fora da região e não segura cliques (research.md R1). */
+.notch-strip {
+  position: absolute;
+  left: var(--notch-x);
+  top: var(--notch-y);
+  width: var(--notch-width);
+  height: var(--notch-strip-thickness);
+  background: var(--notch-strip-color);
+  pointer-events: none;
+}
+
+.notch-frame--concealed .notch {
+  opacity: 0;
+}
+
+/* Efeitos de animação desligados no Windows (FR-014). */
+@media (prefers-reduced-motion: reduce) {
+  .notch {
+    transition: none;
+  }
 }
 
 /* Anel de consumo (contracts/theme-usage.md). */

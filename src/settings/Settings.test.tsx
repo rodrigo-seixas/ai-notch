@@ -18,6 +18,7 @@ const base: SettingsView = {
   warnings: [],
   update: null,
   providers: [],
+  appearance: { mode: "always", edge: "free" },
 };
 
 function fakeApi(view: SettingsView = base) {
@@ -28,6 +29,10 @@ function fakeApi(view: SettingsView = base) {
     changeSize: vi.fn(async () => ({ ...view, scalePercent: 110, isDefaultSize: false })),
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     installUpdate: vi.fn(async () => view),
+    setVisibilityMode: vi.fn(async (mode: "always" | "hover") => ({
+      ...view,
+      appearance: { mode, edge: mode === "hover" ? ("top" as const) : view.appearance.edge },
+    })),
     onChanged: (apply) => {
       listener = apply;
       return () => (listener = null);
@@ -49,6 +54,27 @@ const button = (el: HTMLElement, text: string) =>
   )!;
 
 describe("tela de Configurações", () => {
+  it("seção Aparência: escolhe o modo escondido e mostra a escolha salva (spec 004)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="visibility-mode"]')];
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual([
+      "Sempre visível",
+      "Escondido, aparece ao passar o mouse",
+    ]);
+    expect(radios[0].checked).toBe(true);
+    expect(el.querySelector("fieldset legend")!.textContent).toBe("Modo");
+    await act(async () => radios[1].click());
+    expect(api.setVisibilityMode).toHaveBeenCalledWith("hover");
+    expect(radios[1].checked).toBe(true);
+  });
+
+  it("abre já com o modo escondido quando ele foi salvo (FR-018)", async () => {
+    const el = await render(fakeApi({ ...base, appearance: { mode: "hover", edge: "top" } }).api);
+    const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="visibility-mode"]')];
+    expect(radios[1].checked).toBe(true);
+  });
+
   it("mostra versão, tamanho e as opções do estado", async () => {
     const el = await render(fakeApi().api);
     expect(el.textContent).toContain("AI Notch v0.2.0");

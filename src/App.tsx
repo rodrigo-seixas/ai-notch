@@ -15,12 +15,36 @@ import {
   type ProviderSnapshot,
 } from "./notch/provider";
 import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
-import { applyCssVars, themeToCss } from "./notch/themeToCss";
+import { applyCssVars, revealDuration, themeToCss } from "./notch/themeToCss";
+import { RevealMachine, browserTimers, type Phase, type RevealConfig } from "./notch/reveal";
 import type { NotchState } from "./notch/types";
 
 const STATE_CHANGED = "notch://state-changed";
 /// Espera antes de abrir o card, para não abrir de passagem (research.md R5).
 export const CARD_DELAY_MS = 150;
+
+/// Reduzir movimento do Windows (Efeitos de animação desligados), FR-014.
+function prefersReducedMotion(): boolean {
+  return typeof window.matchMedia === "function"
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
+}
+
+/// Estilo do notch a cada passo do modo escondido (research.md R4).
+export function isConcealed(phase: Phase): boolean {
+  return phase === "hidden" || phase === "arming" || phase === "hiding";
+}
+
+function revealConfig(state: NotchState): RevealConfig {
+  return {
+    revealDelayMs: state.visibility.revealDelayMs,
+    hideDelayMs: state.visibility.hideDelayMs,
+    effectMs: revealDuration(state, prefersReducedMotion()),
+  };
+}
+
+const css = (state: NotchState) =>
+  themeToCss(state, window.devicePixelRatio || 1, prefersReducedMotion());
 
 interface Press {
   x: number;
@@ -39,11 +63,38 @@ function App() {
   const cardRef = useRef<HTMLElement | null>(null);
   const cardTimer = useRef<number | null>(null);
   const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
+  // Modo escondido (spec 004): a máquina decide quando o notch aparece.
+  const [phase, setPhase] = useState<Phase>("shown");
+  const machine = useRef<RevealMachine | null>(null);
 
   useEffect(() => {
     const apply = (next: NotchState) => {
-      applyCssVars(themeToCss(next));
+      applyCssVars(css(next));
       setState(next);
+      syncMachine(next);
+    };
+    const syncMachine = (next: NotchState) => {
+      if (next.visibility.mode !== "hover") {
+        machine.current?.dispose();
+        machine.current = null;
+        setPhase("shown");
+        return;
+      }
+      if (!machine.current) {
+        machine.current = new RevealMachine(revealConfig(next), browserTimers, setPhase, (revealed) =>
+          invoke<NotchState>("set_revealed", { revealed }).then((answer) => {
+            applyCssVars(css(answer));
+            setState(answer);
+          }),
+        );
+        setPhase(machine.current.phase);
+        // Região aberta de uma página anterior (recarregada): volta ao traço.
+        if (next.revealed) machine.current.reset();
+      } else {
+        machine.current.configure(revealConfig(next));
+        // O Rust voltou ao traço por fora (notch mostrado de novo pelo menu).
+        if (!next.revealed && !isConcealed(machine.current.phase)) machine.current.reset();
+      }
     };
     invoke<NotchState>("get_notch_state")
       .then(apply)
@@ -64,10 +115,20 @@ function App() {
     return () => {
       void unlisten.then((stop) => stop());
       void unlistenProvider.then((stop) => stop());
+      machine.current?.dispose();
     };
   }, []);
 
   const cardOpen = state?.card != null;
+  const hoverMode = state?.visibility.mode === "hover";
+  const concealed = hoverMode && isConcealed(phase);
+  const concealedRef = useRef(false);
+  concealedRef.current = concealed;
+
+  // Card aberto segura o notch à mostra (FR-005).
+  useEffect(() => {
+    machine.current?.setHold(cardOpen);
+  }, [cardOpen]);
 
   // Conteúdo novo com o card aberto (por exemplo, de erro para quatro
   // janelas): mede de novo e ajusta a janela, para o card não sair cortado.
@@ -114,7 +175,7 @@ function App() {
     const height = cardRef.current?.offsetHeight ?? 0;
     return invoke<NotchState>("set_card_open", { open, height })
       .then((next) => {
-        applyCssVars(themeToCss(next));
+        applyCssVars(css(next));
         setState(next);
         // Perto da borda da tela o card pode ficar mais estreito e mais alto:
         // mede de novo e ajusta a janela uma vez.
@@ -129,23 +190,43 @@ function App() {
 
   // Mouse parado na pílula: abre o card depois de um instante (FR-013).
   const onPillEnter = () => {
-    if (cardOpen || press.current || resize.current) return;
+    if (cardOpen || press.current || resize.current || concealed) return;
     cancelCardTimer();
     cardTimer.current = window.setTimeout(() => {
       cardTimer.current = null;
-      if (press.current || resize.current) return;
+      // O card nunca abre com o notch escondido.
+      if (press.current || resize.current || concealedRef.current) return;
       setNow(Date.now());
       void setCard(true);
     }, CARD_DELAY_MS);
   };
 
-  const onFrameLeave = () => {
+  // Depois de aparecer, o mouse já está sobre a pílula e não há novo
+  // `pointerenter`: o primeiro movimento arma o card.
+  const onPillMove = () => {
+    if (hoverMode && !concealed && !cardOpen && cardTimer.current === null) onPillEnter();
+  };
+
+  const onFrameLeave = (event?: PointerEvent<HTMLDivElement>) => {
+    // Depois de um toque o navegador manda `pointerleave`: não é saída, e o
+    // card aberto por toque continua aberto (some pelo tempo do toque).
+    if (hoverMode && event?.pointerType === "touch") return;
+    if (hoverMode) {
+      if (isConcealed(phase)) machine.current?.stripLeave();
+      else machine.current?.leave();
+    }
     setOverEdge(false);
     cancelCardTimer();
     if (cardOpen) void setCard(false);
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (hoverMode && (event.pointerType === "touch" || event.pointerType === "pen")) {
+      if (concealed) machine.current?.stripTouch();
+      else machine.current?.touchActivity();
+    }
+    // O traço não é arrastável: para mover, chame o notch antes (caso de borda).
+    if (concealed) return;
     if (event.button !== 0) return;
     // Não abre o card no meio de um aperto; se ele já estiver aberto, fecha
     // quando o arraste ou o redimensionar começar.
@@ -171,6 +252,13 @@ function App() {
   };
 
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (concealed) {
+      // Sobre o traço: cada movimento recomeça a espera (research.md R4).
+      if (event.pointerType !== "touch" && phase !== "hiding") machine.current?.stripMove();
+      else if (phase === "hiding") machine.current?.enter();
+      return;
+    }
+    if (hoverMode && event.pointerType !== "touch") machine.current?.enter();
     // Na área transparente da janela ampliada (fora da pílula e do card):
     // fecha o card e devolve os cliques ao app de baixo.
     if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {
@@ -209,9 +297,18 @@ function App() {
     }
   };
 
+  const frameClass = [
+    "notch-frame",
+    overEdge && !concealed ? "notch-frame--edge" : "",
+    concealed ? "notch-frame--concealed" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <div
-      className={overEdge ? "notch-frame notch-frame--edge" : "notch-frame"}
+      className={frameClass}
+      data-phase={hoverMode ? phase : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finish}
@@ -219,7 +316,15 @@ function App() {
       onLostPointerCapture={finish}
       onPointerLeave={onFrameLeave}
     >
-      <div className="notch-hover" onPointerEnter={onPillEnter} onPointerOver={onPillOver}>
+      {hoverMode && (phase === "hidden" || phase === "arming") && (
+        <div className="notch-strip" aria-hidden="true" />
+      )}
+      <div
+        className="notch-hover"
+        onPointerEnter={onPillEnter}
+        onPointerOver={onPillOver}
+        onPointerMove={onPillMove}
+      >
         <Notch
           snapshots={snapshots}
           warningAt={state.theme.usage.warningAt}

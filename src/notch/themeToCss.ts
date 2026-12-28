@@ -14,8 +14,23 @@ function fontFamily(family: string): string {
   return `"${clean}", "Segoe UI", sans-serif`;
 }
 
-export function themeToCss(state: NotchState): NotchCssVars {
-  const { theme, scale, pill, margin, card } = state;
+/// Altura da região do traço, em px físicos (spec 004, research.md R3).
+export const STRIP_REGION_PX = 5;
+
+/// Duração do efeito: 0 com "Nenhum" ou com reduzir movimento (FR-014).
+export function revealDuration(state: NotchState, reducedMotion: boolean): number {
+  const v = state.visibility;
+  return reducedMotion || v.effect === "none" ? 0 : v.effectMs;
+}
+
+export function themeToCss(
+  state: NotchState,
+  devicePixelRatio = 1,
+  reducedMotion = false,
+): NotchCssVars {
+  const { theme, scale, pill, margin, card, visibility } = state;
+  // O traço desenhado nunca passa da região de 5 px físicos.
+  const stripMax = STRIP_REGION_PX / (devicePixelRatio > 0 ? devicePixelRatio : 1);
   const usage = theme.usage;
   const shadow = theme.shadow
     ? `${px(theme.shadow.x)} ${px(theme.shadow.y)} ${px(theme.shadow.blur)} ${theme.shadow.color}`
@@ -55,6 +70,10 @@ export function themeToCss(state: NotchState): NotchCssVars {
     "--card-radius": px(usage.card.cornerRadius * scale),
     "--card-font-size": px(Math.round(theme.font.size * scale * 0.92)),
     "--card-padding": px(Math.round(12 * scale)),
+    // Modo escondido (specs/004-visibilidade-notch/contracts/theme-visibility.md).
+    "--notch-strip-thickness": px(Math.min(visibility.stripThickness * scale, stripMax)),
+    "--notch-strip-color": visibility.stripColor,
+    "--notch-reveal-duration": `${revealDuration(state, reducedMotion)}ms`,
     "--card-x": px(card ? card.x : 0),
     "--card-y": px(card ? card.y : 0),
   };

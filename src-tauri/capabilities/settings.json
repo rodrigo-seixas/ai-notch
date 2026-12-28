@@ -13,6 +13,7 @@
     "allow-change-size",
     "allow-set-autostart",
     "allow-install-update",
+    "allow-set-visibility-mode",
     "allow-get-provider-snapshots"
   ]
 }

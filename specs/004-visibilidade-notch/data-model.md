@@ -33,7 +33,6 @@ Tema sem a seção usa os padrões. Valor fora da faixa torna o tema inválido, 
 |---|---|---|
 | `visibility` | `{ mode, edge, effect, effectMs, restOpacity, revealDelayMs, hideDelayMs, strip: { thickness, color } }` | valores já resolvidos (preferência sobre tema); `restOpacity` = `theme.opacity` arredondada a 0,1 e limitada a 0,3–1,0 quando não há escolha |
 | `revealed` | booleano | a região está aberta (notch inteiro) |
-| `strip` | `{ x, y, width, height }` (px lógicos na janela) | onde desenhar o traço e a área de hover |
 
 ## Layout (spec 002) ganha
 

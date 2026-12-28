@@ -211,15 +211,78 @@ pub fn settle_after_move(
     let m = &monitors[index];
     let (win_w, win_h) = physical_window_size(layout, m.scale);
     let clamped = clamp_origin((center.0 - win_w / 2.0, center.1 - win_h / 2.0), layout, m);
-    let cx = clamped.0 as f64 + win_w / 2.0;
-    let cy = clamped.1 as f64 + win_h / 2.0;
-    let position = Position {
+    Some((clamped, position_for(clamped, layout, m)))
+}
+
+/// Posição a salvar: centro da janela como fração da área útil.
+fn position_for(origin: (i32, i32), layout: &Layout, m: &MonitorInfo) -> Position {
+    let (win_w, win_h) = physical_window_size(layout, m.scale);
+    let cx = origin.0 as f64 + win_w / 2.0;
+    let cy = origin.1 as f64 + win_h / 2.0;
+    Position {
         monitor_name: m.name.clone(),
         monitor_rect: m.rect,
         fx: ((cx - m.work.x as f64) / m.work.width.max(1) as f64).clamp(0.0, 1.0),
         fy: ((cy - m.work.y as f64) / m.work.height.max(1) as f64).clamp(0.0, 1.0),
-    };
-    Some((clamped, position))
+    }
+}
+
+/// Como `settle_after_move`, mas encosta a pílula no topo da área útil do
+/// monitor onde ela ficou (spec 004, modo escondido; FR-010, FR-011). A margem
+/// transparente acima da pílula fica para fora da área útil.
+pub fn settle_at_top(
+    origin: (i32, i32),
+    layout: &Layout,
+    monitors: &[MonitorInfo],
+) -> Option<((i32, i32), Position)> {
+    let (clamped, position) = settle_after_move(origin, layout, monitors)?;
+    let m = monitors.iter().find(|m| m.rect == position.monitor_rect)?;
+    let y = (m.work.y as f64 - layout.margin * m.scale).round() as i32;
+    let top = (clamped.0, y);
+    Some((top, position_for(top, layout, m)))
+}
+
+/// Altura da região do traço, em px físicos em qualquer escala (spec 004,
+/// research.md R3): cliques a partir de 6 px da borda chegam ao app de baixo.
+pub const STRIP_REGION_PX: i32 = 5;
+
+/// Retângulo em px físicos, relativo ao canto da janela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RegionRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: i32,
+    pub height: i32,
+}
+
+/// Região do traço com o notch encostado no topo: a largura da pílula e os
+/// primeiros 5 px físicos dela.
+pub fn strip_region(layout: &Layout, monitor_scale: f64) -> RegionRect {
+    let s = monitor_scale;
+    let x = (layout.pill.x * s).round() as i32;
+    let right = ((layout.pill.x + layout.pill.width) * s).round() as i32;
+    RegionRect {
+        x,
+        y: (layout.pill.y * s).round() as i32,
+        width: right - x,
+        height: STRIP_REGION_PX,
+    }
+}
+
+/// Região da janela (spec 004, research.md R1): só o traço com o notch
+/// escondido; `None` (a janela inteira) no resto.
+pub fn region_for(
+    layout: &Layout,
+    monitor_scale: f64,
+    hover_mode: bool,
+    revealed: bool,
+    card_open: bool,
+) -> Option<RegionRect> {
+    if hover_mode && !revealed && !card_open {
+        Some(strip_region(layout, monitor_scale))
+    } else {
+        None
+    }
 }
 
 /// Escala do notch dentro de 50% a 200%, arredondada a 0,01 (FR-010).
@@ -507,6 +570,68 @@ mod tests {
         // Centro em 25% da largura nova: x = 320; janela 220 → canto 210.
         let (x, y) = decide_origin(Some(&p), &ms, 0, &base_layout()).unwrap();
         assert_eq!((x, y), (210, 308));
+    }
+
+    #[test]
+    fn hidden_mode_snaps_the_pill_to_the_top_of_the_work_area() {
+        let ms = monitors();
+        let l = base_layout();
+        // Solto no meio da tela principal: x fica, a pílula encosta no topo.
+        let ((x, y), pos) = settle_at_top((500, 400), &l, &ms).unwrap();
+        assert_eq!(x, 500);
+        assert_eq!(y + 10, ms[0].work.y);
+        // Reabrir com a posição salva volta ao mesmo lugar.
+        assert_eq!(decide_origin(Some(&pos), &ms, 0, &l), Some((x, y)));
+        // No monitor a 150%, a margem conta em px físicos.
+        let ((_, y2), _) = settle_at_top((2500, 600), &l, &ms).unwrap();
+        assert_eq!(y2, -15);
+    }
+
+    #[test]
+    fn hidden_mode_respects_a_taskbar_at_the_top() {
+        let mut ms = monitors();
+        ms[0].work = rect(0, 48, 1920, 1032);
+        let ((_, y), _) = settle_at_top((500, 400), &base_layout(), &ms).unwrap();
+        assert_eq!(y + 10, 48);
+    }
+
+    #[test]
+    fn strip_region_is_five_physical_pixels_at_any_scale() {
+        for s in [1.0, 1.25, 1.5, 2.0] {
+            let l = base_layout();
+            let r = strip_region(&l, s);
+            assert_eq!(r.height, STRIP_REGION_PX, "escala {s}");
+            assert_eq!(r.y, (l.margin * s).round() as i32);
+            assert_eq!(r.x, (l.pill.x * s).round() as i32);
+            assert_eq!(
+                r.width,
+                ((l.pill.x + l.pill.width) * s).round() as i32 - r.x
+            );
+            // SC-003: com a pílula no topo, a região acaba antes de 6 px
+            // físicos da borda.
+            assert!(r.height < 6, "escala {s}");
+        }
+    }
+
+    #[test]
+    fn region_is_the_strip_only_when_hidden() {
+        let l = base_layout();
+        assert_eq!(
+            region_for(&l, 1.0, true, false, false),
+            Some(strip_region(&l, 1.0))
+        );
+        assert_eq!(region_for(&l, 1.0, true, true, false), None);
+        assert_eq!(region_for(&l, 1.0, true, false, true), None);
+        assert_eq!(region_for(&l, 1.0, false, false, false), None);
+        // DPI mudado com o mesmo layout: x e largura em px físicos.
+        let at2 = region_for(&l, 2.0, true, false, false).unwrap();
+        assert_eq!((at2.x, at2.width, at2.height), (20, 400, STRIP_REGION_PX));
+        // Escala mudada: a região acompanha o novo tamanho.
+        let big = layout(&default_theme(), 1.5);
+        assert_eq!(
+            region_for(&big, 1.25, true, false, false).unwrap().width,
+            375
+        );
     }
 
     #[test]

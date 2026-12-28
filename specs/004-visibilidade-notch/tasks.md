@@ -9,19 +9,19 @@
 
 ## Fase 1: Preparação
 
-- [ ] T001 Adicionar o recurso `Win32_Graphics_Gdi` ao `windows-sys` em `src-tauri/Cargo.toml` e conferir que `cargo clippy --all-targets -- -D warnings` continua limpo
+- [x] T001 Adicionar o recurso `Win32_Graphics_Gdi` ao `windows-sys` em `src-tauri/Cargo.toml` e conferir que `cargo clippy --all-targets -- -D warnings` continua limpo
 
 ---
 
 ## Fase 2: Base (bloqueia todas as histórias)
 
-- [ ] T002 [P] Seção `visibility` do tema com padrões e faixas em `src-tauri/src/theme.rs` (campos `stripThickness`, `stripColor`, `revealDelayMs`, `hideDelayMs`, `snapDistance`, `effect`, `effectMs`, conforme [data-model.md](./data-model.md#seção-visibility-do-tema-opcional) → Tema.visibility.*); tema sem a seção usa os padrões; fora da faixa = tema inválido; testes com `tests/fixtures/themes/visibilidade-valida.json` e `visibilidade-fora-da-faixa.json`
-- [ ] T003 [P] `Visibility` nas preferências em `src-tauri/src/preferences.rs` (Preferências.visibility.mode, .edge, .effect, .restOpacity, conforme [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)); preferências sem o campo valem como padrão; leitura tolerante campo a campo; `restOpacity` arredondada a 0,1 e limitada a 0,3–1,0; testes: `preferences.json` da versão 0.4.1, valor desconhecido (`effect: "zoom"`, `edge: "left"`, `restOpacity: "x"`) não zera posição, tema e escala
-- [ ] T004 Geometria pura em `src-tauri/src/placement.rs`: `strip_rect` (traço encostado na borda, largura da pílula, região de 5 px físicos, research.md R3) e `region_for(layout, revealed, card)` (retângulos em px físicos, ou nula quando é a janela inteira); testes para topo e base em escala 1, 1,25, 1,5 e 2, incluindo o SC-003 (nenhum ponto a 6 px físicos da borda ou além está na região escondida) e o traço desenhado nunca maior que a região
-- [ ] T005 Módulo `src-tauri/src/window_region.rs`: `apply(window, rects)` com `CreateRectRgn`/`CombineRgn`/`SetWindowRgn` no Windows (região nula para a janela inteira; sem `DeleteObject` depois da chamada, a região passa a ser do sistema) e função vazia fora dele; registrar em `src-tauri/src/lib.rs`
-- [ ] T005b `sync_region` em `src-tauri/src/notch_window.rs`, chamada depois de todo `set_size`/`set_position` (`open_card`, `close_card`, `apply_scale`, `refit_to_monitor_scale`, `settle`, `apply_visibility`, segunda instância) e antes do `show()` (research.md R1); teste de `region_for` para cada caminho (card aberto no topo, escala mudada, DPI mudado)
-- [ ] T006 `NotchState` ganha `visibility`, `revealed` e `strip` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md) e [data-model.md](./data-model.md#estado-do-notch-notchstate-spec-002-ganha)) em `src-tauri/src/notch_window.rs`, e o tipo equivalente em `src/notch/types.ts`; valores resolvidos (preferência sobre tema, FR-019); `restOpacity` padrão = `theme.opacity` arredondada e limitada (research.md R8); testes de resolução, incluindo tema com opacidade 0,2 e 0,85 e `hover` com `edge: "free"`
-- [ ] T007 [P] Variáveis CSS novas (`--notch-strip-thickness`, `--notch-strip-color`, `--notch-reveal-duration`, `--notch-rest-opacity`) em `src/notch/themeToCss.ts`, conforme [theme-visibility.md](./contracts/theme-visibility.md); teste em `src/notch/themeToCss.test.ts`
+- [x] T002 [P] Seção `visibility` do tema com padrões e faixas em `src-tauri/src/theme.rs` (campos `stripThickness`, `stripColor`, `revealDelayMs`, `hideDelayMs`, `snapDistance`, `effect`, `effectMs`, conforme [data-model.md](./data-model.md#seção-visibility-do-tema-opcional) → Tema.visibility.*); tema sem a seção usa os padrões; fora da faixa = tema inválido; testes com `tests/fixtures/themes/visibilidade-valida.json` e `visibilidade-fora-da-faixa.json`
+- [x] T003 [P] `Visibility` nas preferências em `src-tauri/src/preferences.rs` (Preferências.visibility.mode, .edge, .effect, .restOpacity, conforme [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)); preferências sem o campo valem como padrão; leitura tolerante campo a campo; `restOpacity` arredondada a 0,1 e limitada a 0,3–1,0; testes: `preferences.json` da versão 0.4.1, valor desconhecido (`effect: "zoom"`, `edge: "left"`, `restOpacity: "x"`) não zera posição, tema e escala
+- [x] T004 Geometria pura em `src-tauri/src/placement.rs`: `strip_rect` (traço encostado na borda, largura da pílula, região de 5 px físicos, research.md R3) e `region_for(layout, revealed, card)` (retângulos em px físicos, ou nula quando é a janela inteira); testes para topo e base em escala 1, 1,25, 1,5 e 2, incluindo o SC-003 (nenhum ponto a 6 px físicos da borda ou além está na região escondida) e o traço desenhado nunca maior que a região
+- [x] T005 Módulo `src-tauri/src/window_region.rs`: `apply(window, rects)` com `CreateRectRgn`/`CombineRgn`/`SetWindowRgn` no Windows (região nula para a janela inteira; sem `DeleteObject` depois da chamada, a região passa a ser do sistema) e função vazia fora dele; registrar em `src-tauri/src/lib.rs`
+- [x] T005b `sync_region` em `src-tauri/src/notch_window.rs`, chamada depois de todo `set_size`/`set_position` (`open_card`, `close_card`, `apply_scale`, `refit_to_monitor_scale`, `settle`, `apply_visibility`, segunda instância) e antes do `show()` (research.md R1); teste de `region_for` para cada caminho (card aberto no topo, escala mudada, DPI mudado)
+- [x] T006 `NotchState` ganha `visibility`, `revealed` e `strip` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md) e [data-model.md](./data-model.md#estado-do-notch-notchstate-spec-002-ganha)) em `src-tauri/src/notch_window.rs`, e o tipo equivalente em `src/notch/types.ts`; valores resolvidos (preferência sobre tema, FR-019); `restOpacity` padrão = `theme.opacity` arredondada e limitada (research.md R8); testes de resolução, incluindo tema com opacidade 0,2 e 0,85 e `hover` com `edge: "free"`
+- [x] T007 [P] Variáveis CSS novas (`--notch-strip-thickness`, `--notch-strip-color`, `--notch-reveal-duration`, `--notch-rest-opacity`) em `src/notch/themeToCss.ts`, conforme [theme-visibility.md](./contracts/theme-visibility.md); teste em `src/notch/themeToCss.test.ts`
 
 **Checkpoint**: tema, preferências e geometria prontos, sem mudança visível para quem está no modo sempre visível.
 
@@ -35,18 +35,27 @@
 
 ### Testes
 
-- [ ] T008 [P] [US1] Testes da máquina em `src/notch/reveal.test.ts` com relógio falso (research.md R4): aparece só depois de 150 ms **sem movimento**; mover dentro do traço recomeça a contagem (deslizar pela borda não arma); passagem rápida não aparece; some 600 ms depois de sair; voltar em `leaving` cancela; voltar em `hiding` reverte; card aberto segura; toque mostra na hora e some 3 s depois do último toque; resposta antiga de `set_revealed` é ignorada; com duração 0 ("Nenhum", `effectMs: 0` ou reduzir movimento) a máquina chega a `hidden` sem `transitionend`; sem `setInterval` (FR-007); modo `always` fica em `shown`; tempos vindos do estado
-- [ ] T009 [P] [US1] Testes do `App` em `src/App.test.tsx`: no modo `hover` só o traço é desenhado e `set_revealed(true)` é chamado antes da animação de entrada; `set_revealed(false)` só depois da saída; `pointerdown` no traço não chama `startDragging`; com `matchMedia('(prefers-reduced-motion: reduce)')` verdadeiro a duração usada é 0 (FR-014); o card de cada IA abre com o notch chamado pelo traço
+- [x] T008 [P] [US1] Testes da máquina em `src/notch/reveal.test.ts` com relógio falso (research.md R4): aparece só depois de 150 ms **sem movimento**; mover dentro do traço recomeça a contagem (deslizar pela borda não arma); passagem rápida não aparece; some 600 ms depois de sair; voltar em `leaving` cancela; voltar em `hiding` reverte; card aberto segura; toque mostra na hora e some 3 s depois do último toque; resposta antiga de `set_revealed` é ignorada; com duração 0 ("Nenhum", `effectMs: 0` ou reduzir movimento) a máquina chega a `hidden` sem `transitionend`; sem `setInterval` (FR-007); modo `always` fica em `shown`; tempos vindos do estado
+- [x] T009 [P] [US1] Testes do `App` em `src/App.test.tsx`: no modo `hover` só o traço é desenhado e `set_revealed(true)` é chamado antes da animação de entrada; `set_revealed(false)` só depois da saída; `pointerdown` no traço não chama `startDragging`; com `matchMedia('(prefers-reduced-motion: reduce)')` verdadeiro a duração usada é 0 (FR-014); o card de cada IA abre com o notch chamado pelo traço
 
 ### Implementação
 
-- [ ] T010 [US1] Máquina pura `src/notch/reveal.ts` (research.md R4)
-- [ ] T011 [US1] Traço e estados de entrada e saída em `src/App.tsx` e `src/notch/notch.css` (efeito Fade fixo nesta fase; `prefers-reduced-motion` zera as transições, R5)
-- [ ] T012 [US1] Comando `set_revealed` em `src-tauri/src/notch_window.rs` aplicando a região (T004, T005); no modo `hover`, a janela nasce com a região do traço, e mostrar pelo menu ou pela segunda instância volta ao traço (R1); a página não é suspensa no modo escondido (R6); registrar em `src-tauri/build.rs` e `src-tauri/capabilities/default.json`
-- [ ] T013 [US1] Comando `set_visibility_mode` e o controle "Modo" na seção "Aparência" de `src/settings/Settings.tsx` (textos do contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); salvar (FR-018); nesta fase, ligar `hover` encosta no topo; testes em `src/settings/Settings.test.tsx` e em `src-tauri/src/settings_window.rs`
+- [x] T010 [US1] Máquina pura `src/notch/reveal.ts` (research.md R4)
+- [x] T011 [US1] Traço e estados de entrada e saída em `src/App.tsx` e `src/notch/notch.css` (efeito Fade fixo nesta fase; `prefers-reduced-motion` zera as transições, R5)
+- [x] T012 [US1] Comando `set_revealed` em `src-tauri/src/notch_window.rs` aplicando a região (T004, T005); no modo `hover`, a janela nasce com a região do traço, e mostrar pelo menu ou pela segunda instância volta ao traço (R1); a página não é suspensa no modo escondido (R6); registrar em `src-tauri/build.rs` e `src-tauri/capabilities/default.json`
+- [x] T013 [US1] Comando `set_visibility_mode` e o controle "Modo" na seção "Aparência" de `src/settings/Settings.tsx` (textos do contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); salvar (FR-018); nesta fase, ligar `hover` encosta no topo; testes em `src/settings/Settings.test.tsx` e em `src-tauri/src/settings_window.rs`
 - [ ] T014 [US1] **Gate no Windows**: gerar o instalador no CI e o Rodrigo roda o "Gate" de [quickstart.md](./quickstart.md#gate-t008-antes-das-histórias-2-e-3); registrar o resultado em `research.md` (R1, R5, R6). Se a região não cortar a entrada do WebView2, aplicar o plano B de R1 antes de seguir
 
 **Checkpoint**: modo escondido no topo funcionando e validado no Windows.
+
+**Notas da implementação do MVP (28/12/2026)**:
+- T006: o estado não leva o retângulo do traço; a página desenha o traço no topo da pílula e a área de hover é a própria pílula, porque fora da região os eventos não chegam (research.md R3). A espessura desenhada é limitada a 5 px físicos em `themeToCss`.
+- T007: a opacidade em repouso (`--notch-rest-opacity`) fica para a História 3 (T022); o MVP usa a opacidade do tema.
+- T011: o Fade é o único efeito no MVP; o "Deslizar" e o "Nenhum" escolhidos nas Configurações chegam na História 3. Com reduzir movimento, a duração já é 0.
+- T013: a seção "Aparência" tem só o "Modo" por enquanto.
+- T004: `strip_region` só trata o topo; a base chega com a História 2 (T017, T018).
+- Revisão de QA do código: o `pointerleave` que vem depois de um toque não esconde o notch nem fecha o card; mostrar pelo menu fecha o card antes de voltar ao traço; um toque durante o efeito não prende o notch à mostra; `reset()` pede a região fechada (idempotente). Caneta mostra na hora, como o toque.
+- Para o gate T014: arrastar no modo escondido (a janela encosta no topo e pode sair de baixo do cursor) e trocar o modo durante o arraste da borda.
 
 ---
 

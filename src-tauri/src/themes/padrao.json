@@ -18,5 +18,14 @@
     "criticalAt": 90,
     "ringWidth": 3,
     "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 280, "cornerRadius": 12 }
+  },
+  "visibility": {
+    "stripThickness": 3,
+    "stripColor": "#000000B3",
+    "revealDelayMs": 150,
+    "hideDelayMs": 600,
+    "snapDistance": 24,
+    "effect": "fade",
+    "effectMs": 180
   }
 }

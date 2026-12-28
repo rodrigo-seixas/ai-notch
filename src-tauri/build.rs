@@ -13,6 +13,8 @@ fn main() {
             "set_autostart",
             "install_update",
             "get_provider_snapshots",
+            "set_revealed",
+            "set_visibility_mode",
         ]),
     ))
     .expect("falha ao gerar o manifesto do app");

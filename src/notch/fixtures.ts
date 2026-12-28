@@ -30,6 +30,25 @@ export const defaultState: NotchState = {
   pill: { x: 10, y: 10, width: 200, height: 36, radius: 18 },
   margin: 10,
   card: null,
+  visibility: {
+    mode: "always",
+    edge: "free",
+    effect: "fade",
+    effectMs: 180,
+    restOpacity: 1,
+    revealDelayMs: 150,
+    hideDelayMs: 600,
+    stripThickness: 3,
+    stripColor: "#000000B3",
+  },
+  revealed: true,
+};
+
+// Modo escondido, ainda só o traço (spec 004).
+export const hiddenState: NotchState = {
+  ...defaultState,
+  visibility: { ...defaultState.visibility, mode: "hover", edge: "top" },
+  revealed: false,
 };
 
 // Retrato de exemplo (spec 003): 37% na janela de 5 horas, lido há 3 min.

@@ -16,6 +16,7 @@ const api: SettingsApi = {
   changeSize: (steps) => invoke<SettingsView>("change_size", { steps }),
   setAutostart: (enabled) => invoke<SettingsView>("set_autostart", { enabled }),
   installUpdate: () => invoke<SettingsView>("install_update"),
+  setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
   onChanged: (apply) => {
     const unlisten = listen<SettingsView>(SETTINGS_CHANGED, (event) => apply(event.payload));
     return () => void unlisten.then((stop) => stop());

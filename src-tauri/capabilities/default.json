@@ -12,6 +12,7 @@
     "allow-get-notch-state",
     "allow-set-scale",
     "allow-get-provider-snapshots",
-    "allow-set-card-open"
+    "allow-set-card-open",
+    "allow-set-revealed"
   ]
 }
