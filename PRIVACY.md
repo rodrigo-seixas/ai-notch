@@ -1,0 +1,28 @@
+# Política de privacidade do AI Notch
+
+_Vale a partir da versão 0.9.0. Atualizada em 28/12/2026._
+
+O AI Notch roda só no seu computador. Ele não tem servidor próprio, não coleta estatísticas de uso e não manda nada para o autor do projeto.
+
+## O que sai do seu computador, e por quê
+
+| O quê | Para onde | Quando | Dá para desligar? |
+|---|---|---|---|
+| O login do Claude Code, para ler quanto da sua cota já foi usado | Só o endereço oficial da Anthropic (`api.anthropic.com`) | A cada leitura do consumo, enquanto o app está aberto | Sim: saia da conta no Claude Code, ou feche o app |
+| Pedido de consumo do Codex | O app pede ao próprio Codex instalado no seu computador, que fala com a OpenAI como já faz no dia a dia. O AI Notch não lê nem envia o login do Codex | A cada leitura do consumo | Sim: feche o app |
+| Busca de versão nova | GitHub (`github.com`), arquivo público de versões do projeto | Ao abrir o app e de tempos em tempos | Sim: Configurações → **Procurar atualizações automaticamente** |
+| WebView2 da Microsoft, se o computador não tiver | O instalador baixa da Microsoft | Só na instalação, e só se faltar | Não: o app precisa dele para desenhar a tela |
+
+## O que nunca sai
+
+- Token, chave ou e-mail não aparecem em log, mensagem de erro ou tela, e não vão para nenhum lugar além do endereço oficial de cada IA.
+- O AI Notch só lê os arquivos de login das ferramentas de IA. Ele nunca escreve neles e não contorna a segurança de nenhum programa.
+
+## O que muda no seu computador
+
+- **Início com o Windows:** na primeira vez que abre, o AI Notch passa a iniciar junto com o Windows. Para desligar: Configurações do AI Notch → **Iniciar com o Windows**.
+- **Preferências:** ficam em `%APPDATA%\com.rodrigoseixas.ainotch\`. A desinstalação fica em Configurações do Windows → Aplicativos instalados.
+
+## Dúvidas
+
+Abra uma issue em [github.com/rodrigo-seixas/ai-notch](https://github.com/rodrigo-seixas/ai-notch/issues).

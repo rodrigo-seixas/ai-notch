@@ -16,6 +16,8 @@ export interface SettingsView {
   canShrink: boolean;
   isDefaultSize: boolean;
   autostart: boolean;
+  /** Busca automática de atualizações (spec 007). */
+  autoUpdate: boolean;
   warnings: string[];
   update: UpdateView | null;
   /** Claude e Codex, nessa ordem (spec 005, FR-016). */

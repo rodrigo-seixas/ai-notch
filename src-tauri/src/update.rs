@@ -197,6 +197,12 @@ impl Default for Schedule {
     }
 }
 
+/// Começo de uma volta do laço (spec 007, research.md R6): com a busca
+/// desligada, nenhuma consulta começa e a máquina não muda.
+pub fn begin_turn(machine: &mut UpdateMachine, auto_update: bool) -> bool {
+    auto_update && machine.begin_check()
+}
+
 impl Schedule {
     /// Espera até a próxima verificação. Uma verificação pulada (porque havia
     /// outra ou um download em andamento) é tentada de novo como após falha.
@@ -235,6 +241,8 @@ pub struct UpdateRuntime {
     pub schedule: Schedule,
     /// Atualização encontrada na última verificação, pronta para baixar.
     pending: Mutex<Option<tauri_plugin_updater::Update>>,
+    /// Acorda o laço quando o usuário liga a busca (spec 007).
+    wake: tokio::sync::Notify,
 }
 
 impl UpdateRuntime {
@@ -243,6 +251,7 @@ impl UpdateRuntime {
             machine: Mutex::new(UpdateMachine::new(installed)),
             schedule,
             pending: Mutex::new(None),
+            wake: tokio::sync::Notify::new(),
         }
     }
 }
@@ -291,7 +300,7 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
     tauri::async_runtime::spawn(async move {
         loop {
             let rt = app.state::<UpdateRuntime>();
-            let started = rt.machine.lock().unwrap().begin_check();
+            let started = begin_turn(&mut rt.machine.lock().unwrap(), auto_update_enabled(&app));
             let outcome = if started {
                 let (outcome, update) = check_once(&app, &rt).await;
                 let effects = rt.machine.lock().unwrap().finish_check(outcome.clone());
@@ -309,9 +318,26 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                 None
             };
             let delay = rt.schedule.next_delay(outcome.as_ref());
-            tokio::time::sleep(delay).await;
+            tokio::select! {
+                _ = tokio::time::sleep(delay) => {}
+                _ = rt.wake.notified() => {}
+            }
         }
     });
+}
+
+/// Preferência de busca automática (spec 007, FR-005 e FR-006).
+fn auto_update_enabled<R: Runtime>(app: &AppHandle<R>) -> bool {
+    app.try_state::<Mutex<crate::notch_window::NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().prefs.auto_update_enabled())
+        .unwrap_or(true)
+}
+
+/// Busca ligada pelo usuário: verifica na hora, sem esperar o intervalo.
+pub fn wake<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(rt) = app.try_state::<UpdateRuntime>() {
+        rt.wake.notify_one();
+    }
 }
 
 /// Clique em "Atualizar para v{nova}" (FR-010, FR-011, FR-012).
@@ -388,6 +414,19 @@ mod tests {
     }
 
     // --- T015: máquina de estados ---
+
+    #[test]
+    fn turned_off_never_starts_a_check_and_leaves_the_machine_alone() {
+        let mut m = UpdateMachine::new(v("0.9.0"));
+        // Primeira volta (ao abrir) e várias seguintes, com a busca desligada.
+        for _ in 0..5 {
+            assert!(!begin_turn(&mut m, false));
+            assert_eq!(m.state(), &UpdateState::Idle);
+        }
+        // Ligada: uma consulta começa, e nunca duas ao mesmo tempo.
+        assert!(begin_turn(&mut m, true));
+        assert!(!begin_turn(&mut m, true));
+    }
 
     #[test]
     fn check_without_newer_version_returns_to_idle() {

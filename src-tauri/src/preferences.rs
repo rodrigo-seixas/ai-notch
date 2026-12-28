@@ -46,6 +46,13 @@ pub struct Preferences {
         skip_serializing_if = "Option::is_none"
     )]
     pub shape: Option<Shape>,
+    /// Busca automática de atualizações (spec 007, data-model.md). Ausente
+    /// vale ligada; valor que não é booleano vale como ausente.
+    #[serde(
+        deserialize_with = "lenient_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub auto_update: Option<bool>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -128,6 +135,14 @@ where
     Ok(value.as_str().and_then(Shape::from_id))
 }
 
+fn lenient_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_bool())
+}
+
 fn lenient_visibility<'de, D>(deserializer: D) -> Result<Visibility, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -157,12 +172,18 @@ impl Default for Preferences {
             visibility: Visibility::default(),
             shortcut: None,
             shape: None,
+            auto_update: None,
             extra: serde_json::Map::new(),
         }
     }
 }
 
 impl Preferences {
+    /// Busca de atualizações ligada (spec 007, FR-005): o padrão é ligada.
+    pub fn auto_update_enabled(&self) -> bool {
+        self.auto_update.unwrap_or(true)
+    }
+
     /// Escala dentro da faixa permitida; valor inválido volta para 1,0.
     pub fn clamped_scale(&self) -> f64 {
         if self.scale.is_finite() {
@@ -379,6 +400,28 @@ mod tests {
         assert_eq!(prefs.visibility.edge, Edge::Free);
         assert_eq!(prefs.visibility.effect, None);
         assert_eq!(prefs.visibility.rest_opacity, None);
+    }
+
+    #[test]
+    fn auto_update_defaults_on_and_is_read_leniently() {
+        // Arquivo da 0.8.1, sem o campo: a busca continua ligada.
+        let old: Preferences = serde_json::from_str(r#"{ "activeTheme": "azul" }"#).unwrap();
+        assert!(old.auto_update_enabled());
+        let odd: Preferences =
+            serde_json::from_str(r#"{ "activeTheme": "azul", "scale": 1.5, "autoUpdate": "não" }"#)
+                .unwrap();
+        assert_eq!(odd.auto_update, None);
+        assert_eq!((odd.active_theme.as_str(), odd.scale), ("azul", 1.5));
+        let off: Preferences = serde_json::from_str(r#"{ "autoUpdate": false }"#).unwrap();
+        assert!(!off.auto_update_enabled());
+        let again: Preferences =
+            serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert_eq!(again.auto_update, Some(false));
+        let none = serde_json::to_string(&Preferences::default()).unwrap();
+        assert!(
+            !none.contains("autoUpdate"),
+            "sem escolha, o campo não é gravado"
+        );
     }
 
     #[test]

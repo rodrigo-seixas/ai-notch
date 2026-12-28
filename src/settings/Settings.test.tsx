@@ -15,6 +15,7 @@ const base: SettingsView = {
   canShrink: true,
   isDefaultSize: true,
   autostart: true,
+  autoUpdate: true,
   warnings: [],
   update: null,
   providers: [],
@@ -42,6 +43,7 @@ function fakeApi(view: SettingsView = base) {
     setVisible: vi.fn(async (visible: boolean) => ({ ...view, visible })),
     changeSize: vi.fn(async () => ({ ...view, scalePercent: 110, isDefaultSize: false })),
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
+    setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
     installUpdate: vi.fn(async () => view),
     setVisibilityMode: vi.fn(async (mode: "always" | "hover") => ({
       ...view,
@@ -281,6 +283,19 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     await act(async () => push({ ...base, update: { label: "Atualizando para v0.2.1…", enabled: false } }));
     expect(button(el, "Atualizando para v0.2.1…").disabled).toBe(true);
+  });
+
+  it("busca de atualizações: ligada por padrão, desmarcar desliga, com rótulo e ajuda", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const box = Array.from(el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")).find((b) =>
+      b.closest("label")?.textContent?.includes("Procurar atualizações automaticamente"),
+    )!;
+    expect(box.checked).toBe(true);
+    expect(el.querySelector(`#${box.getAttribute("aria-describedby")}`)?.textContent).toMatch(/não consulta o GitHub/);
+    await act(async () => box.click());
+    expect(api.setAutoUpdate).toHaveBeenCalledWith(false);
+    expect(box.checked).toBe(false);
   });
 
   it("uma ação que falha mostra aviso sem apagar a tela", async () => {

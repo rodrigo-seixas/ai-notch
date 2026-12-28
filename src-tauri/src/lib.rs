@@ -43,6 +43,7 @@ pub fn run() {
             settings_window::set_effect,
             settings_window::set_rest_opacity,
             settings_window::set_shape,
+            settings_window::set_auto_update,
             settings_window::set_shortcut,
             settings_window::clear_shortcut,
             settings_window::pause_shortcut,

@@ -18,6 +18,7 @@ fn main() {
             "set_effect",
             "set_rest_opacity",
             "set_shape",
+            "set_auto_update",
             "set_shortcut",
             "clear_shortcut",
             "pause_shortcut",

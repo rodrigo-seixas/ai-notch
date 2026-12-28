@@ -40,6 +40,8 @@ pub struct SettingsView {
     pub can_shrink: bool,
     pub is_default_size: bool,
     pub autostart: bool,
+    /// Busca automática de atualizações (spec 007, contracts/preferencia-atualizacao.md).
+    pub auto_update: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
     /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
@@ -185,6 +187,7 @@ pub fn build_view(
         can_shrink: scale > MIN_SCALE,
         is_default_size: (scale - 1.0).abs() < 1e-9,
         autostart,
+        auto_update: true,
         warnings: warning_texts(warnings),
         update: update.map(|u| UpdateView {
             label: u.label,
@@ -218,6 +221,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance =
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
         view.appearance.shortcut = rt.prefs.shortcut.clone();
+        view.auto_update = rt.prefs.auto_update_enabled();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.shape_hint = chosen == Shape::Drop
@@ -415,6 +419,24 @@ fn replace_shortcut<R: Runtime>(
     st.lock().unwrap().replace(&mut reg, next)
 }
 
+/// Liga ou desliga a busca automática de atualizações (spec 007, FR-005).
+/// Ligar acorda o laço para verificar na hora.
+#[tauri::command]
+pub fn set_auto_update<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsView {
+    if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
+        let mut rt = rt.lock().unwrap();
+        let prefs = preferences::Preferences {
+            auto_update: Some(enabled),
+            ..rt.prefs.clone()
+        };
+        rt.update_prefs(prefs);
+    }
+    if enabled {
+        update::wake(&app);
+    }
+    current_view(&app)
+}
+
 fn save_shortcut<R: Runtime>(app: &AppHandle<R>, text: Option<String>) {
     if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
         let mut rt = rt.lock().unwrap();
@@ -501,6 +523,7 @@ mod tests {
             "canShrink",
             "isDefaultSize",
             "autostart",
+            "autoUpdate",
             "warnings",
             "update",
             "appearance",

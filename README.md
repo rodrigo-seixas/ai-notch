@@ -3,7 +3,7 @@ Acompanhe seus tokens de forma simples e personalizável
 
 ## Status
 
-Em construção: spec 001 (esqueleto instalável). Por enquanto o app é só um ícone na bandeja do Windows, com a versão e a opção "Sair". O notch e o consumo das IAs vêm nas próximas specs.
+Em construção, versão 0.9. Um notch na borda da tela mostra quanto da cota do Claude e do Codex você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão e gota), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
 
 - Personalização do notch (o diferencial do projeto): [docs/personalizacao.md](docs/personalizacao.md)
 
@@ -15,12 +15,13 @@ Em construção: spec 001 (esqueleto instalável). Por enquanto o app é só um 
 
 1. Baixe o instalador: [AI-Notch-Setup.exe](https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe). O link sempre aponta para a versão mais recente.
 2. Execute o arquivo. A instalação é só para o seu usuário e não pede senha de administrador.
-3. O Windows pode mostrar a tela azul "O Windows protegeu o computador" (SmartScreen). Clique em **Mais informações** e depois em **Executar assim mesmo**.
-4. O AI Notch abre como um ícone na bandeja do sistema, perto do relógio. Passe o mouse para ver a versão; clique para abrir o menu e use **Sair** para fechar.
+3. Antes de instalar, o instalador mostra o resumo da [política de privacidade](PRIVACY.md) e a licença.
+4. O Windows pode mostrar a tela azul "O Windows protegeu o computador" (SmartScreen). Clique em **Mais informações** e depois em **Executar assim mesmo**.
+5. O AI Notch abre como um ícone na bandeja do sistema, perto do relógio. Passe o mouse para ver a versão; clique para abrir o menu e use **Sair** para fechar.
 
 ### Por que o SmartScreen avisa
 
-O instalador não tem assinatura de código. A assinatura custa caro para um projeto pessoal e o serviço barato da Microsoft (Artifact Signing) ainda não aceita pessoas físicas no Brasil. O aviso só diz que o arquivo é pouco baixado; não indica vírus. O código é aberto e o instalador é gerado pelo GitHub Actions a partir deste repositório, então dá para conferir o que roda.
+Por enquanto o instalador não tem assinatura de código. O projeto vai pedir a assinatura gratuita para código aberto da SignPath Foundation (veja a política abaixo). O aviso só diz que o arquivo é pouco baixado; não indica vírus. O código é aberto e o instalador é gerado pelo GitHub Actions a partir deste repositório, então dá para conferir o que roda. Mesmo depois de assinado, as primeiras versões ainda podem ter aviso, porque o certificado novo começa sem reputação.
 
 ### Deixar o ícone sempre visível
 
@@ -31,7 +32,29 @@ O Windows esconde ícones novos na seta "^" da bandeja. Para fixar o AI Notch:
 
 ### Atualizações
 
-O app procura versões novas sozinho e avisa quando houver uma para instalar.
+O app procura versões novas sozinho e avisa quando houver uma para instalar. Para não consultar o GitHub, desligue em Configurações → **Procurar atualizações automaticamente**; aí a atualização é pelo download na [página de releases](https://github.com/rodrigo-seixas/ai-notch/releases).
+
+## Política de assinatura de código
+
+Assinatura de código gratuita fornecida pela [SignPath.io](https://about.signpath.io), com certificado da [SignPath Foundation](https://signpath.org).
+
+> Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+_Situação em 28/12/2026: pedido de adesão em preparação; as versões ainda saem sem assinatura._
+
+Papéis:
+
+| Papel | Quem |
+|---|---|
+| Autores (commits confiáveis) | [Rodrigo Seixas](https://github.com/rodrigo-seixas) |
+| Revisores (revisam toda mudança de fora) | [Rodrigo Seixas](https://github.com/rodrigo-seixas) |
+| Aprovadores (aprovam cada assinatura) | [Rodrigo Seixas](https://github.com/rodrigo-seixas) |
+
+Só versões geradas pelo GitHub Actions a partir deste repositório são assinadas, e cada uma é aprovada à mão antes da assinatura.
+
+## Privacidade
+
+O AI Notch só envia o login de cada IA ao endereço oficial dela, para ler o consumo, e consulta o GitHub para procurar versões novas (dá para desligar). Detalhes em [PRIVACY.md](PRIVACY.md).
 
 ## Como o projeto é construído
 
