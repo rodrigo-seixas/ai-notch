@@ -18,7 +18,7 @@ Opcional. Regras de cada campo em [data-model.md](../data-model.md#seção-visib
 
 | Campo | Variável |
 |---|---|
-| `stripThickness × scale` | `--strip-thickness` |
-| `stripColor` | `--strip-color` |
-| `effectMs` (resolvido) | `--reveal-duration` |
+| `stripThickness × scale`, limitado a 5 px físicos | `--notch-strip-thickness` |
+| `stripColor` | `--notch-strip-color` |
+| `effectMs` (resolvido) | `--notch-reveal-duration` |
 | opacidade em repouso (resolvida) | `--notch-rest-opacity` |

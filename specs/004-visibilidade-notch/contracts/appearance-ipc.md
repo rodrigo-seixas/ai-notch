@@ -19,7 +19,7 @@ appearance: {
   edge: "top" | "bottom" | "free";
   effect: "none" | "fade" | "slide";
   restOpacityPercent: number;
-  lowContrast: boolean; // FR-017
+  lowContrast: boolean; // FR-017: texto (4,5:1) ou anel (3:1) abaixo do mínimo
 }
 ```
 
@@ -30,4 +30,5 @@ appearance: {
 | Modo | "Sempre visível" / "Escondido, aparece ao passar o mouse" |
 | Efeito | "Ao aparecer e sumir:" "Nenhum" / "Fade" / "Deslizar" |
 | Opacidade | "Opacidade em repouso: {n}%" |
-| Aviso | "Com essa opacidade, o consumo pode ficar difícil de ler." |
+| Aviso | "Com essa opacidade, o consumo pode ficar difícil de ler." (ligado ao controle por `aria-describedby`, não só por cor) |
+| Opacidade (leitor de tela) | `aria-valuetext` "60%" |
