@@ -4,12 +4,12 @@
 
 | Comando | Entrada | Saída | Erros |
 |---|---|---|---|
-| `set_shortcut` | `{ shortcut: "Ctrl+Alt+N" }` | `SettingsView` com `appearance.shortcut` novo | `appearance.shortcutError = "invalid"` (sem modificadora ou tecla fora da lista); `"in_use"` (o sistema recusou); o atalho anterior continua |
+| `set_shortcut` | `{ shortcut: "Ctrl+Alt+N" }` | `SettingsView` com `appearance.shortcut` novo | `appearance.shortcutError = "invalid"` (fora das regras; o atalho solto pela gravação volta) ou `"refused"` (o sistema recusou; o anterior continua) |
 | `clear_shortcut` | — | `SettingsView` com `appearance.shortcut = null` (chama `UnregisterHotKey`) | — |
 | `pause_shortcut` | — | nada | Solta o atalho enquanto a tela grava |
 | `resume_shortcut` | — | `SettingsView` | Registra de novo o atalho salvo (ao cancelar a gravação) |
 
-O `get_settings` também traz `shortcutError: "in_use"` quando o registro feito na abertura falhou.
+O `get_settings` traz `shortcutError: "in_use"` quando o atalho salvo não está registrado (abertura, volta da pausa). Fechar a janela de Configurações no meio da gravação religa o atalho pelo evento `Destroyed` da janela.
 
 Todos precisam de permissão em `capabilities/settings.json` e de registro em `build.rs` e `lib.rs`.
 

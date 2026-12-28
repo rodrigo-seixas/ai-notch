@@ -402,6 +402,23 @@ describe("atalho de teclado no notch (spec 004b, história 2)", () => {
     expect(frame.getAttribute("data-phase")).toBe("hidden");
   });
 
+  it("notch fechado pela bandeja: o estado volta ao traço e o atalho mostra inteiro", async () => {
+    serve();
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => shortcut());
+    await act(async () => vi.advanceTimersByTime(0));
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    // ShowAndReveal no Rust: primeiro o estado (revealed false), depois o atalho.
+    await act(async () => handlers.get("notch://state-changed")!({ payload: hidden }));
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    await act(async () => shortcut());
+    await act(async () => vi.advanceTimersByTime(0));
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+  });
+
   it("com o card aberto, esconder pelo atalho fecha o card", async () => {
     serve();
     const el = await render();

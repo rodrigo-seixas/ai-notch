@@ -51,7 +51,7 @@ function fakeApi(view: SettingsView = base) {
     })),
     setShortcut: vi.fn(async (shortcut: string) =>
       shortcut === "Ctrl+Shift+M"
-        ? { ...view, appearance: { ...view.appearance, shortcutError: "in_use" as const } }
+        ? { ...view, appearance: { ...view.appearance, shortcutError: "refused" as const } }
         : { ...view, appearance: { ...view.appearance, shortcut, shortcutError: null } },
     ),
     clearShortcut: vi.fn(async () => ({ ...view, appearance: { ...view.appearance, shortcut: null } })),
@@ -307,7 +307,7 @@ describe("atalho de teclado (spec 004b, história 2)", () => {
     expect(el.querySelector("#shortcut-hint")!.textContent).toContain("Esc cancela");
     // Só a modificadora não encerra a gravação.
     await act(async () => key(b, "ControlLeft", { ctrlKey: true }));
-    expect(b.textContent).toBe("Gravando...");
+    expect(b.getAttribute("aria-pressed")).toBe("true");
     await act(async () => key(b, "KeyN", { ctrlKey: true, altKey: true }));
     expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Alt+N");
     expect(el.querySelector("#shortcut-current")!.textContent).toBe(
@@ -336,14 +336,34 @@ describe("atalho de teclado (spec 004b, história 2)", () => {
     const b = record(el);
     await act(async () => b.click());
     await act(async () => key(b, "KeyM", { ctrlKey: true, shiftKey: true }));
-    expect(warning(el)).toContain("em uso por outro app");
+    expect(warning(el)).toBe("Essa combinação está em uso por outro app. Escolha outra.");
   });
 
   it("aviso da abertura: o atalho salvo não pôde ser registrado", async () => {
     const el = await render(
       fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N", shortcutError: "in_use" } }).api,
     );
-    expect(warning(el)).toContain("em uso por outro app");
+    expect(warning(el)).toBe(
+      "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação.",
+    );
+  });
+
+  it("recusa da troca com atalho salvo: o anterior continua valendo", async () => {
+    const el = await render(
+      fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N", shortcutError: "refused" } }).api,
+    );
+    expect(warning(el)).toBe("Essa combinação está em uso por outro app. O atalho Ctrl + Alt + N continua valendo.");
+  });
+
+  it("sair da tela no meio da gravação religa o atalho", async () => {
+    const { api } = fakeApi();
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => root.render(<Settings api={api} />));
+    await act(async () => record(el).click());
+    await act(async () => root.unmount());
+    expect(api.resumeShortcut).toHaveBeenCalled();
   });
 
   it("remover: libera o atalho e o foco volta ao botão de gravar", async () => {
@@ -363,7 +383,7 @@ describe("atalho de teclado (spec 004b, história 2)", () => {
     await act(async () => b.click());
     await act(async () => key(b, "Escape"));
     expect(api.resumeShortcut).toHaveBeenCalledTimes(1);
-    expect(b.textContent).toBe("Gravar atalho");
+    expect(b.getAttribute("aria-pressed")).toBe("false");
     await act(async () => b.click());
     const tab = new KeyboardEvent("keydown", { code: "Tab", bubbles: true, cancelable: true });
     await act(async () => b.dispatchEvent(tab));

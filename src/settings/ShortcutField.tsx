@@ -1,6 +1,6 @@
 // Gravação do atalho de teclado nas Configurações (spec 004b, história 2;
 // research.md R4; FR-006 a FR-010a).
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { SettingsView } from "./types";
 
 export interface ShortcutApi {
@@ -79,6 +79,16 @@ export function ShortcutField({
   const [local, setLocal] = useState<string | null>(null);
   const recordButton = useRef<HTMLButtonElement | null>(null);
   const { shortcut, shortcutError } = view.appearance;
+  // A tela saiu no meio da gravação: religa o atalho (o Rust também religa
+  // quando a janela fecha).
+  const recordingRef = useRef(false);
+  recordingRef.current = recording;
+  useEffect(
+    () => () => {
+      if (recordingRef.current) void api.resumeShortcut().catch(() => undefined);
+    },
+    [api],
+  );
 
   const stop = (resume: boolean) => {
     setRecording(false);
@@ -123,10 +133,14 @@ export function ShortcutField({
   const status =
     local ??
     (shortcutError === "in_use"
-      ? "Esse atalho está em uso por outro app e não está funcionando. Escolha outra combinação."
-      : shortcutError === "invalid"
-        ? "Combinação não aceita."
-        : "");
+      ? "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação."
+      : shortcutError === "refused"
+        ? shortcut
+          ? `Essa combinação está em uso por outro app. O atalho ${formatShortcut(shortcut)} continua valendo.`
+          : "Essa combinação está em uso por outro app. Escolha outra."
+        : shortcutError === "invalid"
+          ? "Combinação não aceita."
+          : "");
 
   return (
     <div className="shortcut">
@@ -143,7 +157,8 @@ export function ShortcutField({
           onKeyDown={onKeyDown}
           onBlur={() => recording && stop(true)}
         >
-          {recording ? "Gravando..." : "Gravar atalho"}
+          {/* Rótulo fixo: o estado vem do aria-pressed e da dica abaixo. */}
+          Gravar atalho
         </button>
         {shortcut && !recording && (
           <button type="button" onClick={remove}>

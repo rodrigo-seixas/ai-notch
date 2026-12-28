@@ -15,7 +15,7 @@ use crate::placement;
 use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
-use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime};
+use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime, ShortcutState};
 use crate::theme::{self, Effect, Theme, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
@@ -67,16 +67,20 @@ pub struct AppearanceView {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ShortcutErrorView {
+    /// A combinação gravada não segue as regras.
     Invalid,
+    /// A combinação nova está em uso por outro app; o anterior continua.
+    Refused,
+    /// O atalho salvo não está funcionando (outro app pegou primeiro).
     InUse,
 }
 
-impl From<ShortcutError> for ShortcutErrorView {
-    fn from(e: ShortcutError) -> Self {
-        match e {
-            ShortcutError::Invalid => ShortcutErrorView::Invalid,
-            ShortcutError::InUse => ShortcutErrorView::InUse,
-        }
+/// Aviso da tela: a última gravação recusada vale mais que a falha antiga.
+pub fn shortcut_error_view(state: &ShortcutState) -> Option<ShortcutErrorView> {
+    match state.notice {
+        Some(ShortcutError::Invalid) => Some(ShortcutErrorView::Invalid),
+        Some(ShortcutError::InUse) => Some(ShortcutErrorView::Refused),
+        None => state.failed.then_some(ShortcutErrorView::InUse),
     }
 }
 
@@ -180,7 +184,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shortcut = rt.prefs.shortcut.clone();
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
-        view.appearance.shortcut_error = st.lock().unwrap().last_error.map(Into::into);
+        view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
     }
     view
 }
@@ -221,8 +225,24 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
             .center()
             .focused(true)
             .build();
-    if let Err(error) = built {
-        eprintln!("AI Notch: não foi possível abrir as Configurações ({error})");
+    match built {
+        Ok(window) => {
+            // Fechar a janela no meio da gravação do atalho não pode deixar
+            // o atalho solto (revisão de QA da história 2 da spec 004b). Os
+            // eventos de janela chegam na thread principal, dona do notch.
+            let app = app.clone();
+            window.on_window_event(move |event| {
+                if let tauri::WindowEvent::Destroyed = event
+                    && let (Some(st), Some(mut reg)) = (
+                        app.try_state::<ShortcutRuntime>(),
+                        shortcut::registrar(&app),
+                    )
+                {
+                    st.lock().unwrap().resume(&mut reg);
+                }
+            });
+        }
+        Err(error) => eprintln!("AI Notch: não foi possível abrir as Configurações ({error})"),
     }
 }
 
@@ -286,8 +306,11 @@ pub fn set_rest_opacity<R: Runtime>(app: AppHandle<R>, percent: f64) -> Settings
 #[tauri::command]
 pub fn set_shortcut<R: Runtime>(app: AppHandle<R>, shortcut: String) -> SettingsView {
     let Some(next) = Shortcut::parse(&shortcut) else {
-        if let Some(st) = app.try_state::<ShortcutRuntime>() {
-            st.lock().unwrap().last_error = Some(ShortcutError::Invalid);
+        if let (Some(st), Some(mut reg)) = (
+            app.try_state::<ShortcutRuntime>(),
+            shortcut::registrar(&app),
+        ) {
+            st.lock().unwrap().reject_invalid(&mut reg);
         }
         return current_view(&app);
     };
@@ -477,14 +500,27 @@ mod tests {
 
     #[test]
     fn shortcut_fields_follow_the_ipc_contract() {
-        let mut view = AppearanceView::default();
-        view.shortcut = Some("Ctrl+Alt+N".into());
-        view.shortcut_error = Some(ShortcutError::InUse.into());
+        let view = AppearanceView {
+            shortcut: Some("Ctrl+Alt+N".into()),
+            shortcut_error: Some(ShortcutErrorView::InUse),
+            ..Default::default()
+        };
         let json = serde_json::to_value(&view).unwrap();
         assert_eq!(json["shortcut"], "Ctrl+Alt+N");
         assert_eq!(json["shortcutError"], "in_use");
+        let mut st = ShortcutState {
+            failed: true,
+            ..Default::default()
+        };
+        assert_eq!(shortcut_error_view(&st), Some(ShortcutErrorView::InUse));
+        st.notice = Some(ShortcutError::InUse);
         assert_eq!(
-            serde_json::to_value(ShortcutErrorView::from(ShortcutError::Invalid)).unwrap(),
+            serde_json::to_value(shortcut_error_view(&st)).unwrap(),
+            "refused"
+        );
+        st.notice = Some(ShortcutError::Invalid);
+        assert_eq!(
+            serde_json::to_value(shortcut_error_view(&st)).unwrap(),
             "invalid"
         );
         let empty = serde_json::to_value(AppearanceView::default()).unwrap();

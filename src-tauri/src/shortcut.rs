@@ -179,12 +179,16 @@ pub enum ShortcutError {
     InUse,
 }
 
-/// Atalho registrado agora e o resultado do último registro
+/// Atalho registrado agora e o resultado das últimas tentativas
 /// (data-model.md → Estado do atalho no runtime).
 #[derive(Debug, Default)]
 pub struct ShortcutState {
     pub registered: Option<Shortcut>,
-    pub last_error: Option<ShortcutError>,
+    /// O atalho salvo não está registrado (falhou na abertura, ao voltar da
+    /// pausa ou ao voltar ao anterior): o aviso fica até dar certo.
+    pub failed: bool,
+    /// Resultado da última gravação recusada; some na próxima tentativa.
+    pub notice: Option<ShortcutError>,
     /// Solto enquanto a tela de Configurações grava uma combinação.
     pub paused: bool,
 }
@@ -194,12 +198,13 @@ impl ShortcutState {
     /// aviso das Configurações.
     pub fn start(&mut self, reg: &mut impl Registrar, saved: Option<Shortcut>) {
         self.registered = None;
-        self.last_error = None;
+        self.notice = None;
+        self.failed = false;
         if let Some(s) = saved {
             if reg.register(&s) {
                 self.registered = Some(s);
             } else {
-                self.last_error = Some(ShortcutError::InUse);
+                self.failed = true;
             }
         }
     }
@@ -214,35 +219,48 @@ impl ShortcutState {
         let previous = self.registered.take();
         reg.unregister();
         self.paused = false;
+        self.notice = None;
         let Some(next) = next else {
-            self.last_error = None;
+            self.failed = false;
             return Ok(());
         };
         if reg.register(&next) {
             self.registered = Some(next);
-            self.last_error = None;
+            self.failed = false;
             Ok(())
         } else {
-            if let Some(p) = previous
-                && reg.register(&p)
-            {
-                self.registered = Some(p);
+            if let Some(p) = previous {
+                if reg.register(&p) {
+                    self.registered = Some(p);
+                } else {
+                    self.failed = true;
+                }
             }
-            self.last_error = Some(ShortcutError::InUse);
+            self.notice = Some(ShortcutError::InUse);
             Err(ShortcutError::InUse)
         }
     }
 
+    /// Texto fora das regras: não troca nada, e o atalho solto pela gravação
+    /// volta.
+    pub fn reject_invalid(&mut self, reg: &mut impl Registrar) {
+        self.resume(reg);
+        self.notice = Some(ShortcutError::Invalid);
+    }
+
     /// Solta o atalho durante a gravação, para a combinação chegar à tela.
     pub fn pause(&mut self, reg: &mut impl Registrar) {
+        self.notice = None;
         if self.registered.is_some() && !self.paused {
             reg.unregister();
             self.paused = true;
         }
     }
 
-    /// Volta a registrar o atalho depois de cancelar a gravação.
+    /// Volta a registrar o atalho depois de cancelar a gravação (ou de a
+    /// janela de Configurações fechar no meio dela).
     pub fn resume(&mut self, reg: &mut impl Registrar) {
+        self.notice = None;
         if !self.paused {
             return;
         }
@@ -251,7 +269,7 @@ impl ShortcutState {
             && !reg.register(&s)
         {
             self.registered = None;
-            self.last_error = Some(ShortcutError::InUse);
+            self.failed = true;
         }
     }
 }
@@ -349,13 +367,24 @@ pub fn registrar<R: Runtime>(app: &AppHandle<R>) -> Option<Win32Registrar> {
     }
 }
 
-/// Botão esquerdo do mouse apertado: arraste em andamento (FR-010).
+/// Botão principal do mouse apertado: arraste em andamento (FR-010).
 pub fn mouse_button_down() -> bool {
     #[cfg(windows)]
     {
-        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
-        // SAFETY: só lê o estado de uma tecla.
-        unsafe { GetAsyncKeyState(VK_LBUTTON as i32) < 0 }
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON,
+        };
+        use windows_sys::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+        // SAFETY: só lê uma configuração do sistema e o estado de uma tecla.
+        unsafe {
+            // Botões trocados (canhoto): o botão principal é o direito físico.
+            let primary = if GetSystemMetrics(SM_SWAPBUTTON) != 0 {
+                VK_RBUTTON
+            } else {
+                VK_LBUTTON
+            };
+            GetAsyncKeyState(primary as i32) < 0
+        }
     }
     #[cfg(not(windows))]
     {
@@ -457,7 +486,12 @@ mod tests {
         );
         assert_eq!(st.registered, Some(sc("Ctrl+Alt+N")));
         assert_eq!(reg.active.as_deref(), Some("Ctrl+Alt+N"));
-        assert_eq!(st.last_error, Some(ShortcutError::InUse));
+        // Recusa da troca: o anterior continua, sem o aviso de "não funciona".
+        assert_eq!(st.notice, Some(ShortcutError::InUse));
+        assert!(!st.failed);
+        // A próxima gravação limpa o aviso.
+        st.pause(&mut reg);
+        assert_eq!(st.notice, None);
     }
 
     #[test]
@@ -466,7 +500,7 @@ mod tests {
         let mut st = ShortcutState::default();
         st.start(&mut reg, Some(sc("Ctrl+Alt+N")));
         assert_eq!(st.replace(&mut reg, Some(sc("Ctrl+Alt+N"))), Ok(()));
-        assert_eq!(st.last_error, None);
+        assert_eq!(st.notice, None);
         // Soltou antes de registrar de novo.
         assert_eq!(
             reg.calls,
@@ -493,10 +527,14 @@ mod tests {
         let mut st = ShortcutState::default();
         st.start(&mut reg, Some(sc("Ctrl+Alt+N")));
         assert_eq!(st.registered, None);
-        assert_eq!(st.last_error, Some(ShortcutError::InUse));
+        assert!(st.failed);
+        // Uma gravação inválida não apaga o aviso da abertura.
+        st.reject_invalid(&mut reg);
+        assert!(st.failed);
+        assert_eq!(st.notice, Some(ShortcutError::Invalid));
         // Sem atalho salvo, sem aviso.
         st.start(&mut reg, None);
-        assert_eq!(st.last_error, None);
+        assert!(!st.failed);
     }
 
     #[test]
@@ -514,6 +552,34 @@ mod tests {
         st.pause(&mut reg);
         assert_eq!(st.replace(&mut reg, Some(sc("Ctrl+Shift+K"))), Ok(()));
         assert_eq!(reg.active.as_deref(), Some("Ctrl+Shift+K"));
+    }
+
+    #[test]
+    fn invalid_text_during_the_pause_brings_the_previous_back() {
+        let mut reg = Fake::default();
+        let mut st = ShortcutState::default();
+        st.start(&mut reg, Some(sc("Ctrl+Alt+N")));
+        st.pause(&mut reg);
+        st.reject_invalid(&mut reg);
+        assert_eq!(reg.active.as_deref(), Some("Ctrl+Alt+N"));
+        assert!(!st.paused);
+    }
+
+    #[test]
+    fn closing_settings_while_recording_registers_again() {
+        // A janela de Configurações chama `resume` ao ser destruída.
+        let mut reg = Fake::default();
+        let mut st = ShortcutState::default();
+        st.start(&mut reg, Some(sc("Ctrl+Alt+N")));
+        st.pause(&mut reg);
+        st.resume(&mut reg);
+        assert_eq!(reg.active.as_deref(), Some("Ctrl+Alt+N"));
+        // Se outro app pegou a combinação nesse meio-tempo: aviso.
+        st.pause(&mut reg);
+        reg.taken.push("Ctrl+Alt+N".into());
+        st.resume(&mut reg);
+        assert!(st.failed);
+        assert_eq!(st.registered, None);
     }
 
     fn prefs(visible: bool, mode: Mode) -> Preferences {
