@@ -59,7 +59,8 @@ export class RevealMachine {
   /** Saiu do traço antes de aparecer. */
   stripLeave() {
     this.inside = false;
-    if (this.phase !== "arming") return;
+    // Depois de um toque o navegador manda `pointerleave`: não é saída.
+    if (this.phase !== "arming" || this.touch) return;
     this.cancel();
     this.go("hidden");
   }
@@ -80,7 +81,8 @@ export class RevealMachine {
   touchActivity() {
     this.touch = true;
     this.inside = false;
-    if (this.phase === "hidden" || this.phase === "arming") return;
+    // Em `showing`, o fim do efeito já agenda o sumiço do toque.
+    if (this.phase === "hidden" || this.phase === "arming" || this.phase === "showing") return;
     if (this.phase === "leaving" || this.phase === "hiding") this.go("shown");
     this.schedule(TOUCH_HOLD_MS, () => this.beginLeave(0));
   }
@@ -88,6 +90,11 @@ export class RevealMachine {
   /** Mouse sobre o notch ou o card. */
   enter() {
     this.inside = true;
+    if (this.touch) {
+      // Voltou ao mouse: o sumiço do toque não vale mais.
+      this.touch = false;
+      if (this.phase === "shown") this.cancel();
+    }
     if (this.phase === "leaving") {
       this.cancel();
       this.go("shown");
@@ -101,6 +108,7 @@ export class RevealMachine {
   /** Mouse saiu do notch e do card. */
   leave() {
     this.inside = false;
+    if (this.touch) return;
     if (this.phase === "arming") {
       this.stripLeave();
       return;
@@ -114,8 +122,9 @@ export class RevealMachine {
     if (hold && (this.phase === "leaving" || this.phase === "hiding")) {
       this.cancel();
       this.show();
-    } else if (!hold && !this.inside && this.phase === "shown") {
-      this.beginLeave(this.config.hideDelayMs);
+    } else if (!hold && this.phase === "shown") {
+      if (this.touch) this.schedule(TOUCH_HOLD_MS, () => this.beginLeave(0));
+      else if (!this.inside) this.beginLeave(this.config.hideDelayMs);
     }
   }
 
@@ -126,6 +135,9 @@ export class RevealMachine {
     this.inside = false;
     this.touch = false;
     this.go("hidden");
+    // Pedido idempotente: garante que a região não ficou aberta por um
+    // evento atrasado ou um pedido que falhou.
+    void this.setRevealed(false).catch(() => undefined);
   }
 
   dispose() {

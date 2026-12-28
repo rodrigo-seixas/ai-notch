@@ -53,6 +53,9 @@
 - T007: a opacidade em repouso (`--notch-rest-opacity`) fica para a História 3 (T022); o MVP usa a opacidade do tema.
 - T011: o Fade é o único efeito no MVP; o "Deslizar" e o "Nenhum" escolhidos nas Configurações chegam na História 3. Com reduzir movimento, a duração já é 0.
 - T013: a seção "Aparência" tem só o "Modo" por enquanto.
+- T004: `strip_region` só trata o topo; a base chega com a História 2 (T017, T018).
+- Revisão de QA do código: o `pointerleave` que vem depois de um toque não esconde o notch nem fecha o card; mostrar pelo menu fecha o card antes de voltar ao traço; um toque durante o efeito não prende o notch à mostra; `reset()` pede a região fechada (idempotente). Caneta mostra na hora, como o toque.
+- Para o gate T014: arrastar no modo escondido (a janela encosta no topo e pode sair de baixo do cursor) e trocar o modo durante o arraste da borda.
 
 ---
 

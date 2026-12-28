@@ -192,3 +192,37 @@ describe("modo escondido (spec 004, história 1)", () => {
     }
   });
 });
+
+describe("modo escondido com toque (spec 004, revisão de QA)", () => {
+  beforeEach(() => {
+    const revealedState = { ...hiddenState, revealed: true };
+    invoke.mockImplementation((cmd: string, args?: { revealed?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hiddenState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve(args?.revealed ? revealedState : hiddenState);
+      return Promise.resolve(null);
+    });
+  });
+
+  const touch = (type: string, target: Element) => {
+    const event = new MouseEvent(type, { bubbles: true, button: 0, clientX: 110, clientY: 12 });
+    Object.defineProperty(event, "pointerType", { value: "touch" });
+    target.dispatchEvent(event);
+  };
+
+  it("tocar no traço mostra o notch, que some 3 s depois do último toque", async () => {
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => touch("pointerdown", frame));
+    await act(async () => touch("pointerup", frame));
+    await act(async () => touch("pointerout", frame));
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    await act(async () => vi.advanceTimersByTime(2900));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    await act(async () => vi.advanceTimersByTime(100));
+    await act(async () => vi.advanceTimersByTime(180));
+    await act(async () => vi.advanceTimersByTime(1000));
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+  });
+});

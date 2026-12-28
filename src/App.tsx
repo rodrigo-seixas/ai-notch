@@ -88,6 +88,8 @@ function App() {
           }),
         );
         setPhase(machine.current.phase);
+        // Região aberta de uma página anterior (recarregada): volta ao traço.
+        if (next.revealed) machine.current.reset();
       } else {
         machine.current.configure(revealConfig(next));
         // O Rust voltou ao traço por fora (notch mostrado de novo pelo menu).
@@ -120,6 +122,8 @@ function App() {
   const cardOpen = state?.card != null;
   const hoverMode = state?.visibility.mode === "hover";
   const concealed = hoverMode && isConcealed(phase);
+  const concealedRef = useRef(false);
+  concealedRef.current = concealed;
 
   // Card aberto segura o notch à mostra (FR-005).
   useEffect(() => {
@@ -190,7 +194,8 @@ function App() {
     cancelCardTimer();
     cardTimer.current = window.setTimeout(() => {
       cardTimer.current = null;
-      if (press.current || resize.current) return;
+      // O card nunca abre com o notch escondido.
+      if (press.current || resize.current || concealedRef.current) return;
       setNow(Date.now());
       void setCard(true);
     }, CARD_DELAY_MS);
@@ -202,7 +207,10 @@ function App() {
     if (hoverMode && !concealed && !cardOpen && cardTimer.current === null) onPillEnter();
   };
 
-  const onFrameLeave = () => {
+  const onFrameLeave = (event?: PointerEvent<HTMLDivElement>) => {
+    // Depois de um toque o navegador manda `pointerleave`: não é saída, e o
+    // card aberto por toque continua aberto (some pelo tempo do toque).
+    if (hoverMode && event?.pointerType === "touch") return;
     if (hoverMode) {
       if (isConcealed(phase)) machine.current?.stripLeave();
       else machine.current?.leave();
@@ -213,7 +221,7 @@ function App() {
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (hoverMode && event.pointerType === "touch") {
+    if (hoverMode && (event.pointerType === "touch" || event.pointerType === "pen")) {
       if (concealed) machine.current?.stripTouch();
       else machine.current?.touchActivity();
     }
@@ -250,7 +258,7 @@ function App() {
       else if (phase === "hiding") machine.current?.enter();
       return;
     }
-    if (hoverMode) machine.current?.enter();
+    if (hoverMode && event.pointerType !== "touch") machine.current?.enter();
     // Na área transparente da janela ampliada (fora da pílula e do card):
     // fecha o card e devolve os cliques ao app de baixo.
     if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {

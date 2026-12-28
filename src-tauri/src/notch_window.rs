@@ -77,7 +77,12 @@ impl NotchRuntime {
         let prefs = &self.prefs.visibility;
         VisibilityState {
             mode: prefs.mode,
-            edge: prefs.edge,
+            // `hover` com `free` (arquivo editado à mão) vai para o topo, a única
+            // borda do MVP (research.md R7).
+            edge: match (prefs.mode, prefs.edge) {
+                (Mode::Hover, Edge::Free) => Edge::Top,
+                (_, edge) => edge,
+            },
             effect: prefs.effect.unwrap_or(theme.effect),
             effect_ms: theme.effect_ms,
             rest_opacity: prefs
@@ -297,9 +302,18 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
         return;
     };
     if visible {
-        // No modo escondido, mostrar pelo menu volta ao traço (research.md R1).
-        if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
-            runtime.lock().unwrap().revealed = false;
+        // No modo escondido, mostrar pelo menu volta ao traço (research.md R1),
+        // sem card aberto.
+        let hover = app
+            .try_state::<Mutex<NotchRuntime>>()
+            .map(|rt| {
+                let mut rt = rt.lock().unwrap();
+                rt.revealed = false;
+                rt.hover_mode()
+            })
+            .unwrap_or(false);
+        if hover {
+            close_card(app);
         }
         sync_region(app);
         resume(&window);
@@ -437,6 +451,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     };
     if clamped != (origin.x, origin.y) {
         let _ = window.set_position(PhysicalPosition::new(clamped.0, clamped.1));
+        sync_region(app);
     }
     let mut runtime = runtime.lock().unwrap();
     let prefs = Preferences {
@@ -570,6 +585,19 @@ pub fn set_revealed<R: Runtime>(app: AppHandle<R>, revealed: bool) -> NotchState
     app.state::<Mutex<NotchRuntime>>().lock().unwrap().state()
 }
 
+/// Preferências com o modo novo; `None` se o modo já é esse.
+fn prefs_for_mode(current: &Preferences, mode: Mode) -> Option<Preferences> {
+    if current.visibility.mode == mode {
+        return None;
+    }
+    let mut prefs = current.clone();
+    prefs.visibility.mode = mode;
+    if mode == Mode::Hover {
+        prefs.visibility.edge = Edge::Top;
+    }
+    Some(prefs)
+}
+
 /// Troca o modo de visibilidade e salva (FR-001, FR-018). Ao ligar o modo
 /// escondido, o notch encosta no topo (FR-010) e vira traço.
 pub fn set_visibility_mode<R: Runtime>(app: &AppHandle<R>, mode: Mode) {
@@ -578,14 +606,8 @@ pub fn set_visibility_mode<R: Runtime>(app: &AppHandle<R>, mode: Mode) {
     };
     {
         let mut rt = runtime.lock().unwrap();
-        if rt.prefs.visibility.mode == mode {
+        let Some(prefs) = prefs_for_mode(&rt.prefs, mode) else {
             return;
-        }
-        let mut prefs = rt.prefs.clone();
-        prefs.visibility.mode = mode;
-        prefs.visibility.edge = match mode {
-            Mode::Hover => Edge::Top,
-            Mode::Always => prefs.visibility.edge,
         };
         rt.update_prefs(prefs);
         rt.revealed = false;
@@ -910,6 +932,37 @@ mod tests {
                 .rest_opacity,
             0.9
         );
+    }
+
+    #[test]
+    fn hover_mode_with_a_free_edge_goes_to_the_top() {
+        let mut prefs = Preferences::default();
+        prefs.visibility.mode = Mode::Hover;
+        prefs.visibility.edge = Edge::Free;
+        assert_eq!(runtime_with(prefs, 1.0).visibility().edge, Edge::Top);
+        // No modo sempre visível, solto continua solto.
+        assert_eq!(
+            runtime_with(Preferences::default(), 1.0).visibility().edge,
+            Edge::Free
+        );
+    }
+
+    #[test]
+    fn changing_the_mode_saves_it_and_hover_goes_to_the_top() {
+        let dir = std::env::temp_dir().join(format!("ainotch-mode-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut runtime = runtime_with(Preferences::default(), 1.0);
+        runtime.config_dir = Some(dir.clone());
+        assert_eq!(prefs_for_mode(&runtime.prefs, Mode::Always), None);
+        let hover = prefs_for_mode(&runtime.prefs, Mode::Hover).unwrap();
+        assert_eq!(hover.visibility.mode, Mode::Hover);
+        assert_eq!(hover.visibility.edge, Edge::Top);
+        runtime.update_prefs(hover.clone());
+        assert_eq!(preferences::load(&dir).visibility, hover.visibility);
+        // Voltar a sempre visível mantém a borda onde o notch está.
+        let back = prefs_for_mode(&hover, Mode::Always).unwrap();
+        assert_eq!(back.visibility.edge, Edge::Top);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

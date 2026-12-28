@@ -197,3 +197,66 @@ describe("máquina de aparecer e sumir (research.md R4)", () => {
     expect(source).not.toMatch(/requestAnimationFrame/);
   });
 });
+
+describe("máquina: toque e tempos do tema (revisão de QA)", () => {
+  it("o pointerleave depois de um toque não desfaz nada", async () => {
+    const { clock, machine, regions } = setup();
+    machine.stripTouch();
+    machine.stripLeave();
+    await clock.advance(180);
+    expect(machine.phase).toBe("shown");
+    machine.leave();
+    await clock.advance(TOUCH_HOLD_MS - 1);
+    expect(machine.phase).toBe("shown");
+    await clock.advance(1 + 180);
+    expect(machine.phase).toBe("hidden");
+    expect(regions).toEqual([true, false]);
+  });
+
+  it("toque durante o efeito e card aberto e fechado: termina escondido", async () => {
+    const { clock, machine } = setup();
+    machine.stripTouch();
+    await clock.advance(50);
+    expect(machine.phase).toBe("showing");
+    machine.touchActivity();
+    machine.setHold(true);
+    await clock.advance(5000);
+    expect(machine.phase).toBe("shown");
+    machine.setHold(false);
+    await clock.advance(TOUCH_HOLD_MS + 180);
+    expect(machine.phase).toBe("hidden");
+  });
+
+  it("voltar ao mouse depois de um toque cancela o sumiço do toque", async () => {
+    const { clock, machine } = setup();
+    machine.stripTouch();
+    await clock.advance(180);
+    machine.enter();
+    await clock.advance(TOUCH_HOLD_MS * 2);
+    expect(machine.phase).toBe("shown");
+    machine.leave();
+    await clock.advance(600 + 180);
+    expect(machine.phase).toBe("hidden");
+  });
+
+  it("usa os tempos recebidos, inclusive depois de configure()", async () => {
+    const { clock, machine } = setup({ revealDelayMs: 400, hideDelayMs: 1000, effectMs: 0 });
+    machine.stripMove();
+    await clock.advance(399);
+    expect(machine.phase).toBe("arming");
+    await clock.advance(1);
+    expect(machine.phase).toBe("shown");
+    machine.configure({ revealDelayMs: 400, hideDelayMs: 200, effectMs: 0 });
+    machine.leave();
+    await clock.advance(200);
+    expect(machine.phase).toBe("hidden");
+  });
+
+  it("reset volta ao traço e pede a região fechada", async () => {
+    const { clock, machine, regions } = await revealed();
+    machine.reset();
+    await clock.advance(0);
+    expect(machine.phase).toBe("hidden");
+    expect(regions).toEqual([true, false]);
+  });
+});

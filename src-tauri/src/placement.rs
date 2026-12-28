@@ -623,6 +623,9 @@ mod tests {
         assert_eq!(region_for(&l, 1.0, true, true, false), None);
         assert_eq!(region_for(&l, 1.0, true, false, true), None);
         assert_eq!(region_for(&l, 1.0, false, false, false), None);
+        // DPI mudado com o mesmo layout: x e largura em px físicos.
+        let at2 = region_for(&l, 2.0, true, false, false).unwrap();
+        assert_eq!((at2.x, at2.width, at2.height), (20, 400, STRIP_REGION_PX));
         // Escala mudada: a região acompanha o novo tamanho.
         let big = layout(&default_theme(), 1.5);
         assert_eq!(
