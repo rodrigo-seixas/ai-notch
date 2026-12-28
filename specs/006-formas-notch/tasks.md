@@ -68,7 +68,7 @@ Nada a preparar: sem dependência nova (plan.md).
 - [x] T015 [US3] Polígono da Gota em `src-tauri/src/placement.rs` e `window_region.rs` (`RegionShape::Polygon`, research.md R2), conferido contra a tabela de T012; contorno ampliado com `raio + m` nas curvas convexas e `max(f − m, 0)` nos ombros, e o lado da tela até a borda da janela; testes: um ponto a mais de `margin` ao lado da ponta fica fora, nos casos `f > m` e `f ≤ m`
 - [x] T016 [US4] Testes da história 4 em `src/App.test.tsx`: as três formas no modo escondido (o traço continua centrado), com os quatro efeitos e com o card aberto; trocar de forma no modo escondido mantém o notch escondido
 - [x] T017 [US3] Subir a versão para 0.8.1 e rodar todas as checagens de T010 com `v0.8.1`
-- [ ] T018 [US3] Validação do Rodrigo no Windows: Cenário B e medição
+- [x] T018 [US3] Validação do Rodrigo no Windows: Cenário B e medição (validado pelo Rodrigo em 28/12/2026, com o instalador da correção do desenho; T011 validada no mesmo dia)
 
 **Checkpoint**: PR 2 mesclado depois do Cenário B.
 
