@@ -47,3 +47,10 @@ Preparada em 27/12/2026 com a skill `spec-provider`. Ainda não é spec: falta o
 1. `Get-Command codex` e `codex --version`: o CLI está instalado? Se não, o app de desktop do Codex traz um `codex.exe` próprio?
 2. `Test-Path "$env:USERPROFILE\.codex\auth.json"`: só diz se o arquivo existe, sem abrir.
 3. Como você usa o Codex: app de desktop, extensão do VS Code ou terminal?
+
+## 5. Resultado dos testes no Windows (27/12/2026)
+
+- O Rodrigo usa o Codex pelo app de desktop, instalado pela Microsoft Store em dois pacotes: `OpenAI.Codex` (26.1218) e `OpenAI.CodexPrimaryRuntime`.
+- O `codex` não existe como comando no terminal. Os atalhos de execução do pacote são só `codex-chrome-native-host.exe` e `codex-core-command-runner.exe`. Não há um `codex.exe` que outro programa possa chamar. O executável do runtime fica em `C:\Program Files\WindowsApps`, uma pasta protegida, e o nome dela muda a cada versão.
+- `%USERPROFILE%\.codex\auth.json` existe. O app de desktop guarda o login no mesmo lugar que o CLI. O arquivo não foi aberto.
+- **Consequência**: para usar o app-server oficial, o Codex CLI precisa estar instalado (uma vez). Ele usa o mesmo `auth.json` e o mesmo login do app, sem pedir login de novo. A alternativa sem instalar nada é ler o `auth.json` e chamar o endpoint interno `wham/usage`, a mesma zona cinzenta do Claude.
