@@ -18,7 +18,15 @@ const base: SettingsView = {
   warnings: [],
   update: null,
   providers: [],
-  appearance: { mode: "always", edge: "free", effect: "fade", restOpacityPercent: 100, lowContrast: false },
+  appearance: {
+    mode: "always",
+    edge: "free",
+    effect: "fade",
+    restOpacityPercent: 100,
+    lowContrast: false,
+    shortcut: null,
+    shortcutError: null,
+  },
 };
 
 function fakeApi(view: SettingsView = base) {
@@ -41,6 +49,14 @@ function fakeApi(view: SettingsView = base) {
       ...view,
       appearance: { ...view.appearance, restOpacityPercent: percent, lowContrast: percent < 60 },
     })),
+    setShortcut: vi.fn(async (shortcut: string) =>
+      shortcut === "Ctrl+Shift+M"
+        ? { ...view, appearance: { ...view.appearance, shortcutError: "refused" as const } }
+        : { ...view, appearance: { ...view.appearance, shortcut, shortcutError: null } },
+    ),
+    clearShortcut: vi.fn(async () => ({ ...view, appearance: { ...view.appearance, shortcut: null } })),
+    pauseShortcut: vi.fn(async () => undefined),
+    resumeShortcut: vi.fn(async () => view),
     onChanged: (apply) => {
       listener = apply;
       return () => (listener = null);
@@ -262,7 +278,7 @@ describe("tela de Configurações", () => {
     );
     expect(el.textContent).toContain("Claude: login expirado");
     // Codex abaixo do Claude (spec 005, FR-016).
-    const lines = [...el.querySelectorAll("[role=status]:not(#rest-opacity-warning)")].map((l) => l.textContent);
+    const lines = [...el.querySelectorAll("[role=status]:not(#rest-opacity-warning):not(#shortcut-warning)")].map((l) => l.textContent);
     expect(lines).toEqual(["Claude: login expirado", "Codex: não instalado"]);
     const empty = await render(fakeApi().api);
     expect(empty.textContent).toContain("Claude: sem dados");
@@ -272,5 +288,111 @@ describe("tela de Configurações", () => {
     const api = { ...fakeApi().api, load: vi.fn(async () => Promise.reject(new Error("x"))) };
     const el = await render(api);
     expect(el.querySelector("[role=alert]")).not.toBeNull();
+  });
+});
+
+describe("atalho de teclado (spec 004b, história 2)", () => {
+  const key = (el: Element, code: string, mods: Partial<KeyboardEventInit> = {}) =>
+    el.dispatchEvent(new KeyboardEvent("keydown", { code, bubbles: true, cancelable: true, ...mods }));
+  const record = (el: HTMLElement) => button(el, "Gravar atalho");
+  const warning = (el: HTMLElement) => el.querySelector("#shortcut-warning")!.textContent;
+
+  it("grava Ctrl+Alt+N, mostra escrito e pausa o atalho durante a gravação", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    expect(el.querySelector("#shortcut-current")!.textContent).toBe("Atalho para mostrar e esconder: nenhum");
+    const b = record(el);
+    await act(async () => b.click());
+    expect(api.pauseShortcut).toHaveBeenCalled();
+    expect(el.querySelector("#shortcut-hint")!.textContent).toContain("Esc cancela");
+    // Só a modificadora não encerra a gravação.
+    await act(async () => key(b, "ControlLeft", { ctrlKey: true }));
+    expect(b.getAttribute("aria-pressed")).toBe("true");
+    await act(async () => key(b, "KeyN", { ctrlKey: true, altKey: true }));
+    expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Alt+N");
+    expect(el.querySelector("#shortcut-current")!.textContent).toBe(
+      "Atalho para mostrar e esconder: Ctrl + Alt + N",
+    );
+  });
+
+  it("recusa no próprio frontend sem modificadora e com AltGr", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const b = record(el);
+    await act(async () => b.click());
+    await act(async () => key(b, "KeyN"));
+    expect(warning(el)).toBe("Use Ctrl, Alt, Shift ou Win junto com a tecla.");
+    await act(async () => key(b, "KeyQ", { ctrlKey: true, altKey: true }));
+    expect(warning(el)).toContain("AltGr");
+    await act(async () => key(b, "F12", { ctrlKey: true }));
+    expect(warning(el)).toContain("menos F12");
+    expect(api.setShortcut).not.toHaveBeenCalled();
+  });
+
+  it("recusa do sistema: aviso de em uso, sempre no mesmo lugar", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    expect(el.querySelector("#shortcut-warning")!.getAttribute("role")).toBe("status");
+    const b = record(el);
+    await act(async () => b.click());
+    await act(async () => key(b, "KeyM", { ctrlKey: true, shiftKey: true }));
+    expect(warning(el)).toBe("Essa combinação está em uso por outro app. Escolha outra.");
+  });
+
+  it("aviso da abertura: o atalho salvo não pôde ser registrado", async () => {
+    const el = await render(
+      fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N", shortcutError: "in_use" } }).api,
+    );
+    expect(warning(el)).toBe(
+      "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação.",
+    );
+  });
+
+  it("recusa da troca com atalho salvo: o anterior continua valendo", async () => {
+    const el = await render(
+      fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N", shortcutError: "refused" } }).api,
+    );
+    expect(warning(el)).toBe("Essa combinação está em uso por outro app. O atalho Ctrl + Alt + N continua valendo.");
+  });
+
+  it("sair da tela no meio da gravação religa o atalho", async () => {
+    const { api } = fakeApi();
+    const el = document.createElement("div");
+    document.body.appendChild(el);
+    const root = createRoot(el);
+    await act(async () => root.render(<Settings api={api} />));
+    await act(async () => record(el).click());
+    await act(async () => root.unmount());
+    expect(api.resumeShortcut).toHaveBeenCalled();
+  });
+
+  it("remover: libera o atalho e o foco volta ao botão de gravar", async () => {
+    const { api } = fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N" } });
+    const el = await render(api);
+    await act(async () => button(el, "Remover atalho").focus());
+    await act(async () => button(el, "Remover atalho").click());
+    expect(api.clearShortcut).toHaveBeenCalled();
+    expect(el.textContent).not.toContain("Remover atalho");
+    expect(document.activeElement).toBe(record(el));
+  });
+
+  it("Esc e a perda de foco cancelam e religam o atalho; Tab não é capturado", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const b = record(el);
+    await act(async () => b.click());
+    await act(async () => key(b, "Escape"));
+    expect(api.resumeShortcut).toHaveBeenCalledTimes(1);
+    expect(b.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => b.click());
+    const tab = new KeyboardEvent("keydown", { code: "Tab", bubbles: true, cancelable: true });
+    await act(async () => b.dispatchEvent(tab));
+    expect(tab.defaultPrevented).toBe(false);
+    await act(async () => {
+      b.focus();
+      b.blur();
+    });
+    expect(api.resumeShortcut).toHaveBeenCalledTimes(2);
+    expect(api.setShortcut).not.toHaveBeenCalled();
   });
 });

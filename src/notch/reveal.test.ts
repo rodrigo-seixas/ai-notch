@@ -260,3 +260,81 @@ describe("máquina: toque e tempos do tema (revisão de QA)", () => {
     expect(regions).toEqual([true, false]);
   });
 });
+
+describe("atalho de teclado (spec 004b, research.md R5)", () => {
+  it("(a) escondido: aparece e fica visível sem o mouse", async () => {
+    const t = setup();
+    expect(t.machine.shortcutToggle()).toBe("show");
+    await t.clock.advance(180);
+    expect(t.machine.phase).toBe("shown");
+    await t.clock.advance(10_000);
+    expect(t.machine.phase).toBe("shown");
+    expect(t.regions).toEqual([true]);
+  });
+
+  it("(a2) de novo: volta ao traço", async () => {
+    const t = setup();
+    t.machine.shortcutToggle();
+    await t.clock.advance(180);
+    expect(t.machine.shortcutToggle()).toBe("hide");
+    expect(t.machine.phase).toBe("hiding");
+    await t.clock.advance(180);
+    expect(t.machine.phase).toBe("hidden");
+    expect(t.regions).toEqual([true, false]);
+  });
+
+  it("(b) o mouse entra e sai: a regra normal de sumir volta", async () => {
+    const t = setup();
+    t.machine.shortcutToggle();
+    await t.clock.advance(180);
+    t.machine.enter();
+    t.machine.leave();
+    await t.clock.advance(600 + 180);
+    expect(t.machine.phase).toBe("hidden");
+  });
+
+  it("(c) com o card aberto, o atalho esconde mesmo assim", async () => {
+    const t = await revealed();
+    t.machine.enter();
+    t.machine.setHold(true);
+    expect(t.machine.shortcutToggle()).toBe("hide");
+    await t.clock.advance(180);
+    expect(t.machine.phase).toBe("hidden");
+  });
+
+  it("(d) sumindo (leaving ou hiding) ou armando: o atalho mostra", async () => {
+    for (const stop of [100, 600 + 90]) {
+      const t = await revealed();
+      t.machine.leave();
+      await t.clock.advance(stop);
+      expect(["leaving", "hiding"]).toContain(t.machine.phase);
+      expect(t.machine.shortcutToggle()).toBe("show");
+      await t.clock.advance(5_000);
+      expect(t.machine.phase).toBe("shown");
+    }
+    const t = setup();
+    t.machine.stripMove();
+    expect(t.machine.phase).toBe("arming");
+    expect(t.machine.shortcutToggle()).toBe("show");
+    await t.clock.advance(180);
+    expect(t.machine.phase).toBe("shown");
+  });
+
+  it("(e) mostrado pelo mouse: o atalho esconde", async () => {
+    const t = await revealed();
+    t.machine.enter();
+    expect(t.machine.shortcutToggle()).toBe("hide");
+    await t.clock.advance(180);
+    expect(t.machine.phase).toBe("hidden");
+  });
+
+  it("(f) fechar o card não solta o atalho", async () => {
+    const t = setup();
+    t.machine.shortcutToggle();
+    await t.clock.advance(180);
+    t.machine.setHold(true);
+    t.machine.setHold(false);
+    await t.clock.advance(10_000);
+    expect(t.machine.phase).toBe("shown");
+  });
+});

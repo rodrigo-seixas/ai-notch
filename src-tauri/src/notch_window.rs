@@ -21,6 +21,7 @@ use crate::preferences::{self, Edge, Mode, Preferences};
 use crate::theme::{self, Effect, LoadedTheme, Theme, ThemeWarning};
 use crate::tray;
 use crate::window_region;
+use crate::{settings_window, shortcut};
 
 pub const NOTCH_LABEL: &str = "notch";
 pub const STATE_CHANGED_EVENT: &str = "notch://state-changed";
@@ -401,6 +402,60 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
     };
     apply_visibility(app, visible);
     tray::refresh(app);
+}
+
+/// Evento do atalho para a máquina de aparecer (spec 004b,
+/// contracts/shortcut-ipc.md).
+pub const SHORTCUT_EVENT: &str = "notch://shortcut";
+
+/// Registra o atalho salvo ao abrir e liga o `WM_HOTKEY` à ação
+/// (research.md R3). A falha fica guardada para o aviso das Configurações.
+pub fn start_shortcut<R: Runtime>(app: &AppHandle<R>) {
+    let saved = app
+        .try_state::<Mutex<NotchRuntime>>()
+        .and_then(|rt| rt.lock().unwrap().prefs.shortcut.clone())
+        .and_then(|t| shortcut::Shortcut::parse(&t));
+    if let (Some(state), Some(mut reg)) = (
+        app.try_state::<shortcut::ShortcutRuntime>(),
+        shortcut::registrar(app),
+    ) {
+        state.lock().unwrap().start(&mut reg, saved);
+    }
+    let handle = app.clone();
+    window_region::set_hotkey_handler(move || {
+        // Fora do procedimento da janela: a mensagem também chega dentro do
+        // laço modal do arraste, e ali não se mexe na janela.
+        let app = handle.clone();
+        std::thread::spawn(move || {
+            let inner = app.clone();
+            let _ = app.run_on_main_thread(move || on_shortcut(&inner));
+        });
+    });
+}
+
+/// O atalho foi apertado (research.md R5).
+pub fn on_shortcut<R: Runtime>(app: &AppHandle<R>) {
+    let Some(prefs) = app
+        .try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().prefs.clone())
+    else {
+        return;
+    };
+    match shortcut::shortcut_action(&prefs, shortcut::mouse_button_down()) {
+        shortcut::Action::Ignore => {}
+        shortcut::Action::ToggleVisible => {
+            toggle_visibility(app);
+            settings_window::notify_changed(app);
+        }
+        shortcut::Action::ShowAndReveal => {
+            toggle_visibility(app);
+            settings_window::notify_changed(app);
+            let _ = app.emit_to(NOTCH_LABEL, SHORTCUT_EVENT, ());
+        }
+        shortcut::Action::Reveal => {
+            let _ = app.emit_to(NOTCH_LABEL, SHORTCUT_EVENT, ());
+        }
+    }
 }
 
 /// Segunda execução do atalho: mostra o notch e salva (FR-005).

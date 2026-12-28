@@ -39,7 +39,8 @@
 - **Ordem ao trocar:** `UnregisterHotKey` do atual, depois `RegisterHotKey` do novo; se falhar, registra o anterior de novo e devolve `in_use`. Gravar a mesma combinação, então, nunca dá `in_use`.
 - **No subclass:** o `WM_HOTKEY` com `wparam == HOTKEY_ID` só agenda a ação (spawn mais `run_on_main_thread`) e retorna 0. Ali dentro não se pega o `Mutex<NotchRuntime>` nem se mexe na janela, porque a mensagem também chega dentro do laço modal do arraste.
 - **Falha na abertura:** o resultado do registro feito no `setup` fica guardado no runtime e aparece como `shortcutError: "in_use"` nas Configurações. É o único caminho realista de "em uso", porque combinações de outros apps nem chegam à página de gravação.
-- **Gravação:** `pause_shortcut` solta o atalho enquanto a tela grava, e `resume_shortcut` religa ao cancelar.
+- **Gravação:** `pause_shortcut` solta o atalho enquanto a tela grava, e `resume_shortcut` religa ao cancelar. Fechar a janela no meio da gravação (X ou Alt+F4) também religa, pelo evento `Destroyed` da janela de Configurações, que chega na thread principal.
+- **Arraste:** "arrastando" é o botão principal do mouse apertado (`GetAsyncKeyState`), respeitando a troca de botões para canhotos (`SM_SWAPBUTTON`).
 
 **Por quê**:
 - O plugin `tauri-plugin-global-shortcut` faria o mesmo com mais um crate e outra thread com laço de mensagens (princípio IV).

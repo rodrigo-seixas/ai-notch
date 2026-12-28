@@ -11,6 +11,7 @@ mod preferences;
 mod provider;
 mod providers;
 mod settings_window;
+mod shortcut;
 mod theme;
 mod tray;
 mod update;
@@ -41,6 +42,10 @@ pub fn run() {
             settings_window::set_visibility_mode,
             settings_window::set_effect,
             settings_window::set_rest_opacity,
+            settings_window::set_shortcut,
+            settings_window::clear_shortcut,
+            settings_window::pause_shortcut,
+            settings_window::resume_shortcut,
             providers::get_provider_snapshots
         ])
         .setup(|app| {
@@ -50,10 +55,12 @@ pub fn run() {
                 update::Schedule::default(),
             ));
             app.manage(Mutex::new(notch_window::load_runtime(app.handle())));
+            app.manage(shortcut::ShortcutRuntime::default());
             app.manage(providers::Providers::load(app.handle()));
             autostart::apply_first_run(app.handle());
             tray::create(app.handle())?;
             notch_window::create(app.handle())?;
+            notch_window::start_shortcut(app.handle());
             update::spawn_loop(app.handle().clone());
             providers::spawn_loop(app.handle().clone());
             Ok(())

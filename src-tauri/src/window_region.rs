@@ -6,7 +6,20 @@
 
 use tauri::{Runtime, WebviewWindow};
 
+use std::sync::OnceLock;
+
 use crate::placement::RegionRect;
+
+/// Ação do atalho de teclado, chamada quando o `WM_HOTKEY` chega ao
+/// subclass (spec 004b, research.md R3).
+type HotkeyHandler = Box<dyn Fn() + Send + Sync>;
+static HOTKEY_HANDLER: OnceLock<HotkeyHandler> = OnceLock::new();
+
+/// Guarda a ação do atalho. Só a primeira chamada vale: a janela do notch
+/// existe uma vez por execução.
+pub fn set_hotkey_handler(handler: impl Fn() + Send + Sync + 'static) {
+    let _ = HOTKEY_HANDLER.set(Box::new(handler));
+}
 
 /// Aplica a região; `None` volta à janela inteira (região nula, que acompanha
 /// o tamanho da janela sozinha). Falhas são ignoradas: no pior caso o notch
@@ -111,7 +124,7 @@ unsafe extern "system" fn frameless_proc(
 ) -> windows_sys::Win32::Foundation::LRESULT {
     use windows_sys::Win32::UI::Shell::DefSubclassProc;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, STYLESTRUCT, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING,
+        GWL_STYLE, STYLESTRUCT, WM_HOTKEY, WM_NCACTIVATE, WM_NCPAINT, WM_STYLECHANGING,
     };
     // SAFETY: chamado pelo Windows com mensagens desta janela; em
     // `WM_STYLECHANGING`, `lparam` aponta para um `STYLESTRUCT` gravável.
@@ -125,6 +138,13 @@ unsafe extern "system" fn frameless_proc(
             WM_NCPAINT => return 0,
             // `lparam = -1`: ativa e desativa sem redesenhar a barra de título.
             WM_NCACTIVATE => return DefSubclassProc(hwnd, msg, wparam, -1),
+            // O atalho de teclado: só agenda a ação e responde na hora.
+            WM_HOTKEY if wparam as i32 == crate::shortcut::HOTKEY_ID => {
+                if let Some(handler) = HOTKEY_HANDLER.get() {
+                    handler();
+                }
+                return 0;
+            }
             _ => {}
         }
         DefSubclassProc(hwnd, msg, wparam, lparam)

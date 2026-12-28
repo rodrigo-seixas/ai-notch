@@ -33,6 +33,9 @@ export class RevealMachine {
   private hold = false;
   /// Último gesto foi toque: o sumiço espera `TOUCH_HOLD_MS`.
   private touch = false;
+  /// Mostrado pelo atalho: não some sem o mouse (spec 004b, research.md R5).
+  /// Separado de `hold`, que é do card.
+  private shortcutHold = false;
   /// Conta os pedidos de região: a resposta de um pedido antigo é ignorada.
   private generation = 0;
 
@@ -87,9 +90,39 @@ export class RevealMachine {
     this.schedule(TOUCH_HOLD_MS, () => this.beginLeave(0));
   }
 
+  /**
+   * Atalho de teclado (spec 004b, research.md R5). Escondido ou sumindo:
+   * aparece e fica até o atalho de novo ou o mouse entrar e sair. À mostra:
+   * esconde já, mesmo com o card aberto. Devolve o que fez, para o App
+   * fechar o card ao esconder.
+   */
+  shortcutToggle(): "show" | "hide" {
+    this.touch = false;
+    if (this.phase === "showing" || this.phase === "shown") {
+      this.shortcutHold = false;
+      this.hideNow();
+      return "hide";
+    }
+    this.shortcutHold = true;
+    if (this.phase === "hidden" || this.phase === "arming") {
+      this.go("arming");
+      this.reveal();
+    } else if (this.phase === "leaving") {
+      this.cancel();
+      this.go("shown");
+    } else {
+      // `hiding`: a região ainda está aberta, só reverte o efeito.
+      this.cancel();
+      this.show();
+    }
+    return "show";
+  }
+
   /** Mouse sobre o notch ou o card. */
   enter() {
     this.inside = true;
+    // Depois do atalho, a regra normal volta quando o mouse passa por ele.
+    this.shortcutHold = false;
     if (this.touch) {
       // Voltou ao mouse: o sumiço do toque não vale mais.
       this.touch = false;
@@ -124,7 +157,7 @@ export class RevealMachine {
       this.show();
     } else if (!hold && this.phase === "shown") {
       if (this.touch) this.schedule(TOUCH_HOLD_MS, () => this.beginLeave(0));
-      else if (!this.inside) this.beginLeave(this.config.hideDelayMs);
+      else if (!this.inside && !this.shortcutHold) this.beginLeave(this.config.hideDelayMs);
     }
   }
 
@@ -134,6 +167,7 @@ export class RevealMachine {
     this.generation += 1;
     this.inside = false;
     this.touch = false;
+    this.shortcutHold = false;
     this.go("hidden");
     // Pedido idempotente: garante que a região não ficou aberta por um
     // evento atrasado ou um pedido que falhou.
@@ -168,25 +202,29 @@ export class RevealMachine {
       this.go("shown");
       if (this.touch && !this.hold) {
         this.schedule(TOUCH_HOLD_MS, () => this.beginLeave(0));
-      } else if (!this.inside && !this.hold) {
+      } else if (!this.inside && !this.hold && !this.shortcutHold) {
         this.beginLeave(this.config.hideDelayMs);
       }
     });
   }
 
   private beginLeave(delay: number) {
-    if (this.hold) return;
+    if (this.hold || this.shortcutHold) return;
     this.go("leaving");
-    this.schedule(delay, () => {
-      this.go("hiding");
-      // O fim do efeito vem deste temporizador, não do CSS (`transitionend`
-      // não chega quando a duração é 0).
-      this.schedule(this.config.effectMs, () => {
-        if (this.phase !== "hiding") return;
-        this.generation += 1;
-        this.go("hidden");
-        void this.setRevealed(false).catch(() => undefined);
-      });
+    this.schedule(delay, () => this.hideNow());
+  }
+
+  /** Começa o efeito de saída já; no fim, volta ao traço. */
+  private hideNow() {
+    this.cancel();
+    this.go("hiding");
+    // O fim do efeito vem deste temporizador, não do CSS (`transitionend`
+    // não chega quando a duração é 0).
+    this.schedule(this.config.effectMs, () => {
+      if (this.phase !== "hiding") return;
+      this.generation += 1;
+      this.go("hidden");
+      void this.setRevealed(false).catch(() => undefined);
     });
   }
 

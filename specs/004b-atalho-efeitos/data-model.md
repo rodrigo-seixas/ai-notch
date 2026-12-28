@@ -29,11 +29,18 @@ Fora da faixa, o tema é inválido, como na spec 004. Sem o campo, vale o padrã
 
 ## Estado do atalho no runtime
 
-- `shortcut_registered: Option<Shortcut>`: o atalho que está registrado no sistema agora.
-- `shortcut_failed: bool`: o registro da abertura ou da última troca falhou.
+- `registered: Option<Shortcut>`: o atalho que está registrado no sistema agora.
+- `failed: bool`: o atalho salvo não está registrado (falhou na abertura, ao voltar da pausa ou ao voltar ao anterior). O aviso fica até dar certo.
+- `notice: Option<Invalid | InUse>`: a última gravação recusada. Some na próxima tentativa.
 
 ## Estado da tela de Configurações (AppearanceView)
 
 Ganha dois campos:
 - `shortcut: string | null`: o texto canônico `Ctrl+Alt+N`. O frontend formata como "Ctrl + Alt + N".
-- `shortcutError: "in_use" | "invalid" | null`: também vale `in_use` quando o registro da abertura falhou.
+- `shortcutError`:
+  - `"invalid"`: a gravação não segue as regras;
+  - `"refused"`: a combinação nova está em uso por outro app, e o atalho anterior continua;
+  - `"in_use"`: o atalho salvo não está funcionando;
+  - `null`: nenhum aviso.
+
+  A gravação recusada vale mais que a falha antiga.

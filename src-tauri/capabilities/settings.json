@@ -16,6 +16,10 @@
     "allow-set-visibility-mode",
     "allow-set-effect",
     "allow-set-rest-opacity",
+    "allow-set-shortcut",
+    "allow-clear-shortcut",
+    "allow-pause-shortcut",
+    "allow-resume-shortcut",
     "allow-get-provider-snapshots"
   ]
 }

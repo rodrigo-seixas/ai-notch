@@ -17,6 +17,10 @@ fn main() {
             "set_visibility_mode",
             "set_effect",
             "set_rest_opacity",
+            "set_shortcut",
+            "clear_shortcut",
+            "pause_shortcut",
+            "resume_shortcut",
         ]),
     ))
     .expect("falha ao gerar o manifesto do app");
