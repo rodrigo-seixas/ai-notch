@@ -166,4 +166,21 @@ describe("themeToCss", () => {
       "--card-y": "52px",
     });
   });
+  it("Cartão: variáveis das linhas e anel do tamanho da linha (spec 006)", () => {
+    const card = { ...defaultState, shape: "card" as const, rows: 2, scale: 1.5 };
+    const vars = themeToCss(card);
+    expect(vars["--notch-card-row-height"]).toBe("48px");
+    expect(vars["--notch-card-padding"]).toBe("12px");
+    expect(vars["--notch-card-radius"]).toBe("18px");
+    expect(vars["--ring-size"]).toBe("36px");
+    // Na pílula, o anel continua seguindo a altura dela.
+    expect(themeToCss(defaultState)["--ring-size"]).toBe(`${Math.round(36 * 0.6)}px`);
+  });
+
+  it("card de detalhes fechado: no máximo a largura da janela fechada (spec 006, R8)", () => {
+    const narrow = { ...defaultState, windowSize: { width: 220, height: 56 } };
+    expect(themeToCss(narrow)["--card-width"]).toBe("220px");
+    const wide = { ...defaultState, windowSize: { width: 400, height: 56 } };
+    expect(themeToCss(wide)["--card-width"]).toBe("280px");
+  });
 });

@@ -74,12 +74,20 @@ export function themeToCss(
     "--ring-track": usage.colors.track,
     "--ring-stale-opacity": String(usage.staleOpacity),
     "--ring-width": px(usage.ringWidth * scale),
-    "--ring-size": px(Math.round(pill.height * 0.6)),
+    // No Cartão, o anel segue a linha, não a forma inteira (spec 006).
+    "--ring-size": px(
+      Math.round(state.shape === "card" ? theme.shapes.card.rowHeight * scale * 0.75 : pill.height * 0.6),
+    ),
+    // Cartão (specs/006-formas-notch/contracts/theme-shapes.md).
+    "--notch-card-row-height": px(Math.round(theme.shapes.card.rowHeight * scale)),
+    "--notch-card-padding": px(Math.round(theme.shapes.card.padding * scale)),
+    "--notch-card-radius": px(theme.shapes.card.cornerRadius * scale),
     "--card-bg": usage.card.background,
     "--card-fg": usage.card.text,
     "--card-muted": usage.card.muted,
-    // O card nunca é mais largo que a janela fechada (research.md R11).
-    "--card-width": px(card ? card.width : Math.min(usage.card.width * scale, pill.width + 2 * margin)),
+    // O card nunca é mais largo que a janela fechada (research.md R11), que
+    // tem no mínimo a largura mínima do card (spec 006, research.md R8).
+    "--card-width": px(card ? card.width : Math.min(usage.card.width * scale, state.windowSize.width)),
     "--card-radius": px(usage.card.cornerRadius * scale),
     "--card-font-size": px(Math.round(theme.font.size * scale * 0.92)),
     "--card-padding": px(Math.round(12 * scale)),

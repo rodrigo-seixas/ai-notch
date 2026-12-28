@@ -4,7 +4,9 @@ export interface Theme {
   formatVersion: number;
   id: string;
   name: string;
-  shape: "pill";
+  shape: Shape;
+  /** Medidas do Cartão e da Gota (specs/006-formas-notch/data-model.md). */
+  shapes: Shapes;
   size: { width: number; height: number };
   cornerRadius: number;
   colors: { background: string; text: string; border: string };
@@ -14,6 +16,14 @@ export interface Theme {
   opacity: number;
   showIcon: boolean;
   usage: Usage;
+}
+
+// Formas do notch (spec 006).
+export type Shape = "pill" | "card" | "drop";
+
+export interface Shapes {
+  card: { width: number; rowHeight: number; padding: number; cornerRadius: number };
+  drop: { width: number; widthTwo: number; height: number; shoulderRadius: number };
 }
 
 // Seção `usage` do tema (specs/003-provedor-claude/contracts/theme-usage.md).
@@ -59,6 +69,9 @@ export interface NotchState {
   windowSize: { width: number; height: number };
   pill: { x: number; y: number; width: number; height: number; radius: number };
   margin: number;
+  /** Forma efetiva e IAs no notch, de 1 a 4 (spec 006, data-model.md). */
+  shape: Shape;
+  rows: number;
   card: CardRect | null;
   visibility: VisibilityState;
   /** Região aberta (notch inteiro); sempre `true` fora do modo escondido. */

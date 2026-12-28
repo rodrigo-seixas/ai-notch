@@ -22,7 +22,9 @@ pub struct Theme {
     pub format_version: u32,
     pub id: String,
     pub name: String,
-    pub shape: String,
+    pub shape: Shape,
+    /// Medidas do Cartão e da Gota (spec 006, data-model.md).
+    pub shapes: Shapes,
     pub size: Size,
     pub corner_radius: f64,
     pub colors: Colors,
@@ -36,6 +38,77 @@ pub struct Theme {
     /// Traço, tempos e efeito do modo escondido (spec 004,
     /// contracts/theme-visibility.md).
     pub visibility: ThemeVisibility,
+}
+
+/// Forma do notch (spec 006, FR-001).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Shape {
+    Pill,
+    Card,
+    Drop,
+}
+
+impl Shape {
+    /// Lê o texto do tema; desconhecido é `None`, para o aviso citar o campo.
+    pub fn from_id(id: &str) -> Option<Shape> {
+        match id {
+            "pill" => Some(Shape::Pill),
+            "card" => Some(Shape::Card),
+            "drop" => Some(Shape::Drop),
+            _ => None,
+        }
+    }
+}
+
+/// Medidas do Cartão (spec 006, data-model.md).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct CardShape {
+    pub width: f64,
+    pub row_height: f64,
+    pub padding: f64,
+    pub corner_radius: f64,
+}
+
+impl Default for CardShape {
+    fn default() -> Self {
+        CardShape {
+            width: 280.0,
+            row_height: 32.0,
+            padding: 8.0,
+            corner_radius: 12.0,
+        }
+    }
+}
+
+/// Medidas da Gota (spec 006, data-model.md e research.md R3).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct DropShape {
+    pub width: f64,
+    pub width_two: f64,
+    pub height: f64,
+    pub shoulder_radius: f64,
+}
+
+impl Default for DropShape {
+    fn default() -> Self {
+        DropShape {
+            width: 96.0,
+            width_two: 152.0,
+            height: 40.0,
+            shoulder_radius: 10.0,
+        }
+    }
+}
+
+/// Seção `shapes` do tema; todo campo ausente usa o padrão.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Shapes {
+    pub card: CardShape,
+    pub drop: DropShape,
 }
 
 /// Efeito de entrada e saída do notch (spec 004, FR-013; Zoom e Desfoque
@@ -148,7 +221,8 @@ pub struct Font {
 struct RawTheme {
     id: String,
     name: String,
-    shape: String,
+    shape: Option<String>,
+    shapes: Option<serde_json::Value>,
     size: Size,
     corner_radius: Option<f64>,
     colors: RawColors,
@@ -240,7 +314,10 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
 
     check(is_valid_id(&raw.id), "id")?;
     check((1..=60).contains(&raw.name.chars().count()), "name")?;
-    check(raw.shape == "pill", "shape")?;
+    let shape = match raw.shape.as_deref() {
+        None => Shape::Pill,
+        Some(id) => Shape::from_id(id).ok_or(ThemeError::Field("shape"))?,
+    };
     check(in_range(raw.size.width, 80.0, 600.0), "size.width")?;
     check(in_range(raw.size.height, 20.0, 120.0), "size.height")?;
     check(raw.size.width >= raw.size.height, "size")?;
@@ -284,6 +361,10 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         Some(value) => parse_usage(value)?,
         None => default_usage(),
     };
+    let shapes = match raw.shapes {
+        Some(value) => parse_shapes(value, raw.font.size)?,
+        None => parse_shapes(serde_json::json!({}), raw.font.size)?,
+    };
     let visibility = match raw.visibility {
         Some(value) => parse_visibility(value)?,
         None => ThemeVisibility::default(),
@@ -293,7 +374,8 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         format_version: 1,
         id: raw.id,
         name: raw.name,
-        shape: raw.shape,
+        shape,
+        shapes,
         size: raw.size,
         corner_radius,
         colors: Colors {
@@ -313,6 +395,43 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         usage,
         visibility,
     })
+}
+
+/// Valida a seção `shapes`, com as faixas e as regras cruzadas de
+/// research.md R7 da spec 006: a forma precisa caber o anel e o texto.
+fn parse_shapes(value: serde_json::Value, font_size: f64) -> Result<Shapes, ThemeError> {
+    let s: Shapes = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
+    let ring = font_size * 1.6;
+    let c = s.card;
+    check(in_range(c.width, 160.0, 600.0), "shapes.card.width")?;
+    check(
+        in_range(c.row_height, 20.0, 64.0) && c.row_height >= ring,
+        "shapes.card.rowHeight",
+    )?;
+    check(in_range(c.padding, 0.0, 24.0), "shapes.card.padding")?;
+    check(
+        in_range(c.corner_radius, 0.0, 24.0)
+            && c.corner_radius <= (c.row_height + 2.0 * c.padding) / 2.0,
+        "shapes.card.cornerRadius",
+    )?;
+    let d = s.drop;
+    check(
+        in_range(d.width, 48.0, 300.0) && d.width >= font_size * 4.0,
+        "shapes.drop.width",
+    )?;
+    check(
+        in_range(d.width_two, d.width, 400.0),
+        "shapes.drop.widthTwo",
+    )?;
+    check(
+        in_range(d.shoulder_radius, 0.0, 24.0),
+        "shapes.drop.shoulderRadius",
+    )?;
+    check(
+        in_range(d.height, 24.0, 120.0) && d.height - d.shoulder_radius >= ring.max(12.0),
+        "shapes.drop.height",
+    )?;
+    Ok(s)
 }
 
 /// Valida a seção `visibility` (spec 004, contracts/theme-visibility.md).
@@ -729,6 +848,96 @@ mod tests {
         let mut text = fixture("valido-azul.json");
         text.push_str(&" ".repeat(MAX_THEME_BYTES as usize));
         assert_eq!(parse_and_validate(&text), Err(ThemeError::TooLarge));
+    }
+
+    #[test]
+    fn theme_without_shapes_takes_the_pill_and_the_default_measures() {
+        let theme = parse_and_validate(&fixture("visibilidade-004b.json")).unwrap();
+        assert_eq!(theme.shape, Shape::Pill);
+        assert_eq!(theme.shapes, Shapes::default());
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
+        raw.as_object_mut().unwrap().remove("shape");
+        let theme = parse_and_validate(&raw.to_string()).unwrap();
+        assert_eq!(theme.shape, Shape::Pill, "sem o campo, vale a pílula");
+    }
+
+    #[test]
+    fn card_and_drop_are_read_with_their_measures() {
+        let theme = parse_and_validate(&fixture("formas-validas.json")).unwrap();
+        assert_eq!(theme.shape, Shape::Card);
+        assert_eq!(theme.shapes.card.row_height, 28.0);
+        assert_eq!(theme.shapes.drop.width_two, 160.0);
+        let drop =
+            fixture("formas-validas.json").replace("\"shape\": \"card\"", "\"shape\": \"drop\"");
+        assert_eq!(parse_and_validate(&drop).unwrap().shape, Shape::Drop);
+    }
+
+    #[test]
+    fn unknown_shape_and_measures_out_of_range_invalidate_the_theme() {
+        let star =
+            fixture("formas-validas.json").replace("\"shape\": \"card\"", "\"shape\": \"star\"");
+        assert_eq!(parse_and_validate(&star), Err(ThemeError::Field("shape")));
+        assert_eq!(
+            parse_and_validate(&fixture("formas-fora-da-faixa.json")),
+            Err(ThemeError::Field("shapes.card.width"))
+        );
+        let cases = [
+            (r#"{"card":{"rowHeight":19}}"#, "shapes.card.rowHeight"),
+            (r#"{"card":{"padding":25}}"#, "shapes.card.padding"),
+            (
+                r#"{"card":{"cornerRadius":25}}"#,
+                "shapes.card.cornerRadius",
+            ),
+            (r#"{"drop":{"width":47}}"#, "shapes.drop.width"),
+            (r#"{"drop":{"widthTwo":90}}"#, "shapes.drop.widthTwo"),
+            (
+                r#"{"drop":{"shoulderRadius":25}}"#,
+                "shapes.drop.shoulderRadius",
+            ),
+            (r#"{"drop":{"height":121}}"#, "shapes.drop.height"),
+        ];
+        for (shapes, field) in cases {
+            let mut raw: serde_json::Value =
+                serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
+            raw["shapes"] = serde_json::from_str(shapes).unwrap();
+            assert_eq!(
+                parse_and_validate(&raw.to_string()),
+                Err(ThemeError::Field(field)),
+                "{shapes}"
+            );
+        }
+    }
+
+    #[test]
+    fn shape_too_small_for_the_ring_and_the_text_is_rejected() {
+        // Fonte 14: anel de 22,4 px; gota de 30 com ombro de 10 só tem 20.
+        assert_eq!(
+            parse_and_validate(&fixture("formas-pequenas-demais.json")),
+            Err(ThemeError::Field("shapes.drop.height"))
+        );
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
+        raw["font"]["size"] = serde_json::json!(24);
+        // Linha de 32 não cabe o anel de 38,4 px.
+        assert_eq!(
+            parse_and_validate(&raw.to_string()),
+            Err(ThemeError::Field("shapes.card.rowHeight"))
+        );
+        raw["font"]["size"] = serde_json::json!(15.6);
+        raw["shapes"] = serde_json::json!({ "drop": { "width": 60 } });
+        // Largura mínima de 4 × 15,6 = 62,4 px.
+        assert_eq!(
+            parse_and_validate(&raw.to_string()),
+            Err(ThemeError::Field("shapes.drop.width"))
+        );
+    }
+
+    #[test]
+    fn default_theme_shapes_pass_the_cross_rules() {
+        let theme = default_theme();
+        assert_eq!(theme.shape, Shape::Pill);
+        assert_eq!(theme.shapes, Shapes::default());
     }
 
     #[test]

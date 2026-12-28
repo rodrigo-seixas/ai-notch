@@ -26,6 +26,12 @@ const base: SettingsView = {
     lowContrast: false,
     shortcut: null,
     shortcutError: null,
+    shape: "pill",
+    shapes: [
+      { id: "pill", name: "Pílula" },
+      { id: "card", name: "Cartão" },
+    ],
+    shapeHint: false,
   },
 };
 
@@ -54,6 +60,10 @@ function fakeApi(view: SettingsView = base) {
         ? { ...view, appearance: { ...view.appearance, shortcutError: "refused" as const } }
         : { ...view, appearance: { ...view.appearance, shortcut, shortcutError: null } },
     ),
+    setShape: vi.fn(async (shape: "pill" | "card" | "drop") => ({
+      ...view,
+      appearance: { ...view.appearance, shape },
+    })),
     clearShortcut: vi.fn(async () => ({ ...view, appearance: { ...view.appearance, shortcut: null } })),
     pauseShortcut: vi.fn(async () => undefined),
     resumeShortcut: vi.fn(async () => view),
@@ -91,6 +101,39 @@ describe("tela de Configurações", () => {
     await act(async () => radios[1].click());
     expect(api.setVisibilityMode).toHaveBeenCalledWith("hover");
     expect(radios[1].checked).toBe(true);
+  });
+
+  it("forma: as opções na ordem do Rust, salva pelo Rust e escolhida pelo teclado (spec 006, FR-002)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')];
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Pílula", "Cartão"]);
+    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Forma:");
+    expect(radios[0].checked).toBe(true);
+    // Grupo de rádio nativo: as setas e o Tab funcionam sem código próprio.
+    expect(radios.every((r) => r.type === "radio" && r.name === "notch-shape")).toBe(true);
+    radios[1].focus();
+    expect(document.activeElement).toBe(radios[1]);
+    await act(async () => radios[1].click());
+    expect(api.setShape).toHaveBeenCalledWith("card");
+    expect(radios[1].checked).toBe(true);
+    expect(el.querySelector("#shape-hint")!.textContent).toBe("");
+  });
+
+  it("forma: aviso da Gota com o notch solto (spec 006, história 1)", async () => {
+    const { api } = fakeApi({
+      ...base,
+      appearance: {
+        ...base.appearance,
+        shape: "drop",
+        shapes: [...base.appearance.shapes, { id: "drop", name: "Gota" }],
+        shapeHint: true,
+      },
+    });
+    const el = await render(api);
+    const hint = el.querySelector("#shape-hint")!;
+    expect(hint.getAttribute("role")).toBe("status");
+    expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
   });
 
   it("efeito: Nenhum, Fade, Deslizar, Zoom ou Desfoque, salvo pelo Rust (FR-013, 004b FR-012)", async () => {
@@ -289,7 +332,7 @@ describe("tela de Configurações", () => {
     );
     expect(el.textContent).toContain("Claude: login expirado");
     // Codex abaixo do Claude (spec 005, FR-016).
-    const lines = [...el.querySelectorAll("[role=status]:not(#rest-opacity-warning):not(#shortcut-warning)")].map((l) => l.textContent);
+    const lines = [...el.querySelectorAll("[role=status]:not(#rest-opacity-warning):not(#shortcut-warning):not(#shape-hint)")].map((l) => l.textContent);
     expect(lines).toEqual(["Claude: login expirado", "Codex: não instalado"]);
     const empty = await render(fakeApi().api);
     expect(empty.textContent).toContain("Claude: sem dados");

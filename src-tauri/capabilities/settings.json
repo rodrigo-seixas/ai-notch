@@ -16,6 +16,7 @@
     "allow-set-visibility-mode",
     "allow-set-effect",
     "allow-set-rest-opacity",
+    "allow-set-shape",
     "allow-set-shortcut",
     "allow-clear-shortcut",
     "allow-pause-shortcut",

@@ -1,0 +1,24 @@
+{
+  "formatVersion": 1,
+  "id": "formas-pequenas-demais",
+  "name": "Formas pequenas demais",
+  "shape": "drop",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  },
+  "shapes": {
+    "drop": {
+      "height": 30,
+      "shoulderRadius": 10
+    }
+  }
+}

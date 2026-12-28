@@ -336,6 +336,7 @@ function App() {
     overEdge && !concealed ? "notch-frame--edge" : "",
     concealed ? "notch-frame--concealed" : "",
     state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
+    `notch-frame--shape-${state.shape}`,
     state.visibility.effect === "slide" ? "notch-frame--slide" : "",
     state.visibility.effect === "zoom" ? "notch-frame--zoom" : "",
     state.visibility.effect === "blur" ? "notch-frame--blur" : "",
@@ -371,6 +372,8 @@ function App() {
         }}
       >
         <Notch
+          shape={state.shape}
+          now={now}
           snapshots={snapshots}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}

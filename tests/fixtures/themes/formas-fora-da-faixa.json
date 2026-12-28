@@ -1,0 +1,23 @@
+{
+  "formatVersion": 1,
+  "id": "formas-fora-da-faixa",
+  "name": "Formas fora da faixa",
+  "shape": "card",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  },
+  "shapes": {
+    "card": {
+      "width": 700
+    }
+  }
+}

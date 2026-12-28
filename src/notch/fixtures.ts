@@ -8,6 +8,10 @@ export const defaultState: NotchState = {
     id: "padrao",
     name: "Padrão",
     shape: "pill",
+    shapes: {
+      card: { width: 280, rowHeight: 32, padding: 8, cornerRadius: 12 },
+      drop: { width: 96, widthTwo: 152, height: 40, shoulderRadius: 10 },
+    },
     size: { width: 200, height: 36 },
     cornerRadius: 18,
     colors: { background: "#111111F2", text: "#F5F5F5", border: "#FFFFFF1A" },
@@ -29,6 +33,8 @@ export const defaultState: NotchState = {
   windowSize: { width: 220, height: 56 },
   pill: { x: 10, y: 10, width: 200, height: 36, radius: 18 },
   margin: 10,
+  shape: "pill",
+  rows: 1,
   card: null,
   visibility: {
     mode: "always",

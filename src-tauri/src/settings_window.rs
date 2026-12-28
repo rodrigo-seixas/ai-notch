@@ -16,7 +16,7 @@ use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
 use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime, ShortcutState};
-use crate::theme::{self, Effect, Theme, ThemeWarning};
+use crate::theme::{self, Effect, Shape, Theme, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
 pub const SETTINGS_LABEL: &str = "settings";
@@ -61,7 +61,34 @@ pub struct AppearanceView {
     /// Atalho de teclado no texto canônico `Ctrl+Alt+N` (spec 004b).
     pub shortcut: Option<String>,
     pub shortcut_error: Option<ShortcutErrorView>,
+    /// Forma escolhida, ou a do tema (spec 006, contracts/shape-ipc.md).
+    pub shape: Shape,
+    /// Formas oferecidas na tela, na ordem.
+    pub shapes: Vec<ShapeOption>,
+    /// Gota escolhida com o notch solto: a tela avisa que ela aparece ao
+    /// encostar no topo ou na base.
+    pub shape_hint: bool,
 }
+
+/// Uma forma da lista da tela.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct ShapeOption {
+    pub id: Shape,
+    pub name: &'static str,
+}
+
+/// Formas na tela. A Gota entra no PR 2 da spec 006, quando o desenho dela
+/// estiver pronto (tasks.md, Fase 4).
+pub const SHAPES: [ShapeOption; 2] = [
+    ShapeOption {
+        id: Shape::Pill,
+        name: "Pílula",
+    },
+    ShapeOption {
+        id: Shape::Card,
+        name: "Cartão",
+    },
+];
 
 /// Aviso do atalho (contracts/shortcut-ipc.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -94,6 +121,9 @@ impl Default for AppearanceView {
             low_contrast: false,
             shortcut: None,
             shortcut_error: None,
+            shape: Shape::Pill,
+            shapes: SHAPES.to_vec(),
+            shape_hint: false,
         }
     }
 }
@@ -114,6 +144,9 @@ pub fn appearance_view(
         low_contrast: theme::low_contrast_at(theme, rest_opacity),
         shortcut: None,
         shortcut_error: None,
+        shape: theme.shape,
+        shapes: SHAPES.to_vec(),
+        shape_hint: false,
     }
 }
 
@@ -182,6 +215,12 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance =
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
         view.appearance.shortcut = rt.prefs.shortcut.clone();
+        let chosen = rt.form().chosen;
+        view.appearance.shape = chosen;
+        view.appearance.shapes = shape_options(chosen);
+        view.appearance.shape_hint = chosen == Shape::Drop
+            && rt.prefs.visibility.edge == Edge::Free
+            && v.mode == Mode::Always;
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
@@ -290,6 +329,35 @@ pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> Setting
 #[tauri::command]
 pub fn set_effect<R: Runtime>(app: AppHandle<R>, effect: Effect) -> SettingsView {
     notch_window::update_visibility(&app, |v| v.effect = Some(effect));
+    current_view(&app)
+}
+
+/// Formas da tela. Uma forma que veio do tema e ainda não está na lista
+/// (a Gota, até o PR 2) aparece no fim, para a escolhida ficar marcada.
+pub fn shape_options(chosen: Shape) -> Vec<ShapeOption> {
+    let mut list = SHAPES.to_vec();
+    if !list.iter().any(|o| o.id == chosen) {
+        list.push(ShapeOption {
+            id: chosen,
+            name: match chosen {
+                Shape::Pill => "Pílula",
+                Shape::Card => "Cartão",
+                Shape::Drop => "Gota",
+            },
+        });
+    }
+    list
+}
+
+/// Forma do notch (spec 006, FR-002): vale na hora, fecha o card de
+/// detalhes e reencosta na borda (FR-003a).
+#[tauri::command]
+pub fn set_shape<R: Runtime>(app: AppHandle<R>, shape: Shape) -> SettingsView {
+    notch_window::refit(&app, |rt| {
+        let mut prefs = rt.prefs.clone();
+        prefs.shape = Some(shape);
+        rt.update_prefs(prefs);
+    });
     current_view(&app)
 }
 
@@ -525,5 +593,32 @@ mod tests {
         );
         let empty = serde_json::to_value(AppearanceView::default()).unwrap();
         assert!(empty["shortcut"].is_null() && empty["shortcutError"].is_null());
+    }
+
+    #[test]
+    fn shape_fields_follow_the_ipc_contract() {
+        let json = serde_json::to_value(AppearanceView {
+            shape: Shape::Card,
+            shape_hint: true,
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(json["shape"], "card");
+        assert_eq!(json["shapeHint"], true);
+        assert_eq!(
+            json["shapes"],
+            serde_json::json!([{ "id": "pill", "name": "Pílula" }, { "id": "card", "name": "Cartão" }])
+        );
+        // Tema em Gota: a forma escolhida continua na lista.
+        let names: Vec<_> = shape_options(Shape::Drop).iter().map(|o| o.name).collect();
+        assert_eq!(names, ["Pílula", "Cartão", "Gota"]);
+        assert_eq!(shape_options(Shape::Card).len(), 2);
+        // Sem escolha do usuário, a forma do tema.
+        let mut theme = theme::default_theme();
+        theme.shape = Shape::Card;
+        assert_eq!(
+            appearance_view(Mode::Always, Edge::Top, Effect::Fade, 1.0, &theme).shape,
+            Shape::Card
+        );
     }
 }

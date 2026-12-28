@@ -8,7 +8,7 @@ use tauri::{Runtime, WebviewWindow};
 
 use std::sync::OnceLock;
 
-use crate::placement::RegionRect;
+use crate::placement::Region;
 
 /// Ação do atalho de teclado, chamada quando o `WM_HOTKEY` chega ao
 /// subclass (spec 004b, research.md R3).
@@ -25,8 +25,8 @@ pub fn set_hotkey_handler(handler: impl Fn() + Send + Sync + 'static) {
 /// o tamanho da janela sozinha). Falhas são ignoradas: no pior caso o notch
 /// fica inteiro, como no modo sempre visível.
 #[cfg(windows)]
-pub fn apply<R: Runtime>(window: &WebviewWindow<R>, rect: Option<RegionRect>) {
-    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, SetWindowRgn};
+pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
+    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, CreateRoundRectRgn, SetWindowRgn};
 
     let Ok(hwnd) = window.hwnd() else {
         return;
@@ -37,16 +37,24 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, rect: Option<RegionRect>) {
     // SAFETY: `hwnd` é a janela viva do notch. Depois de `SetWindowRgn`
     // aceitar a região, ela passa a ser do sistema: não chamar `DeleteObject`.
     unsafe {
-        let region = match rect {
-            Some(r) => {
-                let handle = CreateRectRgn(r.x, r.y, r.x + r.width, r.y + r.height);
-                if handle.is_null() {
-                    return;
-                }
-                handle
-            }
+        let handle = match region {
+            Some(Region::Rect(r)) => CreateRectRgn(r.x, r.y, r.x + r.width, r.y + r.height),
+            // Somar 1: diferente do `CreateRectRgn`, o canto de baixo e o da
+            // direita do retângulo arredondado ficam de fora da região.
+            Some(Region::RoundRect { rect: r, diameter }) => CreateRoundRectRgn(
+                r.x,
+                r.y,
+                r.x + r.width + 1,
+                r.y + r.height + 1,
+                diameter,
+                diameter,
+            ),
             None => std::ptr::null_mut(),
         };
+        if region.is_some() && handle.is_null() {
+            return;
+        }
+        let region = handle;
         SetWindowRgn(hwnd, region, 1);
     }
 }
@@ -152,4 +160,4 @@ unsafe extern "system" fn frameless_proc(
 }
 
 #[cfg(not(windows))]
-pub fn apply<R: Runtime>(_window: &WebviewWindow<R>, _rect: Option<RegionRect>) {}
+pub fn apply<R: Runtime>(_window: &WebviewWindow<R>, _region: Option<Region>) {}

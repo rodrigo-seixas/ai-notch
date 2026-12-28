@@ -18,7 +18,7 @@ use tauri::{
 use crate::placement::{self, CardRect, Layout, MonitorInfo, Pill, WindowSize};
 use crate::preferences::MonitorRect;
 use crate::preferences::{self, Edge, Mode, Preferences};
-use crate::theme::{self, Effect, LoadedTheme, Theme, ThemeWarning};
+use crate::theme::{self, Effect, LoadedTheme, Shape, Theme, ThemeWarning};
 use crate::tray;
 use crate::window_region;
 use crate::{settings_window, shortcut};
@@ -47,6 +47,8 @@ pub struct NotchRuntime {
     pub card: Option<OpenCard>,
     /// Modo escondido: o notch inteiro está à mostra (spec 004, research.md R4).
     pub revealed: bool,
+    /// IAs que o notch mostra, de 1 a 4 (spec 006, research.md R4).
+    pub rows: u8,
 }
 
 /// Janela ampliada para o card, com o canto de antes para voltar exatamente.
@@ -86,7 +88,15 @@ impl NotchRuntime {
 
     /// Layout numa escala e borda dadas (a base tem a reserva para o card).
     pub fn layout_at(&self, scale: f64, edge: Edge) -> Layout {
-        placement::layout_for(&self.loaded.theme, scale, edge)
+        placement::layout_for(&self.loaded.theme, scale, edge, self.form())
+    }
+
+    /// Forma escolhida (a do usuário vale sobre a do tema) e as linhas.
+    pub fn form(&self) -> placement::Form {
+        placement::Form {
+            chosen: self.prefs.shape.unwrap_or(self.loaded.theme.shape),
+            rows: self.rows,
+        }
     }
 
     pub fn hover_mode(&self) -> bool {
@@ -140,6 +150,8 @@ impl NotchRuntime {
             window_size,
             pill,
             margin: layout.margin,
+            shape: layout.shape,
+            rows: self.rows,
             card,
             visibility: self.visibility(),
             revealed: !self.hover_mode() || self.revealed,
@@ -182,6 +194,9 @@ pub struct NotchState {
     pub window_size: WindowSize,
     pub pill: Pill,
     pub margin: f64,
+    /// Forma efetiva e IAs no notch (spec 006, data-model.md).
+    pub shape: Shape,
+    pub rows: u8,
     /// Card de detalhes aberto (spec 003, contracts/provider-snapshot.md).
     pub card: Option<CardRect>,
     /// Spec 004 (contracts/appearance-ipc.md).
@@ -234,6 +249,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         live_scale: None,
         card: None,
         revealed: false,
+        rows: 1,
     }
 }
 
@@ -279,9 +295,12 @@ fn monitors<R: Runtime>(window: &WebviewWindow<R>) -> (Vec<MonitorInfo>, usize) 
 /// Cria a janela na posição salva (ou na padrão) e a mostra se a preferência
 /// `visible` estiver ligada (FR-001, FR-004, FR-008, FR-009).
 pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
+    let rows = current_rows(app);
     let (layout_before, saved, visible) = {
         let runtime = app.state::<Mutex<NotchRuntime>>();
-        let runtime = runtime.lock().unwrap();
+        let mut runtime = runtime.lock().unwrap();
+        // A janela já nasce com o número certo de linhas (research.md R4).
+        runtime.rows = rows;
         (
             runtime.layout(),
             runtime.prefs.position.clone(),
@@ -536,7 +555,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let (layout, scale, hover, edge, snap, theme) = {
+    let (layout, scale, hover, edge, snap, theme, form) = {
         let runtime = runtime.lock().unwrap();
         // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
         // card aberto, a janela ampliada não é a posição do notch.
@@ -550,6 +569,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
             runtime.visibility().edge,
             runtime.loaded.theme.visibility.snap_distance,
             runtime.loaded.theme.clone(),
+            runtime.form(),
         )
     };
     let Ok(origin) = window.outer_position() else {
@@ -559,7 +579,7 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     let Some(settled) = placement::settle_with_edge(
         (origin.x, origin.y),
         &layout,
-        |e| placement::layout_for(&theme, scale, e),
+        |e| placement::layout_for(&theme, scale, e, form),
         &list,
         snap,
         hover,
@@ -573,9 +593,9 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
         prefs.visibility.edge = settled.edge;
         runtime.update_prefs(prefs);
     }
-    let edge_changed = placement::layout_for(&theme, scale, settled.edge) != layout;
+    let edge_changed = placement::layout_for(&theme, scale, settled.edge, form) != layout;
     if edge_changed {
-        let next = placement::layout_for(&theme, scale, settled.edge);
+        let next = placement::layout_for(&theme, scale, settled.edge, form);
         let _ = window.set_size(LogicalSize::new(
             next.window_size.width,
             next.window_size.height,
@@ -589,6 +609,70 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
         let state = runtime.lock().unwrap().state();
         let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
     }
+    // Linhas que mudaram durante o arraste (RowsAction::Defer).
+    sync_rows(app);
+}
+
+/// IAs que o notch mostra agora, pelos retratos do Rust (spec 006, R4).
+fn current_rows<R: Runtime>(app: &AppHandle<R>) -> u8 {
+    app.try_state::<crate::providers::Providers>()
+        .map(|p| crate::provider::notch_rows(&p.snapshots(crate::claude::client::now_ms())))
+        .unwrap_or(1)
+}
+
+/// O que fazer quando o número de IAs muda (spec 006, research.md R4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RowsAction {
+    /// Nada mudou.
+    Same,
+    /// Mudou, mas o tamanho não (Pílula): só guarda e avisa a página.
+    Store,
+    /// O tamanho muda: refaz o layout e reencosta na borda.
+    Refit,
+    /// Arraste, redimensionamento ou card aberto: espera acabar. O fim do
+    /// arraste (`settle`) e o fechamento do card chamam `sync_rows` de novo.
+    Defer,
+}
+
+pub fn rows_action(rt: &NotchRuntime, rows: u8, button_down: bool) -> RowsAction {
+    if rt.rows == rows {
+        return RowsAction::Same;
+    }
+    if rt.live_scale.is_some() || rt.card.is_some() || button_down {
+        return RowsAction::Defer;
+    }
+    let next = placement::Form { rows, ..rt.form() };
+    let edge = rt.visibility().edge;
+    if placement::layout_for(&rt.loaded.theme, rt.scale(), edge, next) == rt.layout() {
+        RowsAction::Store
+    } else {
+        RowsAction::Refit
+    }
+}
+
+/// Um retrato mudou: se o número de IAs mudou, refaz o layout (spec 006,
+/// research.md R4). Só a Pílula não muda de tamanho com as linhas.
+pub fn sync_rows<R: Runtime>(app: &AppHandle<R>) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let rows = current_rows(&handle);
+        let Some(runtime) = handle.try_state::<Mutex<NotchRuntime>>() else {
+            return;
+        };
+        let action = rows_action(&runtime.lock().unwrap(), rows, mouse_button_down());
+        match action {
+            RowsAction::Same | RowsAction::Defer => {}
+            RowsAction::Refit => refit(&handle, |rt| rt.rows = rows),
+            RowsAction::Store => {
+                let state = {
+                    let mut rt = runtime.lock().unwrap();
+                    rt.rows = rows;
+                    rt.state()
+                };
+                let _ = handle.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+            }
+        }
+    });
 }
 
 /// Borda resolvida agora (topo no modo escondido com a borda solta).
@@ -614,29 +698,54 @@ pub fn set_scale<R: Runtime>(app: AppHandle<R>, scale: f64, commit: bool) -> Sca
 /// Troca o tamanho do notch mantendo o centro (FR-010, FR-011). Com
 /// `commit`, ajusta à tela e salva; sem, só redimensiona (arraste da borda).
 pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> f64 {
+    relayout(app, scale, commit, |_| {})
+}
+
+/// A forma ou as linhas mudaram (spec 006, FR-003a): a janela ganha o
+/// tamanho novo pelo mesmo caminho do fim do redimensionamento, que mantém o
+/// centro e reencosta na borda onde o notch estava. `change` roda depois de
+/// guardar o layout antigo.
+pub fn refit<R: Runtime>(app: &AppHandle<R>, change: impl FnOnce(&mut NotchRuntime)) {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return;
+    };
+    let scale = runtime.lock().unwrap().prefs.clamped_scale();
+    relayout(app, scale, true, change);
+}
+
+fn relayout<R: Runtime>(
+    app: &AppHandle<R>,
+    scale: f64,
+    commit: bool,
+    change: impl FnOnce(&mut NotchRuntime),
+) -> f64 {
     let scale = placement::clamp_scale(scale);
     close_card(app);
-    let (Some(window), Some(runtime)) = (
-        app.get_webview_window(NOTCH_LABEL),
-        app.try_state::<Mutex<NotchRuntime>>(),
-    ) else {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return scale;
+    };
+    let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
+        // Sem a janela (fechada pela bandeja), só guarda a mudança.
+        change(&mut runtime.lock().unwrap());
         return scale;
     };
     let (old_layout, state) = {
         let mut runtime = runtime.lock().unwrap();
         let old = runtime.layout();
+        change(&mut runtime);
         runtime.live_scale = Some(scale);
         (old, runtime.state())
     };
-    let (edge, hover, snap) = {
+    let (edge, hover, snap, form) = {
         let rt = runtime.lock().unwrap();
         (
             rt.visibility().edge,
             rt.hover_mode(),
             rt.loaded.theme.visibility.snap_distance,
+            rt.form(),
         )
     };
-    let mut new_layout = placement::layout_for(&state.theme, scale, edge);
+    let mut new_layout = placement::layout_for(&state.theme, scale, edge, form);
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
     let origin = window
         .outer_position()
@@ -653,13 +762,13 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         if let Some(settled) = placement::settle_with_edge(
             rounded,
             &new_layout,
-            |e| placement::layout_for(&theme, scale, e),
+            |e| placement::layout_for(&theme, scale, e, form),
             &list,
             snap,
             hover,
         ) {
             target = (settled.origin.0 as f64, settled.origin.1 as f64);
-            new_layout = placement::layout_for(&theme, scale, settled.edge);
+            new_layout = placement::layout_for(&theme, scale, settled.edge, form);
             new_edge = settled.edge;
             position = Some(settled.position);
         }
@@ -694,6 +803,8 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
     let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
     if commit {
         tray::refresh(app);
+        // Linhas que mudaram durante o redimensionamento (RowsAction::Defer).
+        sync_rows(app);
     }
     scale
 }
@@ -897,6 +1008,8 @@ pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
     }
     sync_region(app);
     request_low_memory(&window);
+    // Linhas que mudaram com o card aberto (RowsAction::Defer).
+    sync_rows(app);
 }
 
 /// Escala salva, para o submenu "Tamanho".
@@ -1010,6 +1123,7 @@ mod tests {
             live_scale: None,
             card: None,
             revealed: false,
+            rows: 1,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -1037,6 +1151,7 @@ mod tests {
             live_scale: None,
             card: None,
             revealed: false,
+            rows: 1,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
@@ -1081,6 +1196,58 @@ mod tests {
         assert_eq!(runtime.warnings(), vec![ThemeWarning::LowContrast]);
     }
 
+    #[test]
+    fn chosen_shape_wins_over_the_theme_and_changes_the_layout() {
+        let mut rt = runtime_with(Preferences::default(), 1.0);
+        rt.loaded.theme.shape = Shape::Card;
+        assert_eq!(rt.form().chosen, Shape::Card, "sem escolha, a do tema");
+        assert_eq!(rt.state().shape, Shape::Card);
+        rt.prefs.shape = Some(Shape::Pill);
+        assert_eq!(rt.form().chosen, Shape::Pill);
+        let pill = rt.layout();
+        rt.prefs.shape = Some(Shape::Card);
+        rt.rows = 2;
+        let card = rt.layout();
+        assert_ne!(pill, card);
+        assert_eq!(card.shape, Shape::Card);
+        let state = rt.state();
+        assert_eq!((state.shape, state.rows), (Shape::Card, 2));
+        assert_eq!(state.pill, card.pill);
+    }
+
+    #[test]
+    fn rows_change_waits_for_drag_and_card_and_only_refits_when_the_size_changes() {
+        let mut rt = runtime_with(Preferences::default(), 1.0);
+        assert_eq!(rows_action(&rt, 1, false), RowsAction::Same);
+        // Pílula: o tamanho não muda com as linhas.
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Store);
+        rt.prefs.shape = Some(Shape::Card);
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Refit);
+        // Botão apertado (arraste), redimensionamento ou card aberto: espera.
+        assert_eq!(rows_action(&rt, 2, true), RowsAction::Defer);
+        rt.live_scale = Some(1.2);
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
+        rt.live_scale = None;
+        let work = MonitorRect {
+            x: 0,
+            y: 0,
+            width: 1920,
+            height: 1040,
+        };
+        rt.card = Some(OpenCard {
+            closed_origin: (0, 0),
+            placement: placement::card_placement((0, 0), &rt.layout(), 1.0, 320.0, 160.0, &work),
+        });
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
+        rt.card = None;
+        // A Gota muda de largura com 2 IAs, mas não de 3 para 4.
+        rt.prefs.shape = Some(Shape::Drop);
+        rt.prefs.visibility.edge = Edge::Top;
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Refit);
+        rt.rows = 3;
+        assert_eq!(rows_action(&rt, 4, false), RowsAction::Store);
+    }
+
     fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {
         let mut theme = theme::default_theme();
         theme.opacity = opacity;
@@ -1094,6 +1261,7 @@ mod tests {
             live_scale: None,
             card: None,
             revealed: false,
+            rows: 1,
         }
     }
 
