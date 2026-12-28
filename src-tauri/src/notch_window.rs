@@ -871,8 +871,8 @@ mod tests {
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
-        assert_eq!(state.pill.width, 300.0);
-        assert_eq!(state.window_size.width, 300.0 + 2.0 * state.margin);
+        assert_eq!(state.pill.width, 360.0);
+        assert_eq!(state.window_size.width, 360.0 + 2.0 * state.margin);
         assert_eq!(runtime.warnings(), vec![ThemeWarning::LowContrast]);
         // Nomes dos campos que o frontend lê (contracts/ipc.md).
         let json = serde_json::to_value(&state).unwrap();
@@ -880,7 +880,7 @@ mod tests {
             assert!(json.get(key).is_some(), "falta {key}");
         }
         assert_eq!(json["theme"]["showIcon"], true);
-        assert_eq!(json["theme"]["cornerRadius"], 18.0);
+        assert_eq!(json["theme"]["cornerRadius"], 21.6);
     }
 
     fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {

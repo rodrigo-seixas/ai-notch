@@ -412,7 +412,26 @@ pub fn card_placement(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::theme::{Shadow, default_theme};
+    use crate::theme::{Shadow, Theme, default_theme};
+
+    /// Tema com as medidas fixas dos testes de geometria (200×36, raio 18,
+    /// sombra do padrão), para eles não mudarem quando o tema padrão muda.
+    fn test_theme() -> Theme {
+        let mut theme = default_theme();
+        theme.size.width = 200.0;
+        theme.size.height = 36.0;
+        theme.corner_radius = 18.0;
+        theme
+    }
+
+    #[test]
+    fn default_theme_is_the_old_120_percent() {
+        // O 100% novo é o 120% de até a v0.5.0 (pedido do Rodrigo, 28/12/2026).
+        let layout = layout(&default_theme(), 1.0);
+        assert_eq!((layout.pill.width, layout.pill.height), (240.0, 43.0));
+        assert_eq!(layout.pill.radius, 21.5);
+        assert_eq!(layout.margin, 10.0);
+    }
 
     #[test]
     fn default_origin_centers_the_pill_below_the_top_of_the_work_area() {
@@ -441,7 +460,7 @@ mod tests {
     #[test]
     fn default_theme_margin_covers_the_shadow() {
         // Padrão: blur 8 + deslocamento 2 = 10 px, maior que os 6 px mínimos.
-        let layout = layout(&default_theme(), 1.0);
+        let layout = layout(&test_theme(), 1.0);
         assert_eq!(layout.margin, 10.0);
         assert_eq!(
             layout.pill,
@@ -464,14 +483,14 @@ mod tests {
 
     #[test]
     fn without_shadow_the_margin_is_the_minimum() {
-        let mut theme = default_theme();
+        let mut theme = test_theme();
         theme.shadow = None;
         assert_eq!(margin(&theme), MIN_MARGIN);
     }
 
     #[test]
     fn negative_offset_counts_and_fractions_round_up() {
-        let mut theme = default_theme();
+        let mut theme = test_theme();
         theme.shadow = Some(Shadow {
             x: -3.0,
             y: 1.0,
@@ -483,7 +502,7 @@ mod tests {
 
     #[test]
     fn scale_changes_the_pill_but_not_the_margin() {
-        let layout = layout(&default_theme(), 1.5);
+        let layout = layout(&test_theme(), 1.5);
         assert_eq!(layout.pill.width, 300.0);
         assert_eq!(layout.pill.height, 54.0);
         assert_eq!(layout.pill.radius, 27.0);
@@ -529,7 +548,7 @@ mod tests {
     }
 
     fn base_layout() -> Layout {
-        layout(&default_theme(), 1.0)
+        layout(&test_theme(), 1.0)
     }
 
     #[test]
@@ -627,7 +646,7 @@ mod tests {
         let at2 = region_for(&l, 2.0, true, false, false).unwrap();
         assert_eq!((at2.x, at2.width, at2.height), (20, 400, STRIP_REGION_PX));
         // Escala mudada: a região acompanha o novo tamanho.
-        let big = layout(&default_theme(), 1.5);
+        let big = layout(&test_theme(), 1.5);
         assert_eq!(
             region_for(&big, 1.25, true, false, false).unwrap().width,
             375
@@ -719,7 +738,7 @@ mod tests {
     #[test]
     fn growing_near_the_edge_is_pulled_back_inside() {
         let ms = monitors();
-        let big = layout(&default_theme(), 2.0);
+        let big = layout(&test_theme(), 2.0);
         // Pílula de 400 px junto à borda direita da tela principal.
         let origin = keep_center((1690, 500), (220.0, 56.0), physical_window_size(&big, 1.0));
         let (x, _) = clamp_origin(origin, &big, &ms[0]);
@@ -736,7 +755,7 @@ mod tests {
     }
 
     fn pill_layout() -> Layout {
-        layout(&crate::theme::default_theme(), 1.0)
+        layout(&test_theme(), 1.0)
     }
 
     #[test]
