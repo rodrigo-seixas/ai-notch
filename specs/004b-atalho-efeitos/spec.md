@@ -59,8 +59,9 @@ O Rodrigo grava um atalho nas Configurações, por exemplo Ctrl+Alt+N. Com o not
 1. **Dado** as Configurações abertas, **Quando** o Rodrigo clica em "Gravar atalho" e aperta uma combinação, **Então** a combinação aparece escrita (por exemplo, "Ctrl + Alt + N") e fica salva.
 2. **Dado** um atalho salvo e o notch escondido, **Quando** o Rodrigo aperta o atalho com qualquer app em foco, **Então** o notch aparece com o efeito escolhido e fica visível até o atalho ser apertado de novo ou o mouse passar por ele e sair.
 3. **Dado** o notch visível pelo atalho, **Quando** o atalho é apertado de novo, **Então** o notch volta ao estado anterior (traço no modo escondido).
-4. **Dado** o notch fechado pela bandeja, **Quando** o atalho é apertado, **Então** o notch volta a ficar visível, como se "Mostrar notch" fosse ligado.
-5. **Dado** uma combinação que outro app já usa ou que o Windows reserva, **Quando** o Rodrigo tenta gravá-la, **Então** as Configurações avisam que o atalho está em uso e mantêm o atalho anterior.
+4. **Dado** o notch fechado pela bandeja, **Quando** o atalho é apertado, **Então** o notch volta a ficar visível, como se "Mostrar notch" fosse ligado; no modo escondido, ele aparece inteiro (não só o traço).
+5. **Dado** uma combinação que outro app já usa, **Quando** o app abre e não consegue o atalho, **Então** as Configurações avisam que o atalho está em uso por outro app; e, ao gravar uma combinação que o sistema recusa, mantêm o atalho anterior com o mesmo aviso.
+8. **Dado** o notch mostrado pelo mouse, **Quando** o atalho é apertado, **Então** o notch volta ao traço (o atalho sempre alterna o que está na tela).
 6. **Dado** um atalho salvo, **Quando** o Rodrigo clica em "Remover atalho", **Então** o atalho deixa de funcionar e a combinação fica livre para outros apps.
 7. **Dado** um atalho salvo, **Quando** o app reabre ou é atualizado, **Então** o atalho volta a funcionar sem nada a fazer.
 
@@ -92,6 +93,11 @@ Na lista "Ao aparecer e sumir", além de Nenhum, Fade e Deslizar, o Rodrigo enco
 - Atalho apertado com o card aberto: o notch esconde e o card fecha junto.
 - Atalho apertado durante o arraste: ignorado até o arraste terminar.
 - Atalho gravado sem tecla modificadora (só uma letra): recusado, porque roubaria a tecla de todos os apps.
+- Ctrl+Alt com uma tecla que o AltGr usa no teclado ABNT2 (Q, W, E, C e 1 a 6, que escrevem "/", "?", "°", "₢", "¹", "²", "³", "£", "¢" e "¬"): recusado, porque o Windows trata AltGr como Ctrl+Alt e o atalho roubaria esses caracteres.
+- F12: recusada, porque o Windows a reserva para o depurador.
+- Gravar de novo a combinação que já é o atalho: aceita, sem aviso de "em uso".
+- Durante a gravação, o atalho atual fica desligado, para que apertá-lo chegue à tela de gravação; cancelar a gravação o religa.
+- Combinação que outro app pegou primeiro: o Windows não a entrega às Configurações, então a gravação não vê a tecla. A tela de gravação avisa: "se nada aparecer, a combinação pode estar em uso por outro app".
 - Outro app passa a usar o mesmo atalho depois de gravado: o app avisa nas Configurações que o atalho não está funcionando, sem travar.
 - Mouse entrando e saindo rápido durante o Fade mais longo: o notch inverte a transição de onde está, sem recomeçar do zero.
 
@@ -110,10 +116,11 @@ Na lista "Ao aparecer e sumir", além de Nenhum, Fade e Deslizar, o Rodrigo enco
 **Atalho de teclado (História 2)**
 
 - **FR-006**: As Configurações DEVEM permitir gravar, trocar e remover um atalho de teclado global para mostrar e esconder o notch. Por padrão não há atalho gravado.
-- **FR-007**: O atalho DEVE ter ao menos uma tecla modificadora (Ctrl, Alt, Shift ou Win) e uma tecla comum.
-- **FR-008**: Quando o sistema recusar o atalho (em uso por outro app ou reservado), as Configurações DEVEM avisar e manter o atalho anterior.
+- **FR-007**: O atalho DEVE ter ao menos uma tecla modificadora (Ctrl, Alt, Shift ou Win) e uma tecla comum, e NÃO PODE ser F12 nem Ctrl+Alt com tecla usada pelo AltGr no ABNT2 (casos de borda).
+- **FR-008**: Quando o sistema recusar o atalho, na gravação ou ao abrir o app, as Configurações DEVEM avisar que ele está em uso; na gravação, o atalho anterior continua valendo.
 - **FR-009**: O atalho DEVE alternar o notch entre visível e o estado de repouso do modo atual: no modo escondido, entre aparecer e voltar ao traço; com o notch fechado pela bandeja, ele volta a ficar visível.
-- **FR-010**: O atalho DEVE funcionar com qualquer app em foco e NÃO DEVE tirar o foco do app em uso.
+- **FR-010**: O atalho DEVE funcionar com qualquer app em foco e NÃO DEVE tirar o foco do app em uso. Durante o arraste do notch, o atalho é ignorado.
+- **FR-010a**: A gravação DEVE ser usável só pelo teclado: Tab e Shift+Tab nunca são capturados, Esc e a perda de foco cancelam, e as modificadoras sozinhas não encerram a gravação.
 - **FR-011**: O atalho DEVE ser salvo e voltar a funcionar sozinho após reinícios e atualizações (princípio VII).
 
 **Efeitos (História 3)**
@@ -142,7 +149,7 @@ Na lista "Ao aparecer e sumir", além de Nenhum, Fade e Deslizar, o Rodrigo enco
 - **SC-002**: O Rodrigo reconhece o Fade como transição (não como troca seca) em 10 de 10 aparições.
 - **SC-003**: Com o notch escondido, cliques a partir de 9 px da borda, e fora da largura do traço, chegam ao app de baixo em 100% dos testes.
 - **SC-004**: Com um atalho gravado, o notch aparece em até 300 ms depois de apertar o atalho, em 20 de 20 tentativas, com qualquer app em foco.
-- **SC-005**: Em 100% das reaberturas e atualizações testadas, o atalho e o efeito voltam como foram deixados.
+- **SC-005**: Em 100% das reaberturas e atualizações testadas, o atalho e o efeito voltam como foram deixados; quando o atalho não pôde ser registrado, o aviso aparece nas Configurações.
 - **SC-006**: Com Zoom ou Desfoque, o percentual fica nítido e no lugar em 100% das aparições gravadas em vídeo, no topo e na base.
 - **SC-007**: Com o notch parado, a memória em repouso fica abaixo de 50 MB e a CPU abaixo de 1%.
 
