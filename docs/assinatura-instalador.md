@@ -1,6 +1,8 @@
-# Assinatura do instalador: opções e decisão pendente
+# Assinatura do instalador: opções e decisão
 
-**Registrado em**: 2026-12-28, a pedido do Rodrigo. A decisão fica para o mesmo dia.
+**Registrado em**: 2026-12-28, a pedido do Rodrigo.
+
+**Decidido em 28/12/2026**: pedir a assinatura à SignPath Foundation (opção 1) agora, mantendo o instalador NSIS e o auto-update. A Microsoft Store (opção 2) só entra se a SignPath recusar o projeto.
 
 ## Problema
 
@@ -12,8 +14,8 @@ Paliativo em uso: conferir o SHA256 publicado no PR e restaurar da quarentena; e
 
 | Opção | Custo | Situação |
 |---|---|---|
-| 1. SignPath Foundation (projetos open source) | Grátis | **Em estudo.** O repositório já é público, MIT, com build no CI. Faltam a página "Política de assinatura de código", 2FA no GitHub e na SignPath, e a aprovação manual de cada release. A aceitação fica a critério deles. |
-| 2. Microsoft Store (pessoa física, grátis desde 2025) | Grátis | **Em estudo.** A loja assina só pacotes MSIX: troca o instalador NSIS e o auto-update do Tauri pela atualização da loja. |
+| 1. SignPath Foundation (projetos open source) | Grátis | **Escolhida (28/12/2026).** O repositório já é público, MIT, com build no CI. Faltam a página "Política de assinatura de código", 2FA no GitHub e na SignPath, e a aprovação manual de cada release. A aceitação fica a critério deles. |
+| 2. Microsoft Store (pessoa física, grátis desde 2025) | Grátis | **Plano B**, se a SignPath recusar. A loja assina só pacotes MSIX: troca o instalador NSIS e o auto-update do Tauri pela atualização da loja. |
 | 3. Certificado OV comprado | US$ 150–300/ano | **Descartada** pelo Rodrigo: projeto de estudo e portfólio, sem gasto por enquanto. |
 | Azure Artifact Signing | ~US$ 10/mês | **Não disponível**: pessoa física só nos EUA e no Canadá. |
 
@@ -21,4 +23,4 @@ Fontes: [opções de assinatura da Microsoft](https://learn.microsoft.com/en-us/
 
 ## Próximo passo
 
-O Rodrigo decide entre 1, 2 ou as duas. Depois vem uma spec própria. Trocar a forma de distribuição (opção 2) mexe no auto-update de quem já instalou.
+Spec própria para a assinatura pela SignPath: página de política de assinatura, 2FA, integração com o CI e aprovação manual de cada release. Mesmo assinado, o certificado começa sem reputação, então alguns avisos podem continuar nas primeiras versões.

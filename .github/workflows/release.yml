@@ -89,6 +89,18 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      # Descrição do app e links da política de assinatura e da privacidade
+      # (spec 007, FR-002).
+      - name: Montar o texto da release
+        id: notas
+        shell: bash
+        run: |
+          {
+            echo "texto<<FIM_DAS_NOTAS"
+            node scripts/release-notes.mjs "$TAG"
+            echo "FIM_DAS_NOTAS"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Gerar o instalador e criar o release em rascunho
         uses: tauri-apps/tauri-action@v1
         env:
@@ -98,7 +110,7 @@ jobs:
         with:
           tagName: ${{ env.TAG }}
           releaseName: "AI Notch ${{ env.TAG }}"
-          releaseBody: "Baixe o AI-Notch-Setup.exe e veja o README para instalar. Quem já tem o app recebe esta versão pela atualização automática."
+          releaseBody: ${{ steps.notas.outputs.texto }}
           releaseDraft: true
           prerelease: false
           uploadUpdaterJson: true

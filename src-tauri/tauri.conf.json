@@ -36,6 +36,7 @@
         "type": "downloadBootstrapper"
       }
     },
+    "licenseFile": "windows/instalador-aviso.txt",
     "createUpdaterArtifacts": true
   },
   "plugins": {

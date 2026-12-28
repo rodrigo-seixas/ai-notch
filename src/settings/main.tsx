@@ -15,6 +15,7 @@ const api: SettingsApi = {
   setVisible: (visible) => invoke<SettingsView>("set_notch_visible", { visible }),
   changeSize: (steps) => invoke<SettingsView>("change_size", { steps }),
   setAutostart: (enabled) => invoke<SettingsView>("set_autostart", { enabled }),
+  setAutoUpdate: (enabled) => invoke<SettingsView>("set_auto_update", { enabled }),
   installUpdate: () => invoke<SettingsView>("install_update"),
   setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),

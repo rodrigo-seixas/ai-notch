@@ -1,6 +1,6 @@
 [package]
 name = "ai-notch"
-version = "0.8.1"
+version = "0.9.0"
 description = "Notch para Windows que mostra o consumo de cota dos assistentes de IA"
 authors = ["Rodrigo Seixas"]
 license = "MIT"
@@ -31,7 +31,7 @@ tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2"
 time = { version = "0.3", features = ["parsing", "formatting", "macros"] }
 # `process`: o Codex CLI aberto por alguns segundos a cada leitura (spec 005).
-tokio = { version = "1", features = ["time", "process", "io-util"] }
+tokio = { version = "1", features = ["time", "process", "io-util", "sync", "macros"] }
 
 # Otimizações de tamanho: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

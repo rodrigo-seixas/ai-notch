@@ -14,6 +14,7 @@ export interface SettingsApi extends ShortcutApi {
   setVisible(visible: boolean): Promise<SettingsView>;
   changeSize(steps: number): Promise<SettingsView>;
   setAutostart(enabled: boolean): Promise<SettingsView>;
+  setAutoUpdate(enabled: boolean): Promise<SettingsView>;
   installUpdate(): Promise<SettingsView>;
   setVisibilityMode(mode: VisibilityMode): Promise<SettingsView>;
   setEffect(effect: Effect): Promise<SettingsView>;
@@ -283,6 +284,18 @@ export function Settings({ api }: { api: SettingsApi }) {
       <section aria-labelledby="sec-about">
         <h2 id="sec-about">Sobre</h2>
         <p className="row">AI Notch v{view.version}</p>
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={view.autoUpdate}
+            aria-describedby="auto-update-help"
+            onChange={(e) => run(api.setAutoUpdate(e.target.checked))}
+          />
+          Procurar atualizações automaticamente
+        </label>
+        <p id="auto-update-help" className="muted">
+          Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases.
+        </p>
         {view.update ? (
           <button
             type="button"

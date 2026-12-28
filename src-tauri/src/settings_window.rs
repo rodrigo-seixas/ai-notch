@@ -40,6 +40,8 @@ pub struct SettingsView {
     pub can_shrink: bool,
     pub is_default_size: bool,
     pub autostart: bool,
+    /// Busca automática de atualizações (spec 007, contracts/preferencia-atualizacao.md).
+    pub auto_update: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
     /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
@@ -185,6 +187,7 @@ pub fn build_view(
         can_shrink: scale > MIN_SCALE,
         is_default_size: (scale - 1.0).abs() < 1e-9,
         autostart,
+        auto_update: true,
         warnings: warning_texts(warnings),
         update: update.map(|u| UpdateView {
             label: u.label,
@@ -218,6 +221,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance =
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
         view.appearance.shortcut = rt.prefs.shortcut.clone();
+        view.auto_update = rt.prefs.auto_update_enabled();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.shape_hint = chosen == Shape::Drop
@@ -415,6 +419,40 @@ fn replace_shortcut<R: Runtime>(
     st.lock().unwrap().replace(&mut reg, next)
 }
 
+/// Liga ou desliga a busca automática de atualizações (spec 007, FR-005).
+/// Ligar acorda o laço para verificar na hora.
+#[tauri::command]
+pub fn set_auto_update<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsView {
+    let mut wake = false;
+    if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
+        let mut rt = rt.lock().unwrap();
+        let (prefs, turned_on) = with_auto_update(&rt.prefs, enabled);
+        wake = turned_on;
+        rt.update_prefs(prefs);
+    }
+    if wake {
+        update::wake(&app);
+    }
+    current_view(&app)
+}
+
+/// Preferências com a busca escolhida, e se ela acabou de ser ligada. Só a
+/// passagem de desligada para ligada acorda o laço, para não somar uma
+/// consulta logo depois de outra (revisão de QA da spec 007).
+pub fn with_auto_update(
+    prefs: &preferences::Preferences,
+    enabled: bool,
+) -> (preferences::Preferences, bool) {
+    let turned_on = enabled && !prefs.auto_update_enabled();
+    (
+        preferences::Preferences {
+            auto_update: Some(enabled),
+            ..prefs.clone()
+        },
+        turned_on,
+    )
+}
+
 fn save_shortcut<R: Runtime>(app: &AppHandle<R>, text: Option<String>) {
     if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
         let mut rt = rt.lock().unwrap();
@@ -491,6 +529,25 @@ mod tests {
     }
 
     #[test]
+    fn auto_update_choice_is_saved_and_only_turning_on_wakes_the_loop() {
+        let start = preferences::Preferences::default();
+        let (off, wake) = with_auto_update(&start, false);
+        assert_eq!(off.auto_update, Some(false));
+        assert!(!wake);
+        // Gravado e lido de novo (reiniciar o app): continua desligada.
+        let again: preferences::Preferences =
+            serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(!again.auto_update_enabled());
+        let (on, wake) = with_auto_update(&again, true);
+        assert!(on.auto_update_enabled());
+        assert!(wake, "desligada para ligada verifica na hora");
+        let (_, wake) = with_auto_update(&on, true);
+        assert!(!wake, "já ligada não pede outra consulta");
+        let json = serde_json::to_value(build_view("0.9.0", true, 1.0, true, &[], None)).unwrap();
+        assert_eq!(json["autoUpdate"], true);
+    }
+
+    #[test]
     fn view_uses_the_field_names_of_the_contract() {
         let json = serde_json::to_value(build_view("0.2.0", true, 1.0, true, &[], None)).unwrap();
         for key in [
@@ -501,6 +558,7 @@ mod tests {
             "canShrink",
             "isDefaultSize",
             "autostart",
+            "autoUpdate",
             "warnings",
             "update",
             "appearance",
