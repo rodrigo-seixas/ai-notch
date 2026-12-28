@@ -32,11 +32,12 @@
 
 ## R3. Atalho global sem dependência nova
 
-**Decisão**:
-- O atalho é registrado com `RegisterHotKey` na janela do notch, com `MOD_NOREPEAT`.
-- A mensagem `WM_HOTKEY` chega ao subclass que a janela já tem (spec 004, R1). O subclass chama uma função guardada num `OnceLock`, que emite o evento para o notch.
-- O registro roda na thread principal (`run_on_main_thread`), que é a dona da janela.
-- Quando o sistema recusa o registro (combinação em uso ou reservada), o comando devolve o erro `in_use`, e o atalho anterior volta a ser registrado.
+**Decisão**: o atalho é registrado com `RegisterHotKey` na janela do notch, com o id fixo `HOTKEY_ID` e `MOD_NOREPEAT`.
+- **Thread:** os comandos síncronos do Tauri e o `setup` já rodam na thread principal, que é a dona da janela. Por isso o registro é chamado direto, sem `run_on_main_thread`; esperar a resposta dele travaria.
+- **Ordem ao trocar:** `UnregisterHotKey` do atual, depois `RegisterHotKey` do novo; se falhar, registra o anterior de novo e devolve `in_use`. Gravar a mesma combinação, então, nunca dá `in_use`.
+- **No subclass:** o `WM_HOTKEY` com `wparam == HOTKEY_ID` só agenda a ação (spawn mais `run_on_main_thread`) e retorna 0. Ali dentro não se pega o `Mutex<NotchRuntime>` nem se mexe na janela, porque a mensagem também chega dentro do laço modal do arraste.
+- **Falha na abertura:** o resultado do registro feito no `setup` fica guardado no runtime e aparece como `shortcutError: "in_use"` nas Configurações. É o único caminho realista de "em uso", porque combinações de outros apps nem chegam à página de gravação.
+- **Gravação:** `pause_shortcut` solta o atalho enquanto a tela grava, e `resume_shortcut` religa ao cancelar.
 
 **Por quê**:
 - O plugin `tauri-plugin-global-shortcut` faria o mesmo com mais um crate e outra thread com laço de mensagens (princípio IV).
@@ -48,21 +49,28 @@
 
 ## R4. Formato do atalho
 
-**Decisão**: o atalho é salvo como texto no formato `Ctrl+Alt+N`.
+**Decisão**: o atalho é salvo como texto canônico `Ctrl+Alt+N`.
 - A ordem das modificadoras é fixa: Ctrl, Alt, Shift, Win.
-- Teclas aceitas: letras de A a Z, dígitos de 0 a 9 e F1 a F24.
-- O frontend grava a partir de `KeyboardEvent.code` (independe do layout ABNT) e manda o texto ao Rust.
-- O Rust valida (FR-007: ao menos uma modificadora) e converte para as flags `MOD_*` e o código virtual da tecla.
+- Teclas aceitas: A a Z, 0 a 9 e F1 a F24, menos F12, que fica reservada ao depurador.
+- Também são recusados Ctrl+Alt com Q, W, E, C ou 1 a 6, porque no ABNT2 essas teclas são o AltGr.
+- O frontend grava a partir de `KeyboardEvent.code` e manda o texto ao Rust. O Rust valida (FR-007), converte para as flags `MOD_*` e o código virtual da tecla, e devolve sempre o texto canônico. O frontend formata para exibir ("Ctrl + Alt + N").
+- **Limitação:** `code` é a posição física da tecla. No ABNT2 e no padrão americano, a letra física e o código virtual batem; em layouts como AZERTY, não. Fica documentado, porque o alvo é o Rodrigo, no ABNT2.
 
 **Por quê**: o texto é legível no `preferences.json` e fácil de testar dos dois lados.
 
 ## R5. Alternar pelo atalho
 
-**Decisão**:
-- No modo escondido, o atalho manda o evento `notch://shortcut` ao notch.
-- A máquina de aparecer ganha `shortcutToggle()`: estando escondido, aparece e segura (como o toque, mas sem tempo); estando visível pelo atalho, solta e volta ao traço. Se o mouse entrar e sair depois, a regra normal de sumir vale.
-- Com `visible = false`, ou no modo sempre visível, o atalho alterna `visible` como o item da bandeja.
-- Com o card aberto, esconder fecha o card. Durante o arraste, o evento é ignorado.
+**Decisão**: a função pura `shortcut_action(prefs, dragging) -> Action`, no Rust, escolhe o que fazer:
+- Arrastando (botão do mouse pressionado sobre o notch): `Ignore`.
+- `visible = false`: reusa `toggle_visibility`, e com isso a bandeja e as Configurações acompanham. No modo escondido, pede ao notch para aparecer inteiro.
+- Modo sempre visível com o notch à mostra: `toggle_visibility`, que esconde.
+- Modo escondido: evento `notch://shortcut` para a máquina de aparecer.
+
+Na máquina, `shortcutToggle()` usa uma flag própria, `shortcutHold`, separada do `hold` do card:
+- Escondido, em `arming` ou em `hiding`: aparece e liga `shortcutHold`, para não sumir sem o mouse.
+- Visível, pelo atalho ou pelo mouse: esconde já, ignorando `hold`, e fecha o card.
+- Com `shortcutHold` ligado, o mouse entrar e depois sair desliga a flag e volta à regra normal de sumir.
+- Fechar o card (`setHold(false)`) não mexe em `shortcutHold`.
 
 ## R6. Zoom e Desfoque
 
@@ -72,4 +80,7 @@
 - Os dois usam a mesma duração e curva do R2. Com o notch visível, `transform: none` e `filter: none`, para o percentual ficar nítido (FR-015).
 - Com reduzir movimento, a duração é 0, como na spec 004.
 
-**Risco**: o `filter: blur` num WebView2 com janela transparente pode custar GPU durante os 320 ms. É aceitável, porque só acontece durante a transição. A medição de CPU fica no quickstart.
+**Risco**: o `filter: blur` num WebView2 com janela transparente pode custar GPU durante os 320 ms.
+- Para não manter uma camada ativa em repouso, o filtro só fica aplicado durante as transições de entrar e de sair.
+- Na fase `hidden`, o notch fica com `visibility: hidden` e sem filtro.
+- A medição do quickstart é feita com Desfoque escolhido e o notch escondido.

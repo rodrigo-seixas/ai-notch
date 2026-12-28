@@ -26,4 +26,4 @@ Base: [contracts/theme-visibility.md da spec 004](../../004-visibilidade-notch/c
 
 ## Classes do frame
 
-`notch-frame--zoom` e `notch-frame--blur` se somam a `notch-frame--slide`; a regra de base (`notch-frame--bottom`) define a origem do Zoom.
+`notch-frame--zoom` e `notch-frame--blur` são alternativas a `notch-frame--slide`: só uma vale por vez, conforme o efeito escolhido. `notch-frame--bottom` define a origem do Zoom.

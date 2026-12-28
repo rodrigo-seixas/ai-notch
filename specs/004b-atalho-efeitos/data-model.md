@@ -23,10 +23,17 @@ Fora da faixa, o tema é inválido, como na spec 004. Sem o campo, vale o padrã
 
 ## Atalho (`shortcut.rs`)
 
-- `Shortcut { ctrl, alt, shift, win: bool, key: Key }`, em que `Key` é uma letra A–Z, um dígito 0–9 ou F1–F24.
-- Validação: ao menos uma modificadora (FR-007).
-- `to_string()` e `parse()` são inversos.
+- `Shortcut { ctrl, alt, shift, win: bool, key: Key }`, em que `Key` é uma letra A–Z, um dígito 0–9 ou F1–F24, sem F12.
+- Validação: ao menos uma modificadora; Ctrl+Alt com Q, W, E, C ou 1–6 é recusado (FR-007, research.md R4).
+- `to_string()` (texto canônico `Ctrl+Alt+N`) e `parse()` são inversos.
+
+## Estado do atalho no runtime
+
+- `shortcut_registered: Option<Shortcut>`: o atalho que está registrado no sistema agora.
+- `shortcut_failed: bool`: o registro da abertura ou da última troca falhou.
 
 ## Estado da tela de Configurações (AppearanceView)
 
-Ganha `shortcut: string | null` (o texto para exibir, por exemplo "Ctrl + Alt + N") e `shortcutError: "in_use" | "invalid" | null`.
+Ganha dois campos:
+- `shortcut: string | null`: o texto canônico `Ctrl+Alt+N`. O frontend formata como "Ctrl + Alt + N".
+- `shortcutError: "in_use" | "invalid" | null`: também vale `in_use` quando o registro da abertura falhou.

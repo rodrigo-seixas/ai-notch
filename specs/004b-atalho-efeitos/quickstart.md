@@ -13,10 +13,19 @@ Pré-requisito: o instalador do PR, com o hash conferido (`Get-FileHash`).
 ## Cenário B: atalho (história 2, PR 2)
 
 1. Em Configurações → Aparência, clique em "Gravar atalho" e aperte Ctrl+Alt+N.
-2. Com o notch escondido e outro app em foco, aperte o atalho: o notch aparece (SC-004). Aperte de novo: volta ao traço.
-3. Tente gravar uma combinação que o Windows usa (por exemplo, Win+L ou Ctrl+Alt+Del): deve aparecer o aviso, e o atalho anterior deve continuar.
-4. Feche o notch pela bandeja e aperte o atalho: ele volta.
-5. Reinicie o app: o atalho continua (SC-005).
+2. Com o Bloco de Notas em foco e o notch escondido, aperte o atalho.
+   - O notch aparece (SC-004), e o Bloco de Notas continua recebendo o que você digita (FR-010).
+   - Espere 3 s: o notch continua visível.
+   - Aperte de novo: volta ao traço.
+   - Faça isso 20 vezes.
+3. Com o notch visível pelo atalho, passe o mouse sobre ele e tire: ele volta ao traço.
+4. Grave a mesma combinação de novo: não aparece aviso. Tente Ctrl+Alt+Q: as Configurações recusam, por causa do AltGr.
+5. Feche o notch pela bandeja e aperte o atalho: ele aparece inteiro. Repita 20 vezes (SC-004).
+6. Atalho em uso por outro app:
+   - Feche o AI Notch.
+   - Abra um app que use Ctrl+Alt+N, ou grave o mesmo atalho no PowerToys.
+   - Abra o AI Notch: as Configurações mostram o aviso de "em uso".
+7. Reinicie o app e instale a versão seguinte por cima: o atalho continua (SC-005).
 
 ## Cenário C: Zoom e Desfoque (história 3, PR 3)
 
@@ -27,4 +36,4 @@ Pré-requisito: o instalador do PR, com o hash conferido (`Get-FileHash`).
 
 ## Medição (todos os PRs)
 
-Com o notch parado por um minuto, a memória fica abaixo de 50 MB e a CPU abaixo de 1% (SC-007).
+Com o notch parado por um minuto, a memória fica abaixo de 50 MB e a CPU abaixo de 1% (SC-007). No PR 3, meça com o Desfoque escolhido e o notch escondido.

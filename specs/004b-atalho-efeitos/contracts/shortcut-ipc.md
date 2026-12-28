@@ -5,9 +5,13 @@
 | Comando | Entrada | Saída | Erros |
 |---|---|---|---|
 | `set_shortcut` | `{ shortcut: "Ctrl+Alt+N" }` | `SettingsView` com `appearance.shortcut` novo | `appearance.shortcutError = "invalid"` (sem modificadora ou tecla fora da lista); `"in_use"` (o sistema recusou); o atalho anterior continua |
-| `clear_shortcut` | — | `SettingsView` com `appearance.shortcut = null` | — |
+| `clear_shortcut` | — | `SettingsView` com `appearance.shortcut = null` (chama `UnregisterHotKey`) | — |
+| `pause_shortcut` | — | nada | Solta o atalho enquanto a tela grava |
+| `resume_shortcut` | — | `SettingsView` | Registra de novo o atalho salvo (ao cancelar a gravação) |
 
-Os dois precisam de permissão em `capabilities/settings.json` e de registro em `build.rs` e `lib.rs`.
+O `get_settings` também traz `shortcutError: "in_use"` quando o registro feito na abertura falhou.
+
+Todos precisam de permissão em `capabilities/settings.json` e de registro em `build.rs` e `lib.rs`.
 
 ## Evento para a janela do notch
 
