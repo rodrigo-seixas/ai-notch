@@ -28,6 +28,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             notch_window::get_notch_state,
@@ -44,6 +45,8 @@ pub fn run() {
             settings_window::set_rest_opacity,
             settings_window::set_shape,
             settings_window::set_auto_update,
+            settings_window::set_scale_exact,
+            settings_window::open_policy_link,
             settings_window::set_shortcut,
             settings_window::clear_shortcut,
             settings_window::pause_shortcut,

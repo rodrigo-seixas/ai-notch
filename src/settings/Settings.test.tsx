@@ -11,6 +11,7 @@ const base: SettingsView = {
   version: "0.2.0",
   visible: true,
   scalePercent: 100,
+  scale: 1,
   canGrow: true,
   canShrink: true,
   isDefaultSize: true,
@@ -44,6 +45,10 @@ function fakeApi(view: SettingsView = base) {
     changeSize: vi.fn(async () => ({ ...view, scalePercent: 110, isDefaultSize: false })),
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
+    setScaleExact: vi.fn(async (scale: number) => ({ ...view, scale })),
+    openPolicyLink: vi.fn(async () => {}),
+    closeWindow: vi.fn(async () => {}),
+    onCloseRequested: vi.fn(() => () => {}),
     installUpdate: vi.fn(async () => view),
     setVisibilityMode: vi.fn(async (mode: "always" | "hover") => ({
       ...view,
@@ -89,6 +94,12 @@ const button = (el: HTMLElement, text: string) =>
     (b) => b.textContent === text || b.getAttribute("aria-label") === text,
   )!;
 
+/** Escolhe a seção no menu lateral (spec 008). */
+async function openTab(el: HTMLElement, label: string) {
+  const tab = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => t.textContent === label)!;
+  await act(async () => tab.click());
+}
+
 describe("tela de Configurações", () => {
   it("seção Aparência: escolhe o modo escondido e mostra a escolha salva (spec 004)", async () => {
     const { api } = fakeApi();
@@ -99,7 +110,7 @@ describe("tela de Configurações", () => {
       "Escondido, aparece ao passar o mouse",
     ]);
     expect(radios[0].checked).toBe(true);
-    expect(el.querySelector("fieldset legend")!.textContent).toBe("Modo");
+    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Modo");
     await act(async () => radios[1].click());
     expect(api.setVisibilityMode).toHaveBeenCalledWith("hover");
     expect(radios[1].checked).toBe(true);
@@ -112,6 +123,7 @@ describe("tela de Configurações", () => {
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Pílula", "Cartão"]);
     expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Forma:");
     expect(radios[0].checked).toBe(true);
+    await openTab(el, "Aparência");
     // Grupo de rádio nativo: as setas e o Tab funcionam sem código próprio.
     expect(radios.every((r) => r.type === "radio" && r.name === "notch-shape")).toBe(true);
     radios[1].focus();
@@ -212,6 +224,7 @@ describe("tela de Configurações", () => {
 
   it("controles da Aparência são nativos e alcançáveis pelo teclado", async () => {
     const el = await render(fakeApi().api);
+    await openTab(el, "Aparência");
     // Rádios do mesmo grupo: Tab entra no grupo e as setas trocam a opção.
     const effects = [...el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')];
     expect(effects.every((r) => r.type === "radio" && r.tabIndex !== -1)).toBe(true);
@@ -292,6 +305,7 @@ describe("tela de Configurações", () => {
       b.closest("label")?.textContent?.includes("Procurar atualizações automaticamente"),
     )!;
     expect(box.checked).toBe(true);
+    await openTab(el, "Sobre");
     expect(el.querySelector(`#${box.getAttribute("aria-describedby")}`)?.textContent).toMatch(/não consulta o GitHub/);
     // Pelo teclado: o controle recebe o foco pelo Tab.
     expect(box.tabIndex).toBe(0);
@@ -467,5 +481,136 @@ describe("atalho de teclado (spec 004b, história 2)", () => {
     });
     expect(api.resumeShortcut).toHaveBeenCalledTimes(2);
     expect(api.setShortcut).not.toHaveBeenCalled();
+  });
+});
+
+describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
+  const tabs = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+  const panel = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`#panel-${id}`)!;
+
+  it("quatro seções com ícone decorativo; Geral selecionada ao abrir", async () => {
+    const el = await render(fakeApi().api);
+    const list = el.querySelector('[role="tablist"]')!;
+    expect(list.getAttribute("aria-orientation")).toBe("vertical");
+    expect(tabs(el).map((t) => t.textContent)).toEqual(["Geral", "Aparência", "Provedores", "Sobre"]);
+    for (const t of tabs(el)) {
+      expect(t.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+      expect(el.querySelector(`#${t.getAttribute("aria-controls")}`)!.getAttribute("role")).toBe("tabpanel");
+    }
+    expect(tabs(el)[0].getAttribute("aria-selected")).toBe("true");
+    expect(tabs(el)[0].tabIndex).toBe(0);
+    expect(tabs(el)[1].tabIndex).toBe(-1);
+    expect(panel(el, "general").hidden).toBe(false);
+    expect(panel(el, "appearance").hidden).toBe(true);
+  });
+
+  it("setas, Home e End trocam a seção e levam o foco junto", async () => {
+    const el = await render(fakeApi().api);
+    const key = (t: HTMLElement, k: string) =>
+      act(async () => t.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })));
+    tabs(el)[0].focus();
+    await key(tabs(el)[0], "ArrowDown");
+    expect(tabs(el)[1].getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tabs(el)[1]);
+    await key(tabs(el)[1], "End");
+    expect(tabs(el)[3].getAttribute("aria-selected")).toBe("true");
+    await key(tabs(el)[3], "ArrowDown");
+    expect(tabs(el)[0].getAttribute("aria-selected")).toBe("true");
+    await key(tabs(el)[0], "ArrowUp");
+    expect(tabs(el)[3].getAttribute("aria-selected")).toBe("true");
+    await key(tabs(el)[3], "Home");
+    expect(tabs(el)[0].getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("cada opção fica na seção combinada (FR-003)", async () => {
+    const el = await render(fakeApi({ ...base, update: { label: "Atualizar para v1.0.0", enabled: true } }).api);
+    const text = (id: string) => panel(el, id).textContent!;
+    expect(text("general")).toMatch(/Mostrar o notch na tela/);
+    expect(text("general")).toMatch(/Iniciar com o Windows/);
+    expect(panel(el, "general").querySelector(".shortcut, [class*=shortcut]") ?? text("general")).toBeTruthy();
+    expect(text("appearance")).toMatch(/Forma:/);
+    expect(text("appearance")).toMatch(/Modo/);
+    expect(text("appearance")).toMatch(/Ao aparecer e sumir:/);
+    expect(text("appearance")).toMatch(/Opacidade em repouso/);
+    expect(text("appearance")).toMatch(/Tamanho: 100%/);
+    expect(text("providers")).toMatch(/Claude/);
+    expect(text("about")).toMatch(/AI Notch v0\.2\.0/);
+    expect(text("about")).toMatch(/Atualizar para v1\.0\.0/);
+    expect(text("about")).toMatch(/Procurar atualizações automaticamente/);
+    expect(text("about")).toMatch(/Política de privacidade/);
+    expect(text("about")).toMatch(/Política de assinatura de código/);
+  });
+
+  it("os links do Sobre pedem ao Rust só a chave do link (FR-010)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await act(async () => button(el, "Política de privacidade").click());
+    await act(async () => button(el, "Política de assinatura de código").click());
+    expect(api.openPolicyLink).toHaveBeenNthCalledWith(1, "privacy");
+    expect(api.openPolicyLink).toHaveBeenNthCalledWith(2, "signing");
+  });
+
+  it("Salvar fica desabilitado sem mudança e, depois de uma, fecha mantendo", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    expect(button(el, "Salvar").disabled).toBe(true);
+    const card = el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1];
+    await act(async () => card.click());
+    expect(button(el, "Salvar").disabled).toBe(false);
+    await act(async () => button(el, "Salvar").click());
+    expect(api.closeWindow).toHaveBeenCalled();
+    expect(api.setShape).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancelar volta o que mudou ao valor da abertura e fecha", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const card = el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1];
+    await act(async () => card.click());
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.setShape).toHaveBeenLastCalledWith("pill");
+    expect(api.closeWindow).toHaveBeenCalled();
+    // Sem mudança, Cancelar só fecha.
+    const fresh = fakeApi();
+    const el2 = await render(fresh.api);
+    await act(async () => button(el2, "Cancelar").click());
+    expect(fresh.api.setShape).not.toHaveBeenCalled();
+    expect(fresh.api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("o X da janela faz o mesmo que Cancelar (FR-006)", async () => {
+    const { api } = fakeApi();
+    let closeHandler: (() => void) | null = null;
+    api.onCloseRequested = vi.fn((h: () => void) => {
+      closeHandler = h;
+      return () => {};
+    });
+    const el = await render(api);
+    await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')[3].click());
+    await act(async () => closeHandler!());
+    expect(api.setEffect).toHaveBeenLastCalledWith("fade");
+    expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("falha ao desfazer: a tela fica aberta com o aviso (FR-009)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
+    api.setShape = vi.fn(async () => Promise.reject(new Error("x")));
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.closeWindow).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/Não foi possível/);
+  });
+
+  it("mudança que chega por fora não é desfeita por Cancelar (FR-008)", async () => {
+    const { api, push } = fakeApi();
+    const el = await render(api);
+    await act(async () => push({ ...base, update: { label: "Atualizar para v1.0.0", enabled: true } }));
+    // Notch escondido pela bandeja com a tela aberta.
+    await act(async () => push({ ...base, visible: false }));
+    expect(button(el, "Salvar").disabled).toBe(true);
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.setShape).not.toHaveBeenCalled();
+    expect(api.setVisible).not.toHaveBeenCalled();
   });
 });

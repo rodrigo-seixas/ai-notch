@@ -8,6 +8,8 @@
 
 **Alternativa**: retrato no Rust e um comando `restore`. Mais código e repete efeitos colaterais (região, atalho, borda) que hoje cada comando já resolve.
 
+**Mudanças de fora**: visível e início com o Windows também mudam fora da tela (bandeja, atalho, Configurações do Windows). Enquanto o usuário não mexe neles na tela, o valor que chega pelo evento vira a referência do Cancelar. As outras preferências só mudam pela tela, com uma exceção desejada: o tamanho feito arrastando a borda do notch com a tela aberta é desfeito pelo Cancelar.
+
 **Ordem**: forma e modo antes do tamanho, porque mudam o layout; o tamanho por último entre os visuais, para cair exato.
 
 ## R2. Tamanho exato

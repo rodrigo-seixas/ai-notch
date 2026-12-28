@@ -19,6 +19,8 @@ fn main() {
             "set_rest_opacity",
             "set_shape",
             "set_auto_update",
+            "set_scale_exact",
+            "open_policy_link",
             "set_shortcut",
             "clear_shortcut",
             "pause_shortcut",
