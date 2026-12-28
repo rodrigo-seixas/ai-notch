@@ -21,7 +21,7 @@ Em construção, versão 0.9. Um notch na borda da tela mostra quanto da cota do
 
 ### Por que o SmartScreen avisa
 
-Por enquanto o instalador não tem assinatura de código. O projeto vai pedir a assinatura gratuita para código aberto da SignPath Foundation (veja a política abaixo). O aviso só diz que o arquivo é pouco baixado; não indica vírus. O código é aberto e o instalador é gerado pelo GitHub Actions a partir deste repositório, então dá para conferir o que roda. Mesmo depois de assinado, as primeiras versões ainda podem ter aviso, porque o certificado novo começa sem reputação.
+Por enquanto o instalador não tem assinatura de código. Depois do lançamento, o projeto vai pedir a assinatura gratuita para código aberto da SignPath Foundation (veja a política abaixo). O aviso só diz que o arquivo é pouco baixado; não indica vírus. O código é aberto e o instalador é gerado pelo GitHub Actions a partir deste repositório, então dá para conferir o que roda. Mesmo depois de assinado, as primeiras versões ainda podem ter aviso, porque o certificado novo começa sem reputação.
 
 ### Deixar o ícone sempre visível
 
@@ -40,7 +40,7 @@ Assinatura de código gratuita fornecida pela [SignPath.io](https://about.signpa
 
 > Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
 
-_Situação em 28/12/2026: pedido de adesão em preparação; as versões ainda saem sem assinatura._
+_Situação em 28/12/2026: o pedido de adesão será feito depois do lançamento; até lá, as versões saem sem assinatura._
 
 Papéis:
 

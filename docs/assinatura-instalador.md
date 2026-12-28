@@ -21,6 +21,10 @@ Paliativo em uso: conferir o SHA256 publicado no PR e restaurar da quarentena; e
 
 Fontes: [opções de assinatura da Microsoft](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [regras da SignPath Foundation](https://signpath.org/terms), [registro grátis na Microsoft Store](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/).
 
+## Atualização em 28/12/2026
+
+O formulário da SignPath tem o campo obrigatório **Reputation** (cobertura na mídia, posts, estatísticas de download, discussões). Um projeto parecido foi recusado por falta disso. Decisão do Rodrigo: **pedir só depois do lançamento**, juntando artigo, posts e downloads para esse campo. A entrega 1 da spec 007 (0.9.0) já deixa o projeto pronto; a entrega 2 espera a adesão.
+
 ## Próximo passo
 
 Spec própria para a assinatura pela SignPath: página de política de assinatura, 2FA, integração com o CI e aprovação manual de cada release. Mesmo assinado, o certificado começa sem reputação, então alguns avisos podem continuar nas primeiras versões.

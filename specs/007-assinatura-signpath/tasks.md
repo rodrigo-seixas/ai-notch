@@ -35,6 +35,8 @@ Nada a preparar: a entrega 1 não tem dependência nova.
 
 ## Fase 3: História 3 - Cada versão assinada (P2) 🔒 PR 2, depois da adesão aceita
 
+*Em espera (28/12/2026): o pedido à SignPath fica para depois do lançamento, porque o formulário exige reputação (docs/assinatura-instalador.md).*
+
 **Teste independente**: Cenário B do [quickstart](./quickstart.md).
 
 - [ ] T012 [P] [US3] `scripts/latest-json.mjs` (novo) e teste com fixture de um `latest.json` real de versão anterior (research.md R3): igualdade estrutural (todas as chaves de `platforms`), `signature` igual ao conteúdo do `.sig`, URL com o nome como o GitHub publica (caso de teste com espaço no nome virando ponto)
