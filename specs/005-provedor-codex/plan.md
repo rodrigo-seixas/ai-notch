@@ -16,7 +16,7 @@ Colocar o Codex no notch, ao lado do Claude, sem tocar no login do Codex. A cada
 
 **Armazenamento**: `<app_data_dir>/providers/codex.json` (última leitura e prazos, sem e-mail nem identificador de conta) e `codex-tentativas.log` (horário, tipo e código). O AI Notch não lê nada da pasta `.codex`.
 
-**Testes**: `cargo test` com um Codex falso (um pacote só de teste em `src-tauri/tests/fake-codex/`, fora do instalador, que lê JSONL e responde com as fixtures de `tests/fixtures/codex/`, demora, sai com erro ou falha se receber um método fora da lista); os testes injetam o caminho e um `CODEX_HOME` temporário, e com testes puros do interpretador; Vitest para dois anéis, card com duas seções e textos. Teste com a conta real só no fim (princípio II).
+**Testes**: `cargo test` com um Codex falso (o próprio executável de teste, chamado de novo com uma variável de ambiente; nunca entra no instalador), que lê JSONL e responde com as fixtures de `tests/fixtures/codex/`, demora, sai com erro ou falha se receber um método fora da lista); os testes injetam o caminho e um `CODEX_HOME` temporário, e com testes puros do interpretador; Vitest para dois anéis, card com duas seções e textos. Teste com a conta real só no fim (princípio II).
 
 **Plataforma alvo**: Windows 10 e 11
 
@@ -78,7 +78,6 @@ src-tauri/
 │   │   └── response.rs        # ÚNICO lugar que conhece o formato da resposta
 │   ├── notch_window.rs        # sem mudança
 │   └── settings_window.rs     # + linha do Codex
-├── tests/fake-codex/          # Codex falso, pacote só de teste (não entra no instalador)
 src/
 ├── notch/
 │   ├── Ring.tsx               # + símbolo do provedor no centro do anel
@@ -97,4 +96,4 @@ tests/fixtures/codex/          # respostas sintéticas do app-server
 | Item | Por que é necessário | Alternativa mais simples rejeitada porque |
 |---|---|---|
 | Abrir um processo externo a cada 5 min | Única forma oficial de ler o consumo do Codex sem tocar no login | Ler `auth.json` e chamar o endereço interno: zona cinzenta dos termos e login que vence (decisão do Rodrigo, 27/12/2026) |
-| Pacote de teste `fake-codex` | Testar processo lento, que sai com erro e que responde lixo, sem o Codex real | Simular só o interpretador não testa tempo limite, encerramento e processo ausente |
+| Codex falso no executável de teste | Testar processo lento, que sai com erro e que responde lixo, sem o Codex real | Simular só o interpretador não testa tempo limite, encerramento e processo ausente |

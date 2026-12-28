@@ -13,6 +13,7 @@ const guarded = [
   "src/notch/Notch.tsx",
   "src/notch/Ring.tsx",
   "src/notch/UsageCard.tsx",
+  "src/notch/ProviderGlyph.tsx",
   "index.html",
   ...readdirSync(join(root, "src"))
     .filter((name) => name.endsWith(".css"))

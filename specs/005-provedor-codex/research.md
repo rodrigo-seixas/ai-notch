@@ -10,7 +10,7 @@ Os fatos do provedor estão em [`docs/pesquisa-provedor-codex.md`](../../docs/pe
 
 ## R2. Achar o Codex CLI
 
-- **Decisão**: procurar no `PATH` do usuário, nesta ordem: `codex.exe`; depois `codex.cmd` (instalação pelo npm), seguindo dele até o executável nativo do pacote (`node_modules/@openai/codex/.../codex.exe`). Sem executável nativo, rodar o `codex.cmd` pelo `cmd.exe /d /c codex.cmd app-server` (o único caso com outro programa na frente; os argumentos continuam fixos). Nada encontrado → `none` com motivo `notInstalled`.
+- **Decisão**: procurar no `PATH` do usuário, nesta ordem: `codex.exe`; depois `codex.cmd` (instalação pelo npm), seguindo dele até o executável nativo do pacote (`node_modules/@openai/codex/.../codex.exe`). Sem executável nativo, abrir o próprio `codex.cmd` com o argumento `app-server`: o Windows o roda pelo `cmd.exe`, e o Rust escapa o argumento (caminhos com espaço, como `C:\Users\WINDOWS 11`, funcionam). Nada encontrado → `none` com motivo `notInstalled`.
 - **PATH atualizado**: o processo do app guarda o PATH de quando abriu. A cada tentativa, o PATH é relido do registro (`HKCU\Environment` e `HKLM\...\Session Manager\Environment`), para que instalar o CLI com o app aberto funcione na próxima leitura.
 - **Testes**: o caminho do Codex e o `CODEX_HOME` são injetados; nenhum teste usa o PATH de quem roda os testes, para nunca abrir o Codex real.
 - **A confirmar no Windows (T001)**: o caminho do executável nativo na instalação do npm e se o `codex.cmd` funciona sem janela.
@@ -61,7 +61,7 @@ O reconhecimento de "429" e de login vencido pela mensagem é uma hipótese: o p
 ## R7. Processo escondido e seguro
 
 - Aberto com `CREATE_NO_WINDOW`, sem herdar console, e com a saída de erro em `Stdio::null()` (pode ter dados da conta, e um pipe que ninguém lê trava o processo).
-- **Encerramento garantido**: o processo entra num Job Object do Windows com `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Fechar o job (tempo limite, fim da leitura ou o AI Notch saindo de qualquer jeito, até pelo Gerenciador de Tarefas) encerra o Codex e os filhos dele, incluindo o `node` do caminho pelo `cmd.exe`. Usa o `windows-sys` que já está no projeto, com os recursos `Win32_System_JobObjects` e `Win32_System_Threading`. `kill_on_drop` fica como reforço fora do Windows (testes). Argumentos fixos: só `app-server`. Ambiente herdado do usuário, para respeitar `CODEX_HOME`.
+- **Encerramento garantido**: o processo entra num Job Object do Windows com `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Fechar o job (tempo limite, fim da leitura ou o AI Notch saindo de qualquer jeito, até pelo Gerenciador de Tarefas) encerra o Codex e os filhos dele, incluindo o `node` do caminho pelo `codex.cmd`. Usa o `windows-sys` que já está no projeto, com os recursos `Win32_System_JobObjects` e `Win32_System_Threading`. `kill_on_drop` fica como reforço fora do Windows (testes). Argumentos fixos: só `app-server`. Ambiente herdado do usuário, para respeitar `CODEX_HOME`.
 - Linha da saída padrão com mais de 1 MB é tratada como ilegível. Nenhuma linha vai para o log.
 - O tipo que lê `account/read` só tem `account` (presente ou nulo) e `requiresOpenaiAuth`; e-mail, `userId` e `workspaceRouting` não são lidos.
 - **Escrita indireta no login**: o AI Notch não lê nem escreve o `auth.json`, mas o Codex que ele abre pode renovar o login e regravar esse arquivo, que é o mesmo do app de desktop. É o comportamento normal do Codex, igual a abrir o CLI no terminal, e é a leitura que fazemos do princípio I (o app não escreve credencial). O risco de duas renovações ao mesmo tempo deslogarem o app de desktop é o que o SC-003 mede em 3 dias.
@@ -76,8 +76,15 @@ O reconhecimento de "429" e de login vencido pela mensagem é uma hipótese: o p
 
 ## R9. Laço comum
 
-- `providers.rs` roda um provedor de cada vez (no início Claude e depois Codex; a falta de um nunca atrasa o outro), a cada 30 s confere quem está na hora (regra de 5 min por provedor) e emite `provider://changed` com o retrato de quem mudou. Nunca há duas leituras do Codex ao mesmo tempo, porque o laço é sequencial.
+- `providers.rs` roda um provedor de cada vez (Claude e depois Codex; um Codex lento atrasa o Claude no máximo 20 s, bem abaixo dos 5 min), a cada 30 s confere quem está na hora (regra de 5 min por provedor) e emite `provider://changed` com o retrato de quem mudou. Nunca há duas leituras do Codex ao mesmo tempo, porque o laço é sequencial.
 - O Claude não muda de comportamento: os testes da spec 003 continuam valendo.
+
+## R11. O que mudou na implementação
+
+- **Codex falso**: em vez de um pacote à parte, o próprio executável de teste do Rust se chama de novo com `AI_NOTCH_FAKE_CODEX` e responde com as fixtures. Nunca entra no instalador e nunca abre o Codex real.
+- **Caminho confirmado no Windows (T001)**: `%APPDATA%\npm\codex.ps1` (com `codex.cmd` ao lado), codex-cli 0.180.0. O executável nativo fica em `node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe`; o app vai direto a ele, com as mesmas variáveis que o `codex.cmd` passaria (`CODEX_MANAGED_BY_NPM`, `CODEX_MANAGED_PACKAGE_ROOT`).
+- **Arquivo de estado e log**: mesmos nomes da spec 003 para o Claude (`claude.json`, `claude-tentativas.log`); o Codex ganha `codex.json` e `codex-tentativas.log`, com linhas como `1767000000000 ok motivo=-` ou `... falha motivo=tempo`.
+- **Antes da primeira leitura**: o retrato vem com `status: none` e `noneReason: null`. O notch mostra o nome do app só quando nenhum provedor tem algo a mostrar.
 
 ## R10. Revisão de QA (27/12/2026)
 

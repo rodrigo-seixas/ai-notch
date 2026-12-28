@@ -17,7 +17,7 @@ const base: SettingsView = {
   autostart: true,
   warnings: [],
   update: null,
-  claude: null,
+  providers: [],
 };
 
 function fakeApi(view: SettingsView = base) {
@@ -124,22 +124,36 @@ describe("tela de Configurações", () => {
     const el = await render(
       fakeApi({
         ...base,
-        claude: {
-          provider: "claude",
-          status: "needsAuth",
-          noneReason: null,
-          ring: null,
-          windows: [],
-          plan: null,
-          fetchedAt: null,
-          retryAt: null,
-          nextAttemptAt: null,
-        },
+        providers: [
+          {
+            provider: "claude",
+            status: "needsAuth",
+            noneReason: null,
+            ring: null,
+            windows: [],
+            plan: null,
+            fetchedAt: null,
+            retryAt: null,
+            nextAttemptAt: null,
+          },
+          {
+            provider: "codex",
+            status: "none",
+            noneReason: "notInstalled",
+            ring: null,
+            windows: [],
+            plan: null,
+            fetchedAt: null,
+            retryAt: null,
+            nextAttemptAt: null,
+          },
+        ],
       }).api,
     );
     expect(el.textContent).toContain("Claude: login expirado");
-    const empty = await render(fakeApi().api);
-    expect(empty.textContent).toContain("Claude: sem dados");
+    // Codex abaixo do Claude (spec 005, FR-016).
+    const lines = [...el.querySelectorAll("[role=status]")].map((l) => l.textContent);
+    expect(lines).toEqual(["Claude: login expirado", "Codex: não instalado"]);
   });
 
   it("mostra erro se o Rust não responder", async () => {

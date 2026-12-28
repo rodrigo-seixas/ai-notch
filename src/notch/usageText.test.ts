@@ -94,6 +94,8 @@ describe("textos de consumo", () => {
       "O Claude não informou nenhuma janela de limite para esta conta.",
     );
     expect(settingsLine(nothing, NOW)).toBe("Claude: sem medição");
-    expect(settingsLine(null, NOW)).toBe("Claude: sem dados");
+    expect(settingsLine(s({ status: "none", noneReason: null, ring: null }), NOW)).toBe(
+      "Claude: sem dados",
+    );
   });
 });

@@ -1,5 +1,6 @@
 // Textos de estado, idade e reinício (specs/003-provedor-claude/contracts/provider-snapshot.md).
 // Funções puras, com o "agora" injetado, para os testes não dependerem do relógio.
+import { PROVIDER_NAMES, isStarting } from "./provider";
 import type { ProviderSnapshot, UsageWindow } from "./provider";
 
 const MINUTE = 60_000;
@@ -60,6 +61,10 @@ export function band(percent: number, warningAt: number, criticalAt: number): Ba
 
 /// Texto curto dentro do notch quando não há anel.
 export function notchText(s: ProviderSnapshot): string {
+  if (s.provider === "codex") {
+    // O Codex só aparece sem anel com login pendente ou esperando.
+    return s.status === "backoff" ? "Codex aguardando" : "Codex";
+  }
   switch (s.status) {
     case "needsAuth":
       return "Login";
@@ -74,8 +79,40 @@ export function notchText(s: ProviderSnapshot): string {
   }
 }
 
+/// O Codex aparece no notch? Em `none` e em `error` sem leitura, não (FR-014).
+export function codexInNotch(s: ProviderSnapshot | null): boolean {
+  if (!s) return false;
+  return s.status === "ok" || s.status === "stale" || s.status === "backoff" || s.status === "needsAuth";
+}
+
+function needsAuthText(s: ProviderSnapshot, now: number): string {
+  if (s.provider === "codex") {
+    return s.fetchedAt === null
+      ? "Entre no Codex para ver seu consumo aqui."
+      : `Lido há ${age(s.fetchedAt, now)}. Entre no Codex para atualizar.`;
+  }
+  return s.fetchedAt === null
+    ? "Login do Claude expirado. Abra o Claude Code para entrar de novo."
+    : `Lido há ${age(s.fetchedAt, now)}. Abra o Claude Code para atualizar.`;
+}
+
+function noneText(s: ProviderSnapshot): string {
+  if (s.provider === "codex") {
+    if (s.noneReason === "notInstalled") {
+      return "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui.";
+    }
+    return s.noneReason === "nothingMeasured"
+      ? "O Codex não informou nenhum limite para esta conta."
+      : "Lendo o consumo do Codex...";
+  }
+  return s.noneReason === "nothingMeasured"
+    ? "O Claude não informou nenhuma janela de limite para esta conta."
+    : "Entre no Claude Code para ver seu consumo aqui.";
+}
+
 /// Mensagem do rodapé do card.
 export function footerText(s: ProviderSnapshot, now: number): string {
+  const name = PROVIDER_NAMES[s.provider];
   switch (s.status) {
     case "ok":
       return s.fetchedAt === null ? "" : `Lido há ${age(s.fetchedAt, now)}`;
@@ -84,43 +121,43 @@ export function footerText(s: ProviderSnapshot, now: number): string {
         ? "Não consegui atualizar"
         : `Dado de ${age(s.fetchedAt, now)} atrás: não consegui atualizar`;
     case "needsAuth":
-      return s.fetchedAt === null
-        ? "Login do Claude expirado. Abra o Claude Code para entrar de novo."
-        : `Lido há ${age(s.fetchedAt, now)}. Abra o Claude Code para atualizar.`;
+      return needsAuthText(s, now);
     case "backoff":
       return s.retryAt === null
-        ? "O Claude pediu para esperar."
-        : `O Claude pediu para esperar. Nova tentativa às ${clock(s.retryAt)}.`;
+        ? `O ${name} pediu para esperar.`
+        : `O ${name} pediu para esperar. Nova tentativa às ${clock(s.retryAt)}.`;
     case "error": {
       const min =
         s.nextAttemptAt === null ? 5 : Math.max(1, Math.ceil((s.nextAttemptAt - now) / MINUTE));
-      return `Não consegui ler o consumo do Claude. Nova tentativa em ${min} min.`;
+      return `Não consegui ler o consumo do ${name}. Nova tentativa em ${min} min.`;
     }
     case "none":
-      return s.noneReason === "nothingMeasured"
-        ? "O Claude não informou nenhuma janela de limite para esta conta."
-        : "Entre no Claude Code para ver seu consumo aqui.";
+      return noneText(s);
   }
 }
 
-/// Linha da tela de Configurações (FR-017).
-export function settingsLine(s: ProviderSnapshot | null, now: number): string {
-  if (!s) return "Claude: sem dados";
+/// Linha da tela de Configurações (spec 003, FR-017; spec 005, FR-016).
+export function settingsLine(s: ProviderSnapshot, now: number): string {
+  const name = PROVIDER_NAMES[s.provider];
+  if (isStarting(s)) return s.provider === "codex" ? "Codex: lendo..." : "Claude: sem dados";
+  const auth = s.provider === "codex" ? "login necessário" : "login expirado";
   switch (s.status) {
     case "ok":
-      return `Claude: conectado, lido há ${s.fetchedAt === null ? "agora" : age(s.fetchedAt, now)}`;
+      return `${name}: conectado, lido há ${s.fetchedAt === null ? "agora" : age(s.fetchedAt, now)}`;
     case "stale":
-      return `Claude: dado antigo (${s.fetchedAt === null ? "sem leitura" : age(s.fetchedAt, now)})`;
+      return `${name}: dado antigo (${s.fetchedAt === null ? "sem leitura" : age(s.fetchedAt, now)})`;
     case "needsAuth":
       return s.fetchedAt === null
-        ? "Claude: login expirado"
-        : `Claude: login expirado (dado de ${age(s.fetchedAt, now)})`;
+        ? `${name}: ${auth}`
+        : `${name}: ${auth} (dado de ${age(s.fetchedAt, now)})`;
     case "backoff":
-      return s.retryAt === null ? "Claude: aguardando" : `Claude: aguardando (até ${clock(s.retryAt)})`;
+      return s.retryAt === null ? `${name}: aguardando` : `${name}: aguardando (até ${clock(s.retryAt)})`;
     case "error":
-      return "Claude: sem dados";
+      return `${name}: sem dados`;
     case "none":
-      return s.noneReason === "nothingMeasured" ? "Claude: sem medição" : "Claude: não conectado";
+      if (s.noneReason === "nothingMeasured") return `${name}: sem medição`;
+      if (s.noneReason === "notInstalled") return `${name}: não instalado`;
+      return `${name}: não conectado`;
   }
 }
 

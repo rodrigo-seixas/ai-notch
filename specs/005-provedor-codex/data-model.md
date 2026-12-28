@@ -36,7 +36,7 @@ E-mail, `userId`, plano da conta e `workspaceRouting` não são lidos.
 
 | Regra | Valor |
 |---|---|
-| Argumentos | só `app-server` (ou `cmd.exe /d /c codex.cmd app-server` sem executável nativo) |
+| Argumentos | só `app-server` (no executável nativo ou no `codex.cmd`) |
 | Tempo limite total | 20 s |
 | Espera para sair depois da resposta | 2 s, depois encerra |
 | Instâncias ao mesmo tempo | 1 |

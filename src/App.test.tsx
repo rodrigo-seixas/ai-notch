@@ -21,7 +21,7 @@ beforeEach(() => {
   invoke.mockReset();
   invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
     if (cmd === "get_notch_state") return Promise.resolve(defaultState);
-    if (cmd === "get_provider_snapshot") return Promise.resolve(okSnapshot);
+    if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
     if (cmd === "set_card_open") return Promise.resolve(args?.open ? openState : defaultState);
     return Promise.resolve(null);
   });

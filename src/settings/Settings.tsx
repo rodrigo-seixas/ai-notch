@@ -20,7 +20,7 @@ export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
   const [actionError, setActionError] = useState(false);
-  // A idade na linha do Claude ("lido há 3 min") anda a cada 30 s.
+  // A idade nas linhas dos provedores ("lido há 3 min") anda a cada 30 s.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
@@ -131,9 +131,11 @@ export function Settings({ api }: { api: SettingsApi }) {
 
       <section aria-labelledby="sec-providers">
         <h2 id="sec-providers">Provedores</h2>
-        <p className="row" role="status">
-          {settingsLine(view.claude, now)}
-        </p>
+        {view.providers.map((s) => (
+          <p key={s.provider} className="row" role="status">
+            {settingsLine(s, now)}
+          </p>
+        ))}
       </section>
 
       <section aria-labelledby="sec-windows">

@@ -17,7 +17,8 @@ export interface SettingsView {
   autostart: boolean;
   warnings: string[];
   update: UpdateView | null;
-  claude: ProviderSnapshot | null;
+  /** Claude e Codex, nessa ordem (spec 005, FR-016). */
+  providers: ProviderSnapshot[];
 }
 
 export const SETTINGS_CHANGED = "settings://changed";
