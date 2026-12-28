@@ -54,8 +54,8 @@ O anel e o card dizem claramente quando o dado está velho, quando o Codex pede 
 **Cenários de Aceitação**:
 
 1. **Dado** uma leitura feita há mais de 15 minutos e nenhuma nova desde então, **Quando** o notch é desenhado, **Então** o anel do Codex fica esmaecido e o card diz "Dado de X atrás: não consegui atualizar" (`stale`).
-2. **Dado** o Codex sem login, **Quando** o app tenta ler, **Então** o anel mostra o último percentual esmaecido com um "!", ou só o "!" se não houver leitura, e o card diz "Entre no Codex para ver seu consumo aqui." (`needsAuth`). Depois do reinício de uma janela, o número dela vira "—", como no Claude (spec 003, v0.3.1).
-3. **Dado** o Codex informando que o limite de consultas foi atingido, **Quando** o app tenta ler, **Então** espera pelo menos 15 minutos (ou o prazo informado) antes de tentar de novo, e o card diz "O Codex pediu para esperar." (`backoff`).
+2. **Dado** o Codex sem login, **Quando** o app tenta ler, **Então** o anel mostra o último percentual esmaecido com um "!", ou só o "!" se não houver leitura, e o card diz "Lido há X. Entre no Codex para atualizar." (com leitura) ou "Entre no Codex para ver seu consumo aqui." (sem leitura) (`needsAuth`). O mesmo vale para login vencido ou revogado. Depois do reinício de uma janela, o número dela vira "—", como no Claude (spec 003, v0.3.1).
+3. **Dado** o Codex informando que o limite de consultas foi atingido, **Quando** o app tenta ler, **Então** espera pelo menos 15 minutos (ou o prazo informado) antes de tentar de novo, e o card diz "O Codex pediu para esperar. Nova tentativa às HH:MM." (`backoff`).
 4. **Dado** o Codex que não responde em 20 segundos, sai com erro ou responde algo ilegível, **Quando** o app tenta ler, **Então** o app encerra o Codex que abriu, mostra `error` (ou `stale`, com leitura anterior) e tenta de novo depois de 5 minutos.
 5. **Dado** o Codex CLI não instalado, **Quando** o usuário abre o card ou as Configurações, **Então** vê "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui." (`none`), sem anel no notch.
 6. **Dado** uma resposta sem nenhuma janela de limite, **Quando** o app lê, **Então** o card diz "O Codex não informou nenhum limite para esta conta." (`none`), sem anel.
@@ -118,9 +118,9 @@ Ao passar o mouse sobre o notch, o card mostra uma seção por provedor (Claude 
 |---|---|---|---|
 | `ok` | leitura com sucesso há até 15 min | anel com o percentual | janelas, reinício, "Lido há X" e plano |
 | `stale` | última leitura com mais de 15 min, ou falha depois de uma leitura | anel esmaecido | "Dado de X atrás: não consegui atualizar" |
-| `needsAuth` | o Codex informa que não há login | último percentual esmaecido com "!" ("—" depois do reinício); sem leitura, só "!" | "Entre no Codex para ver seu consumo aqui." |
-| `backoff` | o Codex pediu para esperar | último percentual esmaecido ou ícone de espera | "O Codex pediu para esperar." |
-| `error` | Codex não respondeu, saiu com erro ou respondeu algo ilegível, sem leitura anterior | sem anel, ícone de erro | "Não consegui ler o consumo do Codex. Nova tentativa em X min." |
+| `needsAuth` | o Codex informa que não há login | último percentual esmaecido com "!" ("—" depois do reinício); sem leitura, só "!" | "Lido há X. Entre no Codex para atualizar." ou, sem leitura, "Entre no Codex para ver seu consumo aqui." |
+| `backoff` | o Codex pediu para esperar | último percentual esmaecido ou ícone de espera | "O Codex pediu para esperar. Nova tentativa às HH:MM." |
+| `error` | Codex não respondeu, saiu com erro ou respondeu algo ilegível, sem leitura anterior | sem anel | "Não consegui ler o consumo do Codex. Nova tentativa em X min." |
 | `none` | Codex CLI não instalado, ou nenhuma janela informada | sem anel | "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui." ou "O Codex não informou nenhum limite para esta conta." |
 
 - **FR-012**: Dado ausente NUNCA PODE aparecer como 0% (princípio III).
@@ -128,7 +128,7 @@ Ao passar o mouse sobre o notch, o card mostra uma seção por provedor (Claude 
 **Interface**
 
 - **FR-013**: O anel do Codex DEVE mostrar a janela principal informada pelo Codex (5 horas nos planos pagos, mensal no Free), com o percentual em texto ao lado e o ícone do Codex, usando as mesmas faixas de cor e o mesmo tema do anel do Claude.
-- **FR-014**: O notch DEVE mostrar os anéis na ordem Claude e Codex, e esconder o anel de um provedor em `none` ou `error`, sem mudar o do outro.
+- **FR-014**: O notch DEVE mostrar os anéis na ordem Claude e Codex. O do Claude segue a spec 003 sem mudança; o do Codex fica escondido em `none` e em `error` sem leitura, sem mudar o do Claude.
 - **FR-015**: O card DEVE mostrar uma seção por provedor, com título, janelas (nome, percentual, barra e reinício relativo e absoluto), idade da leitura, plano e mensagem do estado, e DEVE continuar cabendo na área visível do monitor.
 - **FR-016**: A tela de Configurações DEVE mostrar uma linha de estado para o Codex, abaixo da do Claude.
 - **FR-017**: Nenhum token, e-mail ou identificador de conta do Codex PODE aparecer na interface, em mensagens de erro ou em logs; o log de tentativas do Codex guarda só horário, resultado e código.

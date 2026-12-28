@@ -5,7 +5,7 @@ Conferido com o esquema gerado pelo Codex CLI 0.180.0. Exemplos sintéticos.
 ## Envio (uma linha JSON por mensagem)
 
 ```json
-{"id":1,"method":"initialize","params":{"clientInfo":{"name":"ai_notch","title":"AI Notch","version":"0.5.0"}}}
+{"id":1,"method":"initialize","params":{"clientInfo":{"name":"ai_notch","title":"AI Notch","version":"<versão do app>"}}}
 {"method":"initialized"}
 {"id":2,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":true}}
 ```
@@ -41,4 +41,4 @@ Resposta de `account/read` (só `account` presente ou nulo é lido):
 {"id":3,"result":{"account":null,"requiresOpenaiAuth":true}}
 ```
 
-Mensagens sem `id` são notificações e são ignoradas.
+Só conta como resposta a mensagem com `id`, sem `method` e com `result` ou `error`. Notificações, pedidos do servidor e linhas que não são JSON são ignorados (research.md R3).

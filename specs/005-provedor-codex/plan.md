@@ -12,11 +12,11 @@ Colocar o Codex no notch, ao lado do Claude, sem tocar no login do Codex. A cada
 
 **Linguagem/Versão**: Rust estável (edição 2024), TypeScript 6, React 19
 
-**Dependências principais**: nenhuma nova. O processo do Codex é aberto com `tokio::process`, que já está no projeto (o recurso `process` do `tokio` entra no `Cargo.toml`, sem crate novo). JSON com o `serde_json` que já existe.
+**Dependências principais**: nenhuma nova. O processo do Codex é aberto com `tokio::process` (o recurso `process` do `tokio` entra no `Cargo.toml`, sem crate novo) e preso num Job Object com o `windows-sys` que já existe (recursos novos `Win32_System_JobObjects`, `Win32_System_Threading` e `Win32_System_Registry`). JSON com o `serde_json` que já existe.
 
 **Armazenamento**: `<app_data_dir>/providers/codex.json` (última leitura e prazos, sem e-mail nem identificador de conta) e `codex-tentativas.log` (horário, tipo e código). O AI Notch não lê nada da pasta `.codex`.
 
-**Testes**: `cargo test` com um Codex falso (um executável de teste do próprio crate, que lê JSONL e responde com as fixtures de `tests/fixtures/codex/`, demora ou sai com erro) e com testes puros do interpretador; Vitest para dois anéis, card com duas seções e textos. Teste com a conta real só no fim (princípio II).
+**Testes**: `cargo test` com um Codex falso (um pacote só de teste em `src-tauri/tests/fake-codex/`, fora do instalador, que lê JSONL e responde com as fixtures de `tests/fixtures/codex/`, demora, sai com erro ou falha se receber um método fora da lista); os testes injetam o caminho e um `CODEX_HOME` temporário, e com testes puros do interpretador; Vitest para dois anéis, card com duas seções e textos. Teste com a conta real só no fim (princípio II).
 
 **Plataforma alvo**: Windows 10 e 11
 
@@ -26,7 +26,7 @@ Colocar o Codex no notch, ao lado do Claude, sem tocar no login do Codex. A cada
 
 **Restrições**: o AI Notch não lê `auth.json` nem o Gerenciador de Credenciais; o processo recebe só o argumento `app-server`; nada da saída do Codex vai para log; e-mail e identificador de conta são descartados na leitura (o tipo nem tem esses campos)
 
-**Escala/Escopo**: 2 provedores, 1 conta cada, 3 histórias, cerca de 25 tarefas
+**Escala/Escopo**: 2 provedores, 1 conta cada, 3 histórias, 21 tarefas
 
 ## Verificação da Constituição
 
@@ -34,13 +34,13 @@ Colocar o Codex no notch, ao lado do Claude, sem tocar no login do Codex. A cada
 
 | Princípio | Como esta feature atende | Status |
 |---|---|---|
-| I. Credenciais só leitura | Mais forte que a regra: o AI Notch não lê credencial nenhuma do Codex. O próprio Codex usa e renova o login; o app só pede limites ([R1](research.md#r1-fonte-oficial-e-sem-credencial)) | ✅ `/security-review` obrigatória (processo externo e dados de conta na resposta) |
+| I. Credenciais só leitura | O AI Notch não lê nem escreve credencial do Codex. O próprio Codex usa e pode renovar o login (escrita indireta, a mesma de abrir o CLI no terminal; [R7](research.md#r7-processo-escondido-e-seguro)) | ✅ `/security-review` obrigatória (processo externo e dados de conta na resposta) |
 | II. Fixtures antes da integração | Codex falso com as fixtures de todos os estados antes da conta real | ✅ |
-| III. Honestidade do dado | Mesmos seis estados e regras do Claude (incluindo "—" depois do reinício); ausente nunca é 0% | ✅ |
+| III. Honestidade do dado | Mesmos seis estados e regras do Claude (incluindo "—" depois do reinício); ausente nunca é 0% | ✅ com desvio: o Codex não informa `Retry-After`, então a espera é o padrão de 15 min com crescimento até 24 h ([R4](research.md#r4-do-resultado-ao-estado)) |
 | IV. Leveza e simplicidade | Sem dependência nova; processo só durante a leitura; mesma máquina de estados | ✅ com a ressalva de memória de [R6](research.md#r6-memória-e-tempo-do-codex-aberto) |
 | V. Qualidade | Cada falha do processo (ausente, lento, erro, saída ilegível) tem teste | ✅ |
 | VI. Rastreabilidade | Decisões em research.md; medição de 3 dias pelo log (SC-003) | ✅ |
-| VII. Personalização | Anel e card do Codex usam o mesmo tema; o símbolo de cada provedor é desenhado com a cor do texto do tema | ✅ |
+| VII. Personalização | Anel e card do Codex usam o mesmo tema; o símbolo de cada provedor usa a cor e o tamanho do tema | ✅ com exceção: o desenho do símbolo é do provedor, não do tema ([R8](research.md#r8-dois-provedores-no-notch-e-no-card)) |
 
 **Reavaliação depois do design**: sem violações. O protocolo do app-server é oficial, mas marcado como experimental em partes: isolado em `codex/response.rs` e `codex/rpc.rs`.
 
@@ -76,9 +76,9 @@ src-tauri/
 │   │   ├── locate.rs          # acha o Codex CLI no PATH (codex.exe ou instalação do npm)
 │   │   ├── rpc.rs             # processo escondido, JSONL, tempo limite de 20 s
 │   │   └── response.rs        # ÚNICO lugar que conhece o formato da resposta
-│   ├── bin/fake_codex.rs      # Codex falso, só para os testes
 │   ├── notch_window.rs        # sem mudança
 │   └── settings_window.rs     # + linha do Codex
+├── tests/fake-codex/          # Codex falso, pacote só de teste (não entra no instalador)
 src/
 ├── notch/
 │   ├── Ring.tsx               # + símbolo do provedor no centro do anel
@@ -97,4 +97,4 @@ tests/fixtures/codex/          # respostas sintéticas do app-server
 | Item | Por que é necessário | Alternativa mais simples rejeitada porque |
 |---|---|---|
 | Abrir um processo externo a cada 5 min | Única forma oficial de ler o consumo do Codex sem tocar no login | Ler `auth.json` e chamar o endereço interno: zona cinzenta dos termos e login que vence (decisão do Rodrigo, 27/12/2026) |
-| Executável de teste `fake_codex` | Testar processo lento, que sai com erro e que responde lixo, sem o Codex real | Simular só o interpretador não testa tempo limite, encerramento e processo ausente |
+| Pacote de teste `fake-codex` | Testar processo lento, que sai com erro e que responde lixo, sem o Codex real | Simular só o interpretador não testa tempo limite, encerramento e processo ausente |

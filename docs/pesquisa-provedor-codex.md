@@ -1,6 +1,6 @@
 # Pesquisa do provedor Codex (insumo para o `/speckit-specify`)
 
-Preparada em 27/12/2026 com a skill `spec-provider`. Ainda não é spec: falta o ok do Rodrigo para seguir com o `/speckit-specify`.
+Preparada em 27/12/2026 com a skill `spec-provider`. Virou a spec 005 (`specs/005-provedor-codex/`) com o ok do Rodrigo em 27/12/2026. A lista completa de fixtures e o Codex falso estão em `specs/005-provedor-codex/tasks.md` (T002 e T003).
 
 ## 1. Fatos (com fonte) e hipóteses
 
@@ -40,7 +40,7 @@ Preparada em 27/12/2026 com a skill `spec-provider`. Ainda não é spec: falta o
 - `app-server-erro-limite.jsonl`: erro de limite do servidor.
 - `app-server-campo-desconhecido.jsonl`: campos novos, que devem ser ignorados.
 - `app-server-saida-invalida.txt`: saída que não é JSON.
-- Um `codex` falso para os testes (script) que responde com essas fixturas, demora demais ou sai com erro.
+- Um `codex` falso para os testes (pacote Rust só de teste) que responde com essas fixtures, demora demais ou sai com erro.
 
 ## 4. Testes curtos no Windows do Rodrigo (antes da spec)
 

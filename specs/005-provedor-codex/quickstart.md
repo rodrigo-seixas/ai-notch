@@ -30,7 +30,7 @@ npm test
 ## Cenário C: estados (história 2)
 
 1. Renomear temporariamente o `codex` do PATH (ou desinstalar). Esperado: sem anel do Codex; card e Configurações dizem "não instalado". Reinstalar e esperar até 5 min: o anel volta sem reabrir o app.
-2. `codex logout`. Esperado: em até 5 min, "!" com o último percentual esmaecido e "Entre no Codex...". `codex login` de novo: volta ao normal na próxima leitura.
+2. **Atenção**: o login é o mesmo do app de desktop, então `codex logout` desloga os dois. `codex logout`. Esperado: em até 5 min, "!" com o último percentual esmaecido e "Entre no Codex...". `codex login` de novo (e entrar de novo no app de desktop, se ele pedir): volta ao normal na próxima leitura.
 3. Desligar a rede por mais de 15 min. Esperado: anel do Codex esmaecido, "Dado de ... atrás".
 
 ## Cenário D: login se mantém (SC-003)

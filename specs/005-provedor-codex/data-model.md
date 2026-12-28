@@ -12,7 +12,7 @@ Reaproveita o modelo da spec 003 ([data-model](../003-provedor-claude/data-model
 
 ## Resultado de uma tentativa (`Outcome`)
 
-Ganha `NotInstalled`, que se comporta como `NoLogin` da spec 003: não conta para o intervalo mínimo de 5 min (não houve consulta) e só é registrado no log quando muda.
+Ganha `NotInstalled`: não conta para o intervalo mínimo de 5 min (não houve consulta) e só é registrado no log quando muda. Diferente do `NoLogin`, **não apaga a leitura guardada**: um PATH passageiro não perde o histórico, e o card mostra a mensagem de instalação no lugar das janelas.
 
 ## Leitura do Codex (`Reading`)
 
@@ -36,8 +36,9 @@ E-mail, `userId`, plano da conta e `workspaceRouting` não são lidos.
 
 | Regra | Valor |
 |---|---|
-| Argumentos | só `app-server` |
+| Argumentos | só `app-server` (ou `cmd.exe /d /c codex.cmd app-server` sem executável nativo) |
 | Tempo limite total | 20 s |
 | Espera para sair depois da resposta | 2 s, depois encerra |
 | Instâncias ao mesmo tempo | 1 |
 | Janela | nenhuma (`CREATE_NO_WINDOW`) |
+| Encerramento | Job Object com `KILL_ON_JOB_CLOSE` (leva os filhos junto) |
