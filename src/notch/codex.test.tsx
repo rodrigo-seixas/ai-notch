@@ -2,7 +2,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { Notch } from "./Notch";
+import { Notch, notchProviders } from "./Notch";
 import { UsageCard } from "./UsageCard";
 import { NOW, codexSnapshot, okSnapshot } from "./fixtures";
 import { mergeSnapshot, type ProviderSnapshot } from "./provider";
@@ -101,53 +101,46 @@ describe("segundo anel (história 1)", () => {
   });
 });
 
-describe("card com Claude e Codex (história 3)", () => {
-  const card = (snapshots: ProviderSnapshot[]) =>
-    render(
-      <UsageCard snapshots={snapshots} now={NOW} warningAt={70} criticalAt={90} hidden={false} />,
-    );
+describe("card do Codex (história 3)", () => {
+  const card = (snapshot: ProviderSnapshot) =>
+    render(<UsageCard snapshot={snapshot} now={NOW} warningAt={70} criticalAt={90} hidden={false} />);
 
-  it("uma seção por provedor, com título e barras nomeadas", () => {
-    const el = card([codexSnapshot, okSnapshot]);
-    const sections = [...el.querySelectorAll(".usage-card__provider")];
-    expect(sections.map((s) => s.querySelector("h2")!.textContent)).toEqual(["Claude", "Codex"]);
-    for (const s of sections) {
-      const title = s.querySelector("h2")!;
-      expect(s.getAttribute("aria-labelledby")).toBe(title.id);
-    }
-    const codexBar = sections[1].querySelector("[role=progressbar]")!;
-    expect(codexBar.getAttribute("aria-label")).toBe("Codex, Mês");
-    expect(sections[1].textContent).toContain("51%");
-    expect(sections[1].textContent).toContain("Plano Free");
-  });
-
-  it("Claude com erro não esconde o Codex no card", () => {
-    const el = card([{ ...okSnapshot, status: "error", ring: null, windows: [] }, codexSnapshot]);
+  it("só o Codex, com título, janela e plano", () => {
+    const el = card(codexSnapshot);
+    expect(el.querySelector(".usage-card")!.getAttribute("aria-label")).toBe("Consumo do Codex");
     const sections = el.querySelectorAll(".usage-card__provider");
-    expect(sections[0].textContent).toContain("Não consegui ler o consumo do Claude");
-    expect(sections[1].textContent).toContain("51%");
+    expect(sections).toHaveLength(1);
+    const title = sections[0].querySelector("h2")!;
+    expect(title.textContent).toBe("Codex");
+    expect(sections[0].getAttribute("aria-labelledby")).toBe(title.id);
+    expect(el.querySelector("[role=progressbar]")!.getAttribute("aria-label")).toBe("Mês");
+    expect(el.textContent).toContain("51%");
+    expect(el.textContent).toContain("Plano Free");
+    expect(el.textContent).not.toContain("Claude");
   });
 
-  it("só o Claude: card igual ao da v0.3.1 (sem nome nas barras)", () => {
-    const el = card([okSnapshot]);
+  it("só o Claude: card igual ao da v0.3.1", () => {
+    const el = card(okSnapshot);
     expect(el.querySelector(".usage-card")!.getAttribute("aria-label")).toBe("Consumo do Claude");
     expect(el.querySelector("[role=progressbar]")!.getAttribute("aria-label")).toBe(
       "Sessão atual (5 h)",
     );
   });
 
-  it("Codex não instalado vira uma linha, sem janelas", () => {
-    const el = card([okSnapshot, codex({ status: "none", noneReason: "notInstalled", ring: null, windows: [] })]);
-    const section = el.querySelectorAll(".usage-card__provider")[1];
-    expect(section.querySelectorAll(".usage-card__row")).toHaveLength(0);
-    expect(section.textContent).toContain(
-      "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui.",
-    );
+  it("Codex aguardando sem leitura: só a mensagem", () => {
+    const el = card(codex({ status: "backoff", ring: null, windows: [], retryAt: null }));
+    expect(el.querySelectorAll(".usage-card__row")).toHaveLength(0);
+    expect(el.textContent).toContain("O Codex pediu para esperar.");
   });
+});
 
-  it("provedor que ainda não leu não tem seção", () => {
-    const el = card([okSnapshot, starting("codex")]);
-    expect(el.querySelectorAll(".usage-card__provider")).toHaveLength(1);
+describe("anéis que abrem card", () => {
+  it("só os provedores que aparecem no notch, na ordem", () => {
+    expect(notchProviders([codexSnapshot, okSnapshot])).toEqual(["claude", "codex"]);
+    expect(
+      notchProviders([okSnapshot, codex({ status: "none", noneReason: "notInstalled", ring: null })]),
+    ).toEqual(["claude"]);
+    expect(notchProviders([starting("claude"), codexSnapshot])).toEqual(["codex"]);
   });
 });
 

@@ -1,13 +1,14 @@
-// Card de detalhes (spec 003, história 2; spec 005, história 3): uma seção
-// por provedor. Só variáveis do tema; nunca mostra token, e-mail ou
+// Card de detalhes (spec 003, história 2; spec 005, história 3): só o
+// provedor cujo anel está sob o mouse. Só variáveis do tema; nunca mostra token, e-mail ou
 // identificador de conta: o retrato não os tem.
 import { forwardRef } from "react";
-import { PROVIDER_NAMES, find, PROVIDER_ORDER } from "./provider";
+import { PROVIDER_NAMES } from "./provider";
 import type { ProviderSnapshot } from "./provider";
 import { band, cardWindows, drawPercent, footerText, percentText, resetText } from "./usageText";
 
 interface UsageCardProps {
-  snapshots: ProviderSnapshot[];
+  /** Só o provedor cujo anel está sob o mouse (spec 005, FR-015). */
+  snapshot: ProviderSnapshot;
   now: number;
   warningAt: number;
   criticalAt: number;
@@ -16,14 +17,12 @@ interface UsageCardProps {
 
 interface SectionProps {
   snapshot: ProviderSnapshot;
-  /** Mais de uma seção: as barras levam o nome do provedor. */
-  both: boolean;
   now: number;
   warningAt: number;
   criticalAt: number;
 }
 
-function ProviderSection({ snapshot, both, now, warningAt, criticalAt }: SectionProps) {
+function ProviderSection({ snapshot, now, warningAt, criticalAt }: SectionProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   const titleId = `usage-card-${snapshot.provider}`;
   const windows = cardWindows(snapshot);
@@ -48,7 +47,7 @@ function ProviderSection({ snapshot, both, now, warningAt, criticalAt }: Section
               <div
                 className={`usage-card__bar usage-card__bar--${w.expired ? "expired" : band(w.percent, warningAt, criticalAt)}`}
                 role="progressbar"
-                aria-label={both ? `${name}, ${w.label}` : w.label}
+                aria-label={w.label}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={w.expired ? undefined : drawPercent(w.percent)}
@@ -71,39 +70,23 @@ function ProviderSection({ snapshot, both, now, warningAt, criticalAt }: Section
   );
 }
 
-/// Provedores com seção: os que já tentaram ler, na ordem Claude e Codex.
-export function cardProviders(snapshots: ProviderSnapshot[]): ProviderSnapshot[] {
-  return PROVIDER_ORDER.map((id) => find(snapshots, id)).filter(
-    (s): s is ProviderSnapshot => s !== null,
-  );
-}
-
 export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageCard(
-  { snapshots, now, warningAt, criticalAt, hidden },
+  { snapshot, now, warningAt, criticalAt, hidden },
   ref,
 ) {
-  const sections = cardProviders(snapshots);
-  const both = sections.length > 1;
-  const label = both
-    ? "Consumo dos assistentes"
-    : `Consumo do ${PROVIDER_NAMES[sections[0]?.provider ?? "claude"]}`;
   return (
     <section
       ref={ref}
       className={`usage-card${hidden ? " usage-card--measuring" : ""}`}
-      aria-label={label}
+      aria-label={`Consumo do ${PROVIDER_NAMES[snapshot.provider]}`}
       aria-hidden={hidden}
     >
-      {sections.map((s) => (
-        <ProviderSection
-          key={s.provider}
-          snapshot={s}
-          both={both}
-          now={now}
-          warningAt={warningAt}
-          criticalAt={criticalAt}
-        />
-      ))}
+      <ProviderSection
+        snapshot={snapshot}
+        now={now}
+        warningAt={warningAt}
+        criticalAt={criticalAt}
+      />
     </section>
   );
 });

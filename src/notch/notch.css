@@ -230,3 +230,8 @@ body,
   padding-top: var(--card-gap, var(--notch-gap));
   border-top: var(--notch-border-width) solid var(--ring-track);
 }
+
+/* Cada provedor no notch: só marca qual card abrir; não muda o layout. */
+.notch__provider {
+  display: contents;
+}

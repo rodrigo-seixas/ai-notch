@@ -57,6 +57,12 @@
 
 ---
 
+## Fase 5b: Um card por IA (esclarecimento de 28/12/2026)
+
+- [x] T022 [US3] `src/App.tsx`, `src/notch/Notch.tsx` e `src/notch/UsageCard.tsx`: cada anel marca o provedor (`data-provider`); o card mostra só o provedor do anel sob o mouse e troca sem fechar ao passar para o outro anel; testes em `src/App.test.tsx` e `src/notch/codex.test.tsx` (FR-015; história 3, cenários 1 a 3). Versão 0.4.1
+
+---
+
 ## Fase 6: Integração real e polimento
 
 - [x] T017 (manutenção, sem teste próprio) Revisar comentários e `contracts/` com o que foi implementado; registrar decisões novas em research.md

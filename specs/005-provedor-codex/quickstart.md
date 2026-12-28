@@ -28,7 +28,7 @@ Com o Codex desinstalado (ou antes de instalar), o notch e o card do Claude fica
 
 ## Cenário B: card com dois provedores (história 3)
 
-1. Parar o mouse sobre o notch. Esperado: seção "Claude" e seção "Codex", cada uma com janelas, reinício, idade e plano ("Plano Free", janela "Mês").
+1. Parar o mouse sobre o anel do Codex. Esperado: card só do Codex, com janela "Mês", reinício, idade e "Plano Free". Passar para o anel do Claude: o card troca para o Claude, sem fechar.
 2. Configurações: duas linhas, "Claude: ..." e "Codex: ...".
 
 ## Cenário C: estados (história 2)

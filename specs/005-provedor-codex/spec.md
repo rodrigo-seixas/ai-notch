@@ -23,6 +23,10 @@ Esta spec numera como 005 porque a 004 está reservada para a personalização (
 - P: Como ler o consumo do Codex? → R: pelo app-server oficial do Codex, com o Codex CLI instalado uma vez. O AI Notch não lê o arquivo de login do Codex nem o Gerenciador de Credenciais, e não usa o endereço interno de consumo (decisão do Rodrigo no card de 27/12).
 - P: O app de desktop serve sozinho? → R: Não. No Windows do Rodrigo, o app da Microsoft Store não expõe um `codex` que outro programa possa chamar (pesquisa, seção 5).
 
+### Sessão 2026-12-28
+
+- P: Um card com as duas IAs ou um card por IA? → R: um card por IA. Com o mouse sobre o anel do Claude, o card mostra só o Claude; sobre o anel do Codex, só o Codex (pedido do Rodrigo depois de testar a v0.4.0). Muda a história 3 e o FR-015.
+
 ## Cenários de Usuário e Testes *(obrigatório)*
 
 ### História de Usuário 1 - Ver o consumo do Codex num segundo anel (Prioridade: P1)
@@ -62,19 +66,19 @@ O anel e o card dizem claramente quando o dado está velho, quando o Codex pede 
 
 ---
 
-### História de Usuário 3 - Ver Claude e Codex no mesmo card (Prioridade: P2)
+### História de Usuário 3 - Ver o card da IA que está sob o mouse (Prioridade: P2)
 
-Ao passar o mouse sobre o notch, o card mostra uma seção por provedor (Claude e Codex), cada uma com as próprias janelas, reinícios, idade do dado e estado. As Configurações mostram uma linha por provedor.
+Ao passar o mouse sobre o anel do Claude, o card mostra só o Claude; sobre o anel do Codex, só o Codex. Cada card tem as próprias janelas, reinícios, idade do dado e estado. As Configurações mostram uma linha por provedor.
 
 **Por que esta prioridade**: com dois anéis, o usuário precisa saber de qual assistente é cada número e quando cada um volta. Fica atrás das histórias 1 e 2 porque o anel sozinho já entrega a maior parte do valor.
 
-**Teste independente**: com leituras sintéticas dos dois provedores, o card mostra duas seções com títulos "Claude" e "Codex" e as janelas certas em cada uma.
+**Teste independente**: com leituras sintéticas dos dois provedores, o mouse sobre cada anel abre o card daquele provedor, com o título e as janelas certas, e sem o outro provedor.
 
 **Cenários de Aceitação**:
 
-1. **Dado** leituras dos dois provedores, **Quando** o card abre, **Então** aparece primeiro a seção do Claude e depois a do Codex, cada uma com título, janelas ("Mês" para a janela mensal, "Sessão atual (5 h)" e "Semana" nos planos pagos), reinício, idade e plano.
-2. **Dado** um provedor com erro e o outro em `ok`, **Quando** o card abre, **Então** cada seção mostra o próprio estado, e o erro de um não esconde o dado do outro.
-3. **Dado** o Codex CLI não instalado, **Quando** o card abre, **Então** a seção do Codex mostra só a mensagem de instalação, em uma linha.
+1. **Dado** leituras dos dois provedores, **Quando** o mouse para sobre o anel do Codex, **Então** o card mostra só o Codex, com título, janelas ("Mês" para a janela mensal, "Sessão atual (5 h)" e "Semana" nos planos pagos), reinício, idade e plano; sobre o anel do Claude, só o Claude.
+2. **Dado** o card aberto, **Quando** o mouse passa de um anel para o outro, **Então** o card troca para o provedor do novo anel, sem fechar.
+3. **Dado** o Codex sem anel no notch (não instalado ou sem leitura), **Quando** o card abre, **Então** ele mostra só o Claude; o estado do Codex fica nas Configurações.
 4. **Dado** a tela de Configurações aberta, **Quando** os estados mudam, **Então** aparecem duas linhas, "Claude: ..." e "Codex: ...", atualizadas.
 
 ---
@@ -129,7 +133,7 @@ Ao passar o mouse sobre o notch, o card mostra uma seção por provedor (Claude 
 
 - **FR-013**: O anel do Codex DEVE mostrar a janela principal informada pelo Codex (5 horas nos planos pagos, mensal no Free), com o percentual em texto ao lado e o ícone do Codex, usando as mesmas faixas de cor e o mesmo tema do anel do Claude.
 - **FR-014**: O notch DEVE mostrar os anéis na ordem Claude e Codex. O do Claude segue a spec 003 sem mudança; o do Codex fica escondido em `none` e em `error` sem leitura, sem mudar o do Claude.
-- **FR-015**: O card DEVE mostrar uma seção por provedor, com título, janelas (nome, percentual, barra e reinício relativo e absoluto), idade da leitura, plano e mensagem do estado, e DEVE continuar cabendo na área visível do monitor.
+- **FR-015**: O card DEVE mostrar só o provedor cujo anel está sob o mouse (o último sobre o qual o mouse passou, quando ele está no ícone ou entre os anéis), com título, janelas (nome, percentual, barra e reinício relativo e absoluto), idade da leitura, plano e mensagem do estado, e DEVE continuar cabendo na área visível do monitor.
 - **FR-016**: A tela de Configurações DEVE mostrar uma linha de estado para o Codex, abaixo da do Claude.
 - **FR-017**: Nenhum token, e-mail ou identificador de conta do Codex PODE aparecer na interface, em mensagens de erro ou em logs; o log de tentativas do Codex guarda só horário, resultado e código.
 
