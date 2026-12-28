@@ -26,7 +26,9 @@ pub const NOTCH_LABEL: &str = "notch";
 pub const STATE_CHANGED_EVENT: &str = "notch://state-changed";
 const THEMES_DIR: &str = "themes";
 /// Espera depois do último movimento antes de ajustar e salvar (FR-008).
-const MOVE_SETTLE_DELAY: Duration = Duration::from_millis(300);
+/// Curta para o ajuste (e o grudar na borda) vir logo depois de soltar, num
+/// passo só (v0.5.1: com 300 ms a pílula parava e depois "pulava").
+const MOVE_SETTLE_DELAY: Duration = Duration::from_millis(100);
 
 /// Conta os movimentos da janela; só o último dispara o ajuste.
 static MOVE_GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -308,6 +310,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     request_low_memory(&window);
     if visible {
         window.show()?;
+        // Mostrar reaplica os estilos de moldura do tao (window_region.rs).
+        sync_region(app);
     } else {
         suspend(&window);
     }
@@ -336,6 +340,8 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
         resume(&window);
         // A janela não é focável: mostrar não tira o foco do app em uso.
         let _ = window.show();
+        // Mostrar reaplica os estilos de moldura do tao (window_region.rs).
+        sync_region(app);
         // Reenvia o estado: um tamanho mudado com o notch escondido pode ter
         // chegado à página enquanto ela estava suspensa.
         if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {

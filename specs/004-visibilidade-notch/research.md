@@ -12,6 +12,8 @@
 - **Região sempre em dia (revisão de QA)**: a região é um retângulo fixo em px físicos e não acompanha `set_size`. Uma função única, `sync_region`, recalcula e aplica a região depois de todo `set_size` e `set_position` (`open_card`, `close_card`, `apply_scale`, `refit_to_monitor_scale`, `settle`, `apply_visibility`, `set_revealed`). Quando a região seria a janela inteira (notch revelado no topo, ou modo sempre visível no topo), ela é nula (`SetWindowRgn(hwnd, 0)`), que segue o tamanho da janela sozinha. Depois da chamada, a região é do sistema: não chamar `DeleteObject`.
 - **Ao mostrar pelo menu** (`apply_visibility(true)` e segunda instância) no modo escondido, a região volta ao traço antes do `show()`.
 
+- **Bug do teste da v0.5.1 (Rodrigo, 28/12/2026)**: com a região da pílula na base, o Windows passou a desenhar a moldura clássica (barra de título e botões) e ela não saía mais. Causa: o tao mantém os estilos de moldura (`WS_CAPTION`, `WS_THICKFRAME`) numa janela sem decoração e só os esconde; com uma região, o Windows volta a desenhá-los. Os mesmos estilos fazem o arraste do Windows puxar a janela para baixo quando ela passa do topo, o que, somado ao ajuste 300 ms depois, dava o "passo para cima". Correção: `window_region::apply` tira esses estilos a cada chamada (o tao os reaplica ao mostrar a janela), e o ajuste depois de soltar caiu para 100 ms.
+
 ## R2. Card acima na borda de baixo (FR-012)
 
 - **Decisão**: com o notch grudado na base, a janela fica com a altura máxima do card acima da pílula, e a região mostra só a pílula (ou o traço). Ao abrir o card, a região passa a incluir o card; a janela não se move.
