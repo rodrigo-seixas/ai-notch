@@ -8,6 +8,8 @@
 4. Desligue, feche e abra o app: a opção continua desligada. Com o Monitor de Recursos (aba Rede), o app não acessa o GitHub por alguns minutos depois de abrir.
 5. Ligue de novo: o app procura atualização na hora.
 6. Publique a 0.9.0 pelo botão: o texto da release tem a descrição e os links.
+7. A tela do instalador avisa do início com o Windows e do WebView2.
+8. Desinstale por Configurações do Windows → Aplicativos instalados e instale de novo: funciona (regressão, FR-012).
 
 ## Antes da entrega 2 (passos do Rodrigo)
 
@@ -20,4 +22,6 @@
 1. Publique uma versão pelo botão e aprove o pedido na SignPath.
 2. Baixe o instalador pelo navegador: propriedades do arquivo → Assinaturas digitais → SignPath Foundation, válida.
 3. Num computador com a versão anterior, espere o aviso de atualização e atualize: instala sem erro de assinatura.
-4. Registre se o Defender ou o SmartScreen ainda avisaram.
+4. Propriedades → Detalhes do instalador e do executável instalado: nome do produto "AI Notch" e a versão da release (FR-010).
+5. Publique outra versão de teste e recuse o pedido (ou deixe expirar): o release continua em rascunho e nada vira "latest".
+6. Registre se o Defender ou o SmartScreen ainda avisaram.

@@ -4,7 +4,7 @@
 
 | Campo | Tipo | Padrão | Regra |
 |---|---|---|---|
-| `autoUpdate` | booleano, opcional | ausente = ligado | Lido com tolerância: valor que não é booleano vira ausente. Gravado só quando o usuário muda a opção. |
+| `autoUpdate` | booleano, opcional (`Option<bool>`, omitido quando ausente) | ausente = ligado | Lido com tolerância campo a campo: valor que não é booleano vira ausente sem zerar o resto das preferências. Gravado só quando o usuário muda a opção. |
 
 Transições: ligado → desligado (o laço deixa de consultar no próximo ciclo); desligado → ligado (uma verificação na hora e o laço volta ao intervalo normal).
 
@@ -18,4 +18,4 @@ Transições: ligado → desligado (o laço deixa de consultar no próximo ciclo
 
 ## `latest.json` (entrega 2)
 
-Mesmo formato do publicado hoje pelo `tauri-action`: `version`, `notes`, `pub_date`, `platforms["windows-x86_64"].signature` (conteúdo do `.sig` gerado sobre o instalador assinado) e `platforms["windows-x86_64"].url` (o instalador da release).
+Mesmo formato do publicado hoje pelo `tauri-action`, com as mesmas chaves de `platforms` (research.md R3): `version`, `notes`, `pub_date` e, em cada plataforma, `signature` (conteúdo do `.sig` gerado sobre o instalador assinado) e `url` (o instalador como o GitHub publica, com o espaço do nome trocado por ponto).
