@@ -51,7 +51,7 @@ A spec 007 prepara o AI Notch para a assinatura gratuita da SignPath Foundation 
 | Princípio | Como esta spec cumpre |
 |---|---|
 | I. Credenciais só leitura | Nada muda na leitura das credenciais das IAs. A política de privacidade descreve a regra que já vale: token só ao endpoint oficial. |
-| II. Fixtures antes da integração | O `latest.json` e o texto da release são gerados por um script testado com fixtures; o caminho assinado é testado sem a SignPath (variável desligada) antes da adesão. |
+| II. Fixtures antes da integração | O `latest.json` e o texto da release são gerados por um script testado com fixtures; no PR 2, o caminho sem assinatura é conferido idêntico ao de hoje (variável desligada). |
 | III. Honestidade do dado | O README diz que o certificado novo pode ainda gerar aviso; a privacidade diz exatamente o que sai do computador. |
 | IV. Leveza | A opção desligada para o laço de verificação; nenhum processo novo. |
 | V. Qualidade | Lista de regras da SignPath conferida item a item; teste de que nada consulta o servidor com a opção desligada. |
