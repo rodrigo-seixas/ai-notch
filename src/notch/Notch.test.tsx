@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { Notch, dropContent, notchProviders } from "./Notch";
+import { DropContent, Notch, dropContent, notchProviders } from "./Notch";
 import type { ProviderId, ProviderSnapshot } from "./provider";
 
 // Guarda do princípio VII (FR-012): fora de themeToCss.ts, nenhum arquivo da
@@ -112,5 +112,50 @@ describe("conteúdo da Gota", () => {
     await act(async () => r.render(<Notch shape="drop" drop={drop} snapshots={[]} />));
     expect(el.textContent).toContain("AI Notch");
     r.unmount();
+  });
+});
+
+describe("Gota com 3 ou mais IAs", () => {
+  const snap = (provider: string, percent: number) =>
+    ({
+      provider,
+      status: "ok",
+      ring: { label: "5 h", percent, expired: false },
+      windows: [],
+      plan: null,
+      fetchedAt: null,
+      retryAt: null,
+      nextAttemptAt: null,
+    }) as unknown as ProviderSnapshot;
+
+  it.each([3, 4])("%i IAs: desenha a de maior uso e o +N com nome para o leitor de tela", async (n) => {
+    const all = ["claude", "codex", "copilot", "grok"].slice(0, n);
+    const snapshots = all.map((id, i) => snap(id, i === 1 ? 90 : 20 + i));
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    await act(async () =>
+      r.render(
+        <DropContent snapshots={snapshots} ids={all as ProviderId[]} warningAt={70} criticalAt={90} />,
+      ),
+    );
+    const shown = el.querySelectorAll(".notch__provider");
+    expect(shown).toHaveLength(1);
+    expect(shown[0].getAttribute("data-provider")).toBe("codex");
+    const more = el.querySelector(".notch__more")!;
+    expect(more.textContent).toBe(`+${n - 1}`);
+    expect(more.getAttribute("role")).toBe("img");
+    expect(more.getAttribute("aria-label")).toBe(`e mais ${n - 1} IAs no card`);
+    r.unmount();
+  });
+
+  it("o +N usa a cor do texto do tema, que já tem o contraste conferido", () => {
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
+    expect(css).toMatch(/\.notch__more \{[^}]*color: var\(--notch-fg\);/);
+  });
+
+  it("a sombra da Gota é cortada do lado da tela, no topo e na base", () => {
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
+    expect(css).toMatch(/\.notch__drop \{[^}]*clip-path: inset\(0 -100vw -100vw -100vw\);/);
+    expect(css).toMatch(/\.notch-frame--bottom \.notch__drop \{\s*clip-path: inset\(-100vw -100vw 0 -100vw\);/);
   });
 });

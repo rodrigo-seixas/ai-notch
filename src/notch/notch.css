@@ -72,7 +72,14 @@ body,
   top: 0;
   overflow: visible;
   filter: var(--notch-drop-shadow);
+  /* Sem sombra do lado da tela (research.md R3): o recorte vem depois do
+     filtro e corta só o que passa da borda. */
+  clip-path: inset(0 -100vw -100vw -100vw);
   pointer-events: none;
+}
+
+.notch-frame--bottom .notch__drop {
+  clip-path: inset(-100vw -100vw 0 -100vw);
 }
 
 .notch__drop-fill {

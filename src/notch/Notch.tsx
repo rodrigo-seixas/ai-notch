@@ -104,6 +104,43 @@ export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
   return out;
 }
 
+interface DropContentProps {
+  snapshots: ProviderSnapshot[];
+  /** IAs no notch, na ordem; separado para dar para testar com 3 ou mais. */
+  ids: ProviderId[];
+  warningAt: number;
+  criticalAt: number;
+  drop?: NotchProps["drop"];
+}
+
+/// Conteúdo da Gota (spec 006, história 3).
+export function DropContent({ snapshots, ids, warningAt, criticalAt, drop }: DropContentProps) {
+  const { shown, more } = dropContent(snapshots, ids);
+  const both = shown.length + more > 1;
+  return (
+    <main className="notch notch--drop">
+      {drop && <DropShape {...drop} />}
+      {ids.length === 0 && <span className="notch__drop-name">AI Notch</span>}
+      {shown.map((id) => (
+        <span key={id} className="notch__provider" data-provider={id}>
+          <ProviderPart
+            snapshot={snapshots.find((x) => x.provider === id)!}
+            warningAt={warningAt}
+            criticalAt={criticalAt}
+            both={both}
+          />
+        </span>
+      ))}
+      {more > 0 && (
+        // role="img": um nome num <span> genérico é ignorado pelo leitor de tela.
+        <span className="notch__more" role="img" aria-label={`e mais ${more} IAs no card`}>
+          +{more}
+        </span>
+      )}
+    </main>
+  );
+}
+
 export function Notch({
   snapshots = [],
   warningAt = 70,
@@ -113,27 +150,14 @@ export function Notch({
   drop,
 }: NotchProps) {
   if (shape === "drop") {
-    const ids = notchProviders(snapshots);
-    const { shown, more } = dropContent(snapshots, ids);
-    const both = shown.length + more > 1;
     return (
-      <main className="notch notch--drop">
-        {drop && <DropShape {...drop} />}
-        {ids.length === 0 && <span className="notch__drop-name">AI Notch</span>}
-        {shown.map((id) => {
-          const snapshot = find(snapshots, id)!;
-          return (
-            <span key={id} className="notch__provider" data-provider={id}>
-              <ProviderPart snapshot={snapshot} warningAt={warningAt} criticalAt={criticalAt} both={both} />
-            </span>
-          );
-        })}
-        {more > 0 && (
-          <span className="notch__more" aria-label={`e mais ${more} IAs no card`}>
-            +{more}
-          </span>
-        )}
-      </main>
+      <DropContent
+        snapshots={snapshots}
+        ids={notchProviders(snapshots)}
+        warningAt={warningAt}
+        criticalAt={criticalAt}
+        drop={drop}
+      />
     );
   }
   if (shape === "card") {

@@ -19,6 +19,10 @@ Pré-requisito: o instalador do CI do PR (artefato `instalador-nsis`), com o SHA
 3. Solte o notch longe das bordas: ele vira pílula. Encoste de novo: volta a ser gota.
 4. Clique ao lado da ponta da gota, dentro do retângulo da janela: o clique chega à janela de trás.
 5. Repita no modo escondido, com os quatro efeitos, e com o card aberto.
+6. Na base, a sombra da gota não passa para a barra de tarefas; no topo, não há sombra acima da borda.
+7. Sem nenhuma IA, "AI Notch" cabe inteiro na gota de 1 IA (o jsdom não mede texto, por isso a conferência é aqui).
+
+Fica pendente até entrar a 3ª IA: ver a Gota com 3 e com 4 IAs (o "+N") na tela, porque hoje o app só monta Claude e Codex.
 
 ## Medição (os dois PRs)
 

@@ -559,6 +559,8 @@ pub fn drop_outline(width: f64, height: f64, f: f64, m: f64) -> Vec<(f64, f64)> 
         arc(&mut p, (0.0, 0.0), m, 90.0, 180.0);
     } else {
         p.push((f - m, 0.0));
+        // Igual ao lado direito: a faixa do lado da tela fica inteira.
+        p.push((-m, 0.0));
     }
     p
 }
@@ -1358,6 +1360,9 @@ mod tests {
                     if l.shoulder > m {
                         assert!(!at(p.x + 1.0, p.y + l.shoulder + 1.0), "{name}");
                     }
+                    // A faixa do lado da tela fica inteira, dos dois lados.
+                    assert!(at(p.x - m * 0.5, p.y - m * 0.25), "{name}");
+                    assert!(at(p.x + p.width + m * 0.5, p.y - m * 0.25), "{name}");
                     // A sobra da janela, dos lados da forma, também fica fora.
                     assert!(!at(p.x - m - 2.0, p.y + p.height / 2.0), "{name}");
                 }
