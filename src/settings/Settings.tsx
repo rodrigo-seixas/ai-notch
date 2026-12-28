@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
 import type { Effect, VisibilityMode } from "../notch/types";
 import { settingsLine } from "../notch/usageText";
@@ -8,7 +9,7 @@ import { settingsLine } from "../notch/usageText";
 // que muda por fora (atualização encontrada, segunda instância, etc.). Ao
 // voltar o foco para a tela, o estado é lido de novo: o "Iniciar com o
 // Windows" pode ter mudado nas Configurações do Windows.
-export interface SettingsApi {
+export interface SettingsApi extends ShortcutApi {
   load(): Promise<SettingsView>;
   setVisible(visible: boolean): Promise<SettingsView>;
   changeSize(steps: number): Promise<SettingsView>;
@@ -220,6 +221,16 @@ export function Settings({ api }: { api: SettingsApi }) {
             ? "Com essa opacidade, o consumo pode ficar difícil de ler."
             : ""}
         </p>
+        <ShortcutField
+          view={view}
+          api={api}
+          onView={(next) => {
+            revision.current += 1;
+            setView(next);
+            setActionError(false);
+          }}
+          onError={() => setActionError(true)}
+        />
       </section>
 
       <section aria-labelledby="sec-providers">

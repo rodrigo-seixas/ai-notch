@@ -20,6 +20,8 @@ import { RevealMachine, browserTimers, type Phase, type RevealConfig } from "./n
 import type { NotchState } from "./notch/types";
 
 const STATE_CHANGED = "notch://state-changed";
+// Atalho de teclado no modo escondido (spec 004b, contracts/shortcut-ipc.md).
+const SHORTCUT = "notch://shortcut";
 /// Espera antes de abrir o card, para não abrir de passagem (research.md R5).
 export const CARD_DELAY_MS = 150;
 
@@ -63,6 +65,8 @@ function App() {
   const cardRef = useRef<HTMLElement | null>(null);
   const cardTimer = useRef<number | null>(null);
   const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
+  // Atalho de teclado (spec 004b): sempre com o estado da renderização atual.
+  const onShortcut = useRef<() => void>(() => undefined);
   // Modo escondido (spec 004): a máquina decide quando o notch aparece.
   const [phase, setPhase] = useState<Phase>("shown");
   // Mouse dentro do notch: opacidade de 100% (FR-016).
@@ -112,6 +116,7 @@ function App() {
       // não virar uma área invisível que segura os cliques. A bandeja segue.
       .catch(() => void getCurrentWindow().hide());
     const unlisten = listen<NotchState>(STATE_CHANGED, (event) => apply(event.payload));
+    const unlistenShortcut = listen(SHORTCUT, () => onShortcut.current());
     invoke<ProviderSnapshot[]>("get_provider_snapshots")
       // Um evento pode ter chegado antes: ele vale mais que a lista inicial.
       .then((list) => {
@@ -124,6 +129,7 @@ function App() {
     );
     return () => {
       void unlisten.then((stop) => stop());
+      void unlistenShortcut.then((stop) => stop());
       void unlistenProvider.then((stop) => stop());
       machine.current?.dispose();
     };
@@ -197,6 +203,16 @@ function App() {
       .catch(() => undefined);
   }
   setCardRef.current = setCard;
+
+  onShortcut.current = () => {
+    // Arrastando ou redimensionando: ignora (FR-010).
+    if (!machine.current || press.current || resize.current) return;
+    cancelCardTimer();
+    if (machine.current.shortcutToggle() === "hide") {
+      setPointerInside(false);
+      if (cardOpenRef.current) void setCard(false);
+    }
+  };
 
   // Mouse parado na pílula: abre o card depois de um instante (FR-013).
   const onPillEnter = () => {

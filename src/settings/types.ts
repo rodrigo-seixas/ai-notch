@@ -28,6 +28,9 @@ export interface SettingsView {
     restOpacityPercent: number;
     /** FR-017: percentual ou anel abaixo do contraste mínimo. */
     lowContrast: boolean;
+    /** Atalho no texto canônico "Ctrl+Alt+N" (spec 004b, contracts/shortcut-ipc.md). */
+    shortcut: string | null;
+    shortcutError: "in_use" | "invalid" | null;
   };
 }
 

@@ -19,6 +19,10 @@ const api: SettingsApi = {
   setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),
   setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
+  setShortcut: (shortcut) => invoke<SettingsView>("set_shortcut", { shortcut }),
+  clearShortcut: () => invoke<SettingsView>("clear_shortcut"),
+  pauseShortcut: () => invoke<void>("pause_shortcut"),
+  resumeShortcut: () => invoke<SettingsView>("resume_shortcut"),
   onChanged: (apply) => {
     const unlisten = listen<SettingsView>(SETTINGS_CHANGED, (event) => apply(event.payload));
     return () => void unlisten.then((stop) => stop());

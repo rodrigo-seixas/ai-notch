@@ -15,6 +15,7 @@ use crate::placement;
 use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
+use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime};
 use crate::theme::{self, Effect, Theme, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
@@ -48,7 +49,7 @@ pub struct SettingsView {
     pub appearance: AppearanceView,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppearanceView {
     pub mode: Mode,
@@ -57,6 +58,26 @@ pub struct AppearanceView {
     pub rest_opacity_percent: u32,
     /// FR-017: texto (4,5:1) ou anel (3:1) abaixo do mínimo com essa opacidade.
     pub low_contrast: bool,
+    /// Atalho de teclado no texto canônico `Ctrl+Alt+N` (spec 004b).
+    pub shortcut: Option<String>,
+    pub shortcut_error: Option<ShortcutErrorView>,
+}
+
+/// Aviso do atalho (contracts/shortcut-ipc.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ShortcutErrorView {
+    Invalid,
+    InUse,
+}
+
+impl From<ShortcutError> for ShortcutErrorView {
+    fn from(e: ShortcutError) -> Self {
+        match e {
+            ShortcutError::Invalid => ShortcutErrorView::Invalid,
+            ShortcutError::InUse => ShortcutErrorView::InUse,
+        }
+    }
 }
 
 impl Default for AppearanceView {
@@ -67,6 +88,8 @@ impl Default for AppearanceView {
             effect: Effect::Fade,
             rest_opacity_percent: 100,
             low_contrast: false,
+            shortcut: None,
+            shortcut_error: None,
         }
     }
 }
@@ -85,6 +108,8 @@ pub fn appearance_view(
         effect,
         rest_opacity_percent: (rest_opacity * 100.0).round() as u32,
         low_contrast: theme::low_contrast_at(theme, rest_opacity),
+        shortcut: None,
+        shortcut_error: None,
     }
 }
 
@@ -152,6 +177,10 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         let v = rt.visibility();
         view.appearance =
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
+        view.appearance.shortcut = rt.prefs.shortcut.clone();
+    }
+    if let Some(st) = app.try_state::<ShortcutRuntime>() {
+        view.appearance.shortcut_error = st.lock().unwrap().last_error.map(Into::into);
     }
     view
 }
@@ -250,6 +279,75 @@ pub fn set_rest_opacity<R: Runtime>(app: AppHandle<R>, percent: f64) -> Settings
     let opacity = preferences::round_rest_opacity(percent / 100.0);
     notch_window::update_visibility(&app, |v| v.rest_opacity = Some(opacity));
     current_view(&app)
+}
+
+/// Grava o atalho (spec 004b, FR-006 e FR-008). Texto fora das regras volta
+/// com `invalid`; recusa do sistema volta com `in_use`, e o anterior fica.
+#[tauri::command]
+pub fn set_shortcut<R: Runtime>(app: AppHandle<R>, shortcut: String) -> SettingsView {
+    let Some(next) = Shortcut::parse(&shortcut) else {
+        if let Some(st) = app.try_state::<ShortcutRuntime>() {
+            st.lock().unwrap().last_error = Some(ShortcutError::Invalid);
+        }
+        return current_view(&app);
+    };
+    if replace_shortcut(&app, Some(next)).is_ok() {
+        save_shortcut(&app, Some(next.to_string()));
+    }
+    current_view(&app)
+}
+
+/// Remove o atalho e libera a combinação (FR-006).
+#[tauri::command]
+pub fn clear_shortcut<R: Runtime>(app: AppHandle<R>) -> SettingsView {
+    let _ = replace_shortcut(&app, None);
+    save_shortcut(&app, None);
+    current_view(&app)
+}
+
+/// Solta o atalho enquanto a tela grava (research.md R3).
+#[tauri::command]
+pub fn pause_shortcut<R: Runtime>(app: AppHandle<R>) {
+    if let (Some(st), Some(mut reg)) = (
+        app.try_state::<ShortcutRuntime>(),
+        shortcut::registrar(&app),
+    ) {
+        st.lock().unwrap().pause(&mut reg);
+    }
+}
+
+/// Registra de novo o atalho salvo ao cancelar a gravação.
+#[tauri::command]
+pub fn resume_shortcut<R: Runtime>(app: AppHandle<R>) -> SettingsView {
+    if let (Some(st), Some(mut reg)) = (
+        app.try_state::<ShortcutRuntime>(),
+        shortcut::registrar(&app),
+    ) {
+        st.lock().unwrap().resume(&mut reg);
+    }
+    current_view(&app)
+}
+
+fn replace_shortcut<R: Runtime>(
+    app: &AppHandle<R>,
+    next: Option<Shortcut>,
+) -> Result<(), ShortcutError> {
+    let (Some(st), Some(mut reg)) = (app.try_state::<ShortcutRuntime>(), shortcut::registrar(app))
+    else {
+        return Err(ShortcutError::InUse);
+    };
+    st.lock().unwrap().replace(&mut reg, next)
+}
+
+fn save_shortcut<R: Runtime>(app: &AppHandle<R>, text: Option<String>) {
+    if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
+        let mut rt = rt.lock().unwrap();
+        let prefs = preferences::Preferences {
+            shortcut: text,
+            ..rt.prefs.clone()
+        };
+        rt.update_prefs(prefs);
+    }
 }
 
 #[tauri::command]
@@ -375,5 +473,21 @@ mod tests {
             Mode::Always
         );
         assert!(serde_json::from_str::<Mode>("\"zoom\"").is_err());
+    }
+
+    #[test]
+    fn shortcut_fields_follow_the_ipc_contract() {
+        let mut view = AppearanceView::default();
+        view.shortcut = Some("Ctrl+Alt+N".into());
+        view.shortcut_error = Some(ShortcutError::InUse.into());
+        let json = serde_json::to_value(&view).unwrap();
+        assert_eq!(json["shortcut"], "Ctrl+Alt+N");
+        assert_eq!(json["shortcutError"], "in_use");
+        assert_eq!(
+            serde_json::to_value(ShortcutErrorView::from(ShortcutError::Invalid)).unwrap(),
+            "invalid"
+        );
+        let empty = serde_json::to_value(AppearanceView::default()).unwrap();
+        assert!(empty["shortcut"].is_null() && empty["shortcutError"].is_null());
     }
 }

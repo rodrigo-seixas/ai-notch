@@ -32,6 +32,13 @@ pub struct Preferences {
     /// a campo: um valor que esta versão não conhece não zera o resto.
     #[serde(deserialize_with = "lenient_visibility")]
     pub visibility: Visibility,
+    /// Atalho de teclado (spec 004b, data-model.md), no texto canônico
+    /// `Ctrl+Alt+N`. Texto inválido vale como sem atalho.
+    #[serde(
+        deserialize_with = "lenient_shortcut",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub shortcut: Option<String>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -95,6 +102,17 @@ pub fn round_rest_opacity(value: f64) -> f64 {
     ((value * 10.0).round() / 10.0).clamp(MIN_REST_OPACITY, 1.0)
 }
 
+fn lenient_shortcut<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value
+        .as_str()
+        .and_then(crate::shortcut::Shortcut::parse)
+        .map(|s| s.to_string()))
+}
+
 fn lenient_visibility<'de, D>(deserializer: D) -> Result<Visibility, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -122,6 +140,7 @@ impl Default for Preferences {
             position: None,
             autostart_initialized: false,
             visibility: Visibility::default(),
+            shortcut: None,
             extra: serde_json::Map::new(),
         }
     }
@@ -434,5 +453,28 @@ mod tests {
         assert_eq!(prefs.clamped_scale(), MIN_SCALE);
         prefs.scale = f64::NAN;
         assert_eq!(prefs.clamped_scale(), 1.0);
+    }
+
+    #[test]
+    fn shortcut_is_read_leniently_and_kept_canonical() {
+        let p: Preferences =
+            serde_json::from_str(r#"{"shortcut":"Alt+Ctrl+N","scale":1.5}"#).unwrap();
+        assert_eq!(p.shortcut.as_deref(), Some("Ctrl+Alt+N"));
+        // Inválido ou de outro tipo: sem atalho, e o resto fica.
+        for bad in [r#""N""#, "42", r#""Ctrl+Alt+Q""#] {
+            let text = format!(r#"{{"shortcut":{bad},"scale":1.5,"activeTheme":"azul"}}"#);
+            let p: Preferences = serde_json::from_str(&text).unwrap();
+            assert_eq!(p.shortcut, None, "{bad}");
+            assert_eq!((p.scale, p.active_theme.as_str()), (1.5, "azul"));
+        }
+        // Preferências da v0.6.0, sem o campo; e nada é gravado sem atalho.
+        let old: Preferences = serde_json::from_str(r#"{"visible":true}"#).unwrap();
+        assert_eq!(old.shortcut, None);
+        assert!(
+            serde_json::to_value(&old)
+                .unwrap()
+                .get("shortcut")
+                .is_none()
+        );
     }
 }

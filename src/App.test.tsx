@@ -7,7 +7,13 @@ import { codexSnapshot, defaultState, hiddenState, okSnapshot } from "./notch/fi
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+const { handlers } = vi.hoisted(() => ({ handlers: new Map<string, (event: { payload: unknown }) => void>() }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: (name: string, run: (event: { payload: unknown }) => void) => {
+    handlers.set(name, run);
+    return Promise.resolve(() => undefined);
+  },
+}));
 const { startDragging } = vi.hoisted(() => ({ startDragging: vi.fn(() => Promise.resolve()) }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({ hide: vi.fn(), startDragging }),
@@ -358,5 +364,55 @@ describe("traço e Fade (spec 004b, história 1)", () => {
     expect(css).toMatch(/\.notch-strip \{[^}]*border-top: none;[^}]*border-radius: 0 0 var/);
     expect(css).toMatch(/\.notch-frame--bottom \.notch-strip \{[^}]*border-bottom: none;[^}]*border-radius: var\(--notch-strip-radius\) var\(--notch-strip-radius\) 0 0/);
     expect(css).toContain("--notch-reveal-curve: cubic-bezier(0.4, 0, 0.2, 1)");
+  });
+});
+
+describe("atalho de teclado no notch (spec 004b, história 2)", () => {
+  const hidden = {
+    ...defaultState,
+    visibility: { ...defaultState.visibility, mode: "hover" as const, edge: "top" as const },
+    revealed: false,
+  };
+  function serve() {
+    invoke.mockImplementation((cmd: string, args?: { revealed?: boolean; open?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hidden);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve({ ...hidden, revealed: !!args?.revealed });
+      if (cmd === "set_card_open")
+        return Promise.resolve(
+          args?.open ? { ...hidden, revealed: true, card: openState.card as typeof defaultState.card } : { ...hidden, revealed: true },
+        );
+      return Promise.resolve(null);
+    });
+  }
+  const shortcut = () => handlers.get("notch://shortcut")!({ payload: null });
+
+  it("mostra sem o mouse e fica; de novo, volta ao traço", async () => {
+    serve();
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => shortcut());
+    await act(async () => vi.advanceTimersByTime(0));
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    await act(async () => shortcut());
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+  });
+
+  it("com o card aberto, esconder pelo atalho fecha o card", async () => {
+    serve();
+    const el = await render();
+    await act(async () => shortcut());
+    await act(async () => vi.advanceTimersByTime(0));
+    await act(async () => vi.advanceTimersByTime(180));
+    await act(async () => pointer("pointerover", el.querySelector(".notch-hover")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(invoke).toHaveBeenCalledWith("set_card_open", expect.objectContaining({ open: true }));
+    invoke.mockClear();
+    await act(async () => shortcut());
+    expect(invoke).toHaveBeenCalledWith("set_card_open", expect.objectContaining({ open: false }));
   });
 });

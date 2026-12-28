@@ -31,7 +31,7 @@ Nada a preparar: sem dependência nova (research.md R3).
 - [x] T004 [P] [US1] `src/notch/themeToCss.ts`: `STRIP_REGION_PX = 8`, novas `--notch-strip-width` e `--notch-strip-border` ([theme-visibility-004b.md](./contracts/theme-visibility-004b.md)); teste em `src/notch/themeToCss.test.ts` com a tabela de `tests/fixtures/strip-width-cases.json`
 - [x] T005 [US1] `src/notch/notch.css`: traço com largura `--notch-strip-width`, centralizado, borda interna de 1 px com `--notch-strip-border`; curva `cubic-bezier(0.4, 0, 0.2, 1)` no Fade (research.md R2); teste em `src/App.test.tsx`: o traço usa a largura e a borda do tema, e entrar e sair durante a transição só troca a classe (sem reiniciar a animação, FR-005)
 - [x] T006 [US1] Subir a versão para 0.6.1; rodar `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, `npm test`, `npm run test:node`, `npm run build` e `node scripts/check-version.mjs v0.6.1`
-- [ ] T007 [US1] Validação do Rodrigo no Windows: Cenário A e medição
+- [x] T007 [US1] Validação do Rodrigo no Windows: Cenário A e medição
 
 **Notas da implementação (28/12/2026)**:
 - A largura do traço usa a mesma conta nos dois lados (`strip_region` no Rust e `stripBox` no frontend), conferida pela tabela `tests/fixtures/strip-width-cases.json` com arredondamento meio-para-cima.
