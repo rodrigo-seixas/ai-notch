@@ -26,6 +26,23 @@ export interface Usage {
   card: { background: string; text: string; muted: string; width: number; cornerRadius: number };
 }
 
+// Spec 004 (specs/004-visibilidade-notch/contracts/appearance-ipc.md).
+export type VisibilityMode = "always" | "hover";
+export type Edge = "top" | "bottom" | "free";
+export type Effect = "none" | "fade" | "slide";
+
+export interface VisibilityState {
+  mode: VisibilityMode;
+  edge: Edge;
+  effect: Effect;
+  effectMs: number;
+  restOpacity: number;
+  revealDelayMs: number;
+  hideDelayMs: number;
+  stripThickness: number;
+  stripColor: string;
+}
+
 export interface CardRect {
   x: number;
   y: number;
@@ -41,4 +58,7 @@ export interface NotchState {
   pill: { x: number; y: number; width: number; height: number; radius: number };
   margin: number;
   card: CardRect | null;
+  visibility: VisibilityState;
+  /** Região aberta (notch inteiro); sempre `true` fora do modo escondido. */
+  revealed: boolean;
 }

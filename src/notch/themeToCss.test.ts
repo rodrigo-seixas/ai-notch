@@ -1,9 +1,22 @@
 import { describe, expect, it } from "vitest";
-import { applyCssVars, themeToCss } from "./themeToCss";
+import { applyCssVars, revealDuration, themeToCss } from "./themeToCss";
 import { defaultState } from "./fixtures";
 import type { NotchState } from "./types";
 
 describe("themeToCss", () => {
+  it("traço e duração do modo escondido (spec 004)", () => {
+    const vars = themeToCss(defaultState);
+    expect(vars["--notch-strip-color"]).toBe("#000000B3");
+    expect(vars["--notch-strip-thickness"]).toBe("3px");
+    expect(vars["--notch-reveal-duration"]).toBe("180ms");
+    // A 200%, 3 px lógicos seriam 6 px físicos: limitado aos 5 da região.
+    expect(themeToCss(defaultState, 2)["--notch-strip-thickness"]).toBe("2.5px");
+    // Reduzir movimento e efeito "Nenhum" zeram a duração (FR-014).
+    expect(themeToCss(defaultState, 1, true)["--notch-reveal-duration"]).toBe("0ms");
+    const none = { ...defaultState, visibility: { ...defaultState.visibility, effect: "none" as const } };
+    expect(revealDuration(none, false)).toBe(0);
+  });
+
   it("converte cada campo na variável do contrato", () => {
     expect(themeToCss(defaultState)).toMatchObject({
       "--notch-width": "200px",

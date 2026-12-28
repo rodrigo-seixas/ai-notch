@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::DEFAULT_THEME_ID;
+use crate::theme::{DEFAULT_THEME_ID, Effect};
 
 pub const FILE_NAME: &str = "preferences.json";
 pub const MIN_SCALE: f64 = 0.5;
@@ -24,6 +24,10 @@ pub struct Preferences {
     pub scale: f64,
     pub position: Option<Position>,
     pub autostart_initialized: bool,
+    /// Modo, borda, efeito e opacidade (spec 004, data-model.md). Lido campo
+    /// a campo: um valor que esta versão não conhece não zera o resto.
+    #[serde(deserialize_with = "lenient_visibility")]
+    pub visibility: Visibility,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -46,6 +50,64 @@ pub struct MonitorRect {
     pub height: u32,
 }
 
+/// Modo de visibilidade (spec 004, FR-001).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Mode {
+    #[default]
+    Always,
+    Hover,
+}
+
+/// Borda onde o notch está encostado (spec 004, FR-008 a FR-011).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Edge {
+    Top,
+    Bottom,
+    #[default]
+    Free,
+}
+
+pub const MIN_REST_OPACITY: f64 = 0.3;
+
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Visibility {
+    pub mode: Mode,
+    pub edge: Edge,
+    /// `None`: usa o efeito do tema.
+    pub effect: Option<Effect>,
+    /// `None`: usa a opacidade do tema.
+    pub rest_opacity: Option<f64>,
+}
+
+/// Opacidade em repouso em passos de 10%, de 30% a 100% (FR-015). Também
+/// converte a opacidade do tema, que aceita de 0,2 a 1,0 (research.md R8).
+pub fn round_rest_opacity(value: f64) -> f64 {
+    if !value.is_finite() {
+        return 1.0;
+    }
+    ((value * 10.0).round() / 10.0).clamp(MIN_REST_OPACITY, 1.0)
+}
+
+fn lenient_visibility<'de, D>(deserializer: D) -> Result<Visibility, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    fn field<T: serde::de::DeserializeOwned>(value: &serde_json::Value, key: &str) -> Option<T> {
+        serde_json::from_value(value.get(key)?.clone()).ok()
+    }
+    let defaults = Visibility::default();
+    Ok(Visibility {
+        mode: field(&value, "mode").unwrap_or(defaults.mode),
+        edge: field(&value, "edge").unwrap_or(defaults.edge),
+        effect: field(&value, "effect"),
+        rest_opacity: field::<f64>(&value, "restOpacity").map(round_rest_opacity),
+    })
+}
+
 impl Default for Preferences {
     fn default() -> Self {
         Preferences {
@@ -55,6 +117,7 @@ impl Default for Preferences {
             scale: 1.0,
             position: None,
             autostart_initialized: false,
+            visibility: Visibility::default(),
             extra: serde_json::Map::new(),
         }
     }
@@ -236,6 +299,65 @@ mod tests {
         let prefs: Preferences = serde_json::from_str(r#"{ "futuro": 42 }"#).unwrap();
         let back = serde_json::to_value(&prefs).unwrap();
         assert_eq!(back["futuro"], 42);
+    }
+
+    #[test]
+    fn preferences_from_version_0_4_1_get_the_visibility_defaults() {
+        let text = r#"{ "version": 1, "activeTheme": "padrao", "visible": true, "scale": 1.2,
+            "position": null, "autostartInitialized": true }"#;
+        let prefs: Preferences = serde_json::from_str(text).unwrap();
+        assert_eq!(prefs.visibility, Visibility::default());
+        assert_eq!(prefs.visibility.mode, Mode::Always);
+        assert_eq!(prefs.scale, 1.2);
+    }
+
+    #[test]
+    fn unknown_visibility_values_do_not_reset_the_other_preferences() {
+        let text = r#"{ "activeTheme": "azul", "scale": 1.5,
+            "visibility": { "mode": "hover", "edge": "left", "effect": "zoom", "restOpacity": "x" } }"#;
+        let prefs: Preferences = serde_json::from_str(text).unwrap();
+        assert_eq!(prefs.active_theme, "azul");
+        assert_eq!(prefs.scale, 1.5);
+        assert_eq!(prefs.visibility.mode, Mode::Hover);
+        assert_eq!(prefs.visibility.edge, Edge::Free);
+        assert_eq!(prefs.visibility.effect, None);
+        assert_eq!(prefs.visibility.rest_opacity, None);
+    }
+
+    #[test]
+    fn visibility_that_is_not_an_object_takes_the_defaults() {
+        let prefs: Preferences =
+            serde_json::from_str(r#"{ "activeTheme": "azul", "visibility": 7 }"#).unwrap();
+        assert_eq!(prefs.active_theme, "azul");
+        assert_eq!(prefs.visibility, Visibility::default());
+    }
+
+    #[test]
+    fn rest_opacity_is_rounded_and_clamped() {
+        assert_eq!(round_rest_opacity(0.2), 0.3);
+        assert_eq!(round_rest_opacity(0.85), 0.9);
+        assert_eq!(round_rest_opacity(0.64), 0.6);
+        assert_eq!(round_rest_opacity(1.4), 1.0);
+        assert_eq!(round_rest_opacity(f64::NAN), 1.0);
+        let prefs: Preferences =
+            serde_json::from_str(r#"{ "visibility": { "restOpacity": 0.12 } }"#).unwrap();
+        assert_eq!(prefs.visibility.rest_opacity, Some(0.3));
+    }
+
+    #[test]
+    fn visibility_round_trips() {
+        let dir = TempDir::new("visibilidade");
+        let prefs = Preferences {
+            visibility: Visibility {
+                mode: Mode::Hover,
+                edge: Edge::Top,
+                effect: Some(Effect::Slide),
+                rest_opacity: Some(0.6),
+            },
+            ..Default::default()
+        };
+        save(&dir.0, &prefs).unwrap();
+        assert_eq!(load(&dir.0), prefs);
     }
 
     #[test]

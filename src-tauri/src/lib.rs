@@ -14,6 +14,7 @@ mod settings_window;
 mod theme;
 mod tray;
 mod update;
+mod window_region;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -31,11 +32,13 @@ pub fn run() {
             notch_window::get_notch_state,
             notch_window::set_scale,
             notch_window::set_card_open,
+            notch_window::set_revealed,
             settings_window::get_settings,
             settings_window::set_notch_visible,
             settings_window::change_size,
             settings_window::set_autostart,
             settings_window::install_update,
+            settings_window::set_visibility_mode,
             providers::get_provider_snapshots
         ])
         .setup(|app| {

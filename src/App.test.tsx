@@ -1,13 +1,14 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { codexSnapshot, defaultState, okSnapshot } from "./notch/fixtures";
+import { codexSnapshot, defaultState, hiddenState, okSnapshot } from "./notch/fixtures";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
 vi.mock("@tauri-apps/api/event", () => ({ listen: () => Promise.resolve(() => undefined) }));
+const { startDragging } = vi.hoisted(() => ({ startDragging: vi.fn(() => Promise.resolve()) }));
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => ({ hide: vi.fn(), startDragging: vi.fn(() => Promise.resolve()) }),
+  getCurrentWindow: () => ({ hide: vi.fn(), startDragging }),
 }));
 
 const { default: App, CARD_DELAY_MS } = await import("./App");
@@ -101,5 +102,93 @@ describe("um card por IA (spec 005, FR-015)", () => {
     expect(title()).toBe("Claude");
     // Trocar de provedor não fecha o card: só mede de novo.
     expect(cardCalls().slice(opened).every(([, a]) => (a as { open: boolean }).open)).toBe(true);
+  });
+});
+
+describe("modo escondido (spec 004, história 1)", () => {
+  const revealedState = { ...hiddenState, revealed: true };
+
+  beforeEach(() => {
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean; revealed?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(hiddenState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      if (cmd === "set_revealed") return Promise.resolve(args?.revealed ? revealedState : hiddenState);
+      if (cmd === "set_card_open")
+        return Promise.resolve(args?.open ? { ...revealedState, card: openState.card } : revealedState);
+      return Promise.resolve(null);
+    });
+  });
+
+  const revealCalls = () => invoke.mock.calls.filter(([cmd]) => cmd === "set_revealed");
+  const frameOf = (el: HTMLElement) => el.querySelector(".notch-frame")!;
+
+  it("só o traço aparece; parado nele, a região abre antes do efeito e o notch aparece", async () => {
+    const el = await render();
+    expect(el.querySelector(".notch-strip")).not.toBeNull();
+    expect(frameOf(el).classList.contains("notch-frame--concealed")).toBe(true);
+    await act(async () => pointer("pointermove", frameOf(el)));
+    await act(async () => vi.advanceTimersByTime(149));
+    expect(revealCalls()).toHaveLength(0);
+    await act(async () => vi.advanceTimersByTime(1));
+    expect(revealCalls()).toEqual([["set_revealed", { revealed: true }]]);
+    expect(frameOf(el).getAttribute("data-phase")).toBe("showing");
+    expect(frameOf(el).classList.contains("notch-frame--concealed")).toBe(false);
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(frameOf(el).getAttribute("data-phase")).toBe("shown");
+    expect(el.querySelector(".notch-strip")).toBeNull();
+  });
+
+  it("ao sair, fecha a região só depois do efeito de saída", async () => {
+    const el = await render();
+    await act(async () => pointer("pointermove", frameOf(el)));
+    await act(async () => vi.advanceTimersByTime(150 + 180));
+    await act(async () => pointer("pointerout", frameOf(el)));
+    await act(async () => vi.advanceTimersByTime(600));
+    expect(frameOf(el).getAttribute("data-phase")).toBe("hiding");
+    expect(revealCalls()).toHaveLength(1);
+    await act(async () => vi.advanceTimersByTime(180));
+    expect(revealCalls().at(-1)).toEqual(["set_revealed", { revealed: false }]);
+    expect(frameOf(el).getAttribute("data-phase")).toBe("hidden");
+  });
+
+  it("o traço não arrasta nem abre o card", async () => {
+    startDragging.mockClear();
+    const el = await render();
+    await act(async () => pointer("pointerover", el.querySelector(".notch-hover")!));
+    await act(async () => pointer("pointerdown", el.querySelector(".notch")!));
+    await act(async () =>
+      frameOf(el).dispatchEvent(
+        new MouseEvent("pointermove", { bubbles: true, button: 0, clientX: 160, clientY: 28 }),
+      ),
+    );
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(cardCalls()).toHaveLength(0);
+    expect(startDragging).not.toHaveBeenCalled();
+  });
+
+  it("com o notch chamado pelo traço, o card abre e segura o notch à mostra", async () => {
+    const el = await render();
+    await act(async () => pointer("pointermove", frameOf(el)));
+    await act(async () => vi.advanceTimersByTime(150 + 180));
+    await act(async () => pointer("pointermove", el.querySelector(".notch")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(cardCalls()).toEqual([["set_card_open", expect.objectContaining({ open: true })]]);
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(frameOf(el).getAttribute("data-phase")).toBe("shown");
+  });
+
+  it("com reduzir movimento, aparece sem duração de efeito (FR-014)", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduce") })) as typeof window.matchMedia;
+    try {
+      const el = await render();
+      expect(document.documentElement.style.getPropertyValue("--notch-reveal-duration")).toBe("0ms");
+      await act(async () => pointer("pointermove", frameOf(el)));
+      await act(async () => vi.advanceTimersByTime(150));
+      await act(async () => vi.advanceTimersByTime(0));
+      expect(frameOf(el).getAttribute("data-phase")).toBe("shown");
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

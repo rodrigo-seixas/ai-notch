@@ -33,6 +33,46 @@ pub struct Theme {
     pub show_icon: bool,
     /// Anel e card de consumo (spec 003, contracts/theme-usage.md).
     pub usage: Usage,
+    /// Traço, tempos e efeito do modo escondido (spec 004,
+    /// contracts/theme-visibility.md).
+    pub visibility: ThemeVisibility,
+}
+
+/// Efeito de entrada e saída do notch (spec 004, FR-013).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Effect {
+    None,
+    Fade,
+    Slide,
+}
+
+/// Seção `visibility` do tema; todo campo ausente usa o padrão
+/// (spec 004, data-model.md).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ThemeVisibility {
+    pub strip_thickness: f64,
+    pub strip_color: String,
+    pub reveal_delay_ms: u32,
+    pub hide_delay_ms: u32,
+    pub snap_distance: f64,
+    pub effect: Effect,
+    pub effect_ms: u32,
+}
+
+impl Default for ThemeVisibility {
+    fn default() -> Self {
+        ThemeVisibility {
+            strip_thickness: 3.0,
+            strip_color: "#000000B3".to_string(),
+            reveal_delay_ms: 150,
+            hide_delay_ms: 600,
+            snap_distance: 24.0,
+            effect: Effect::Fade,
+            effect_ms: 180,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -109,6 +149,7 @@ struct RawTheme {
     opacity: Option<f64>,
     show_icon: Option<bool>,
     usage: Option<serde_json::Value>,
+    visibility: Option<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -234,6 +275,10 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         Some(value) => parse_usage(value)?,
         None => default_usage(),
     };
+    let visibility = match raw.visibility {
+        Some(value) => parse_visibility(value)?,
+        None => ThemeVisibility::default(),
+    };
 
     Ok(Theme {
         format_version: 1,
@@ -257,7 +302,32 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         opacity,
         show_icon: raw.show_icon.unwrap_or(true),
         usage,
+        visibility,
     })
+}
+
+/// Valida a seção `visibility` (spec 004, contracts/theme-visibility.md).
+fn parse_visibility(value: serde_json::Value) -> Result<ThemeVisibility, ThemeError> {
+    let v: ThemeVisibility = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
+    check(
+        in_range(v.strip_thickness, 1.0, 6.0),
+        "visibility.stripThickness",
+    )?;
+    check(
+        parse_color(&v.strip_color).is_some(),
+        "visibility.stripColor",
+    )?;
+    check(v.reveal_delay_ms <= 1000, "visibility.revealDelayMs")?;
+    check(
+        (100..=5000).contains(&v.hide_delay_ms),
+        "visibility.hideDelayMs",
+    )?;
+    check(
+        in_range(v.snap_distance, 0.0, 96.0),
+        "visibility.snapDistance",
+    )?;
+    check(v.effect_ms <= 1000, "visibility.effectMs")?;
+    Ok(v)
 }
 
 /// Valida a seção `usage` (contracts/theme-usage.md).
@@ -490,6 +560,36 @@ mod tests {
         assert_eq!(
             parse_and_validate(&fixture("usage-cor-invalida.json")).err(),
             Some(ThemeError::Field("usage.colors.critical"))
+        );
+    }
+
+    #[test]
+    fn theme_without_visibility_section_uses_the_defaults() {
+        let theme = parse_and_validate(&fixture("valido-azul.json")).unwrap();
+        assert_eq!(theme.visibility, ThemeVisibility::default());
+        assert_eq!(default_theme().visibility, ThemeVisibility::default());
+    }
+
+    #[test]
+    fn partial_visibility_section_keeps_defaults_for_missing_fields() {
+        let theme = parse_and_validate(&fixture("visibilidade-valida.json")).unwrap();
+        let v = &theme.visibility;
+        assert_eq!(v.strip_thickness, 2.0);
+        assert_eq!(v.reveal_delay_ms, 200);
+        assert_eq!(v.effect, Effect::Slide);
+        assert_eq!(v.hide_delay_ms, 600);
+        assert_eq!(v.effect_ms, 180);
+    }
+
+    #[test]
+    fn invalid_visibility_section_makes_the_theme_invalid() {
+        assert_eq!(
+            parse_and_validate(&fixture("visibilidade-fora-da-faixa.json")).err(),
+            Some(ThemeError::Field("visibility.hideDelayMs"))
+        );
+        assert_eq!(
+            parse_and_validate(&fixture("visibilidade-efeito-desconhecido.json")).err(),
+            Some(ThemeError::Format)
         );
     }
 

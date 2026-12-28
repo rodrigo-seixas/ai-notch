@@ -1,6 +1,7 @@
 // Espelho de `SettingsView` em src-tauri/src/settings_window.rs
 // (specs/002-notch-base/contracts/settings.md).
 import type { ProviderSnapshot } from "../notch/provider";
+import type { Edge, VisibilityMode } from "../notch/types";
 
 export interface UpdateView {
   label: string;
@@ -19,6 +20,8 @@ export interface SettingsView {
   update: UpdateView | null;
   /** Claude e Codex, nessa ordem (spec 005, FR-016). */
   providers: ProviderSnapshot[];
+  /** Seção "Aparência" (spec 004, contracts/appearance-ipc.md). */
+  appearance: { mode: VisibilityMode; edge: Edge };
 }
 
 export const SETTINGS_CHANGED = "settings://changed";

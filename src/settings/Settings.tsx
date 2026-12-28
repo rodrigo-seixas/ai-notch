@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
+import type { VisibilityMode } from "../notch/types";
 import { settingsLine } from "../notch/usageText";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
@@ -13,8 +14,15 @@ export interface SettingsApi {
   changeSize(steps: number): Promise<SettingsView>;
   setAutostart(enabled: boolean): Promise<SettingsView>;
   installUpdate(): Promise<SettingsView>;
+  setVisibilityMode(mode: VisibilityMode): Promise<SettingsView>;
   onChanged(apply: (view: SettingsView) => void): () => void;
 }
+
+// Textos de contracts/appearance-ipc.md (spec 004).
+const MODES: [VisibilityMode, string][] = [
+  ["always", "Sempre visível"],
+  ["hover", "Escondido, aparece ao passar o mouse"],
+];
 
 export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
@@ -127,6 +135,25 @@ export function Settings({ api }: { api: SettingsApi }) {
             ))}
           </ul>
         )}
+      </section>
+
+      <section aria-labelledby="sec-appearance">
+        <h2 id="sec-appearance">Aparência</h2>
+        <fieldset className="choices">
+          <legend>Modo</legend>
+          {MODES.map(([mode, text]) => (
+            <label key={mode} className="row">
+              <input
+                type="radio"
+                name="visibility-mode"
+                value={mode}
+                checked={view.appearance.mode === mode}
+                onChange={() => run(api.setVisibilityMode(mode))}
+              />
+              {text}
+            </label>
+          ))}
+        </fieldset>
       </section>
 
       <section aria-labelledby="sec-providers">
