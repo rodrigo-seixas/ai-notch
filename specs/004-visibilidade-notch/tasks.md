@@ -104,7 +104,9 @@
 
 **Notas da implementação (28/12/2026)**:
 - Deslizar também esmaece (sai pela borda e some), para a pílula não passar por cima da barra de tarefas na base.
-- O aviso de contraste fica ao lado do controle de opacidade (texto e anel); o aviso de tema da seção Notch continua com a opacidade do tema.
+- O aviso de contraste do texto e do anel usa a opacidade em repouso escolhida e fica ao lado do controle de opacidade; o aviso de tema da seção Notch passa a cobrir só o card, que não usa essa opacidade (R8). Limiar do tema padrão: 90%.
+- O controle de opacidade mostra o valor na hora e descarta respostas fora de ordem; o aviso fica sempre montado para o leitor de tela anunciar.
+- 100% só com o mouse sobre a pílula (não na margem transparente); volta ao repouso quando o card fecha pela área transparente ou a janela é escondida.
 - 100% com o mouse em cima vale também no modo sempre visível (FR-016).
 
 **Checkpoint**: Cenário C de [quickstart.md](./quickstart.md#cenário-c-efeito-e-opacidade-história-3).

@@ -439,8 +439,6 @@ fn worst_contrast(foreground: &str, background: &str, opacity: f64) -> f64 {
 /// Contraste mínimo de objetos gráficos (WCAG 1.4.11), usado no anel.
 pub const MIN_GRAPHIC_CONTRAST: f64 = 3.0;
 
-/// Cores do anel contra o fundo do notch (3:1) e textos do card contra o
-/// fundo do card (4,5:1) (contracts/theme-usage.md, Validação).
 /// Contraste do percentual e do anel com a opacidade em repouso escolhida
 /// (spec 004, FR-017, research.md R8): `true` quando algum fica abaixo do
 /// mínimo (4,5:1 no texto, 3:1 no anel).
@@ -453,6 +451,17 @@ pub fn low_contrast_at(theme: &Theme, opacity: f64) -> bool {
     text < MIN_CONTRAST || !ring_ok
 }
 
+/// Textos do card contra o fundo do card (4,5:1); o card não usa a opacidade
+/// do notch.
+pub fn card_contrast_ok(theme: &Theme) -> bool {
+    let u = &theme.usage;
+    [&u.card.text, &u.card.muted]
+        .into_iter()
+        .all(|c| worst_contrast(c, &u.card.background, 1.0) >= MIN_CONTRAST)
+}
+
+/// Cores do anel contra o fundo do notch (3:1) e textos do card contra o
+/// fundo do card (4,5:1) (contracts/theme-usage.md, Validação).
 pub fn usage_contrast_ok(theme: &Theme) -> bool {
     let u = &theme.usage;
     let ring_ok = [&u.colors.normal, &u.colors.warning, &u.colors.critical]
@@ -615,7 +624,8 @@ mod tests {
             .map(|t| t as f64 / 10.0)
             .find(|&o| !low_contrast_at(&theme, o))
             .unwrap();
-        assert!(first_ok > 0.3 && first_ok <= 1.0);
+        // Limiar do tema padrão: muda se as cores do tema mudarem.
+        assert_eq!(first_ok, 0.9);
     }
 
     #[test]

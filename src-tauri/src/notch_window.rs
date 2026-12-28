@@ -56,8 +56,22 @@ pub struct OpenCard {
 }
 
 impl NotchRuntime {
+    /// Avisos do tema na seção Notch. O de contraste baixo vale para a
+    /// opacidade em repouso escolhida, não para a do tema (research.md R8):
+    /// texto e anel no aviso ao lado do controle de opacidade, e o card aqui.
     pub fn warnings(&self) -> Vec<ThemeWarning> {
-        self.loaded.warnings.clone()
+        let theme = &self.loaded.theme;
+        let mut list: Vec<ThemeWarning> = self
+            .loaded
+            .warnings
+            .iter()
+            .filter(|w| **w != ThemeWarning::LowContrast)
+            .cloned()
+            .collect();
+        if !theme::card_contrast_ok(theme) {
+            list.push(ThemeWarning::LowContrast);
+        }
+        list
     }
 
     pub fn scale(&self) -> f64 {
@@ -131,6 +145,18 @@ impl NotchRuntime {
 
     /// Troca as preferências e salva. Uma falha ao salvar não impede o app de
     /// seguir; a escolha só não é lembrada na próxima abertura.
+    /// Muda a parte de visibilidade das preferências, salva e devolve o
+    /// estado novo para o notch.
+    pub fn change_visibility(
+        &mut self,
+        change: impl FnOnce(&mut preferences::Visibility),
+    ) -> NotchState {
+        let mut prefs = self.prefs.clone();
+        change(&mut prefs.visibility);
+        self.update_prefs(prefs);
+        self.state()
+    }
+
     pub fn update_prefs(&mut self, prefs: Preferences) {
         if prefs == self.prefs {
             return;
@@ -667,13 +693,7 @@ pub fn update_visibility<R: Runtime>(
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let state = {
-        let mut rt = runtime.lock().unwrap();
-        let mut prefs = rt.prefs.clone();
-        change(&mut prefs.visibility);
-        rt.update_prefs(prefs);
-        rt.state()
-    };
+    let state = runtime.lock().unwrap().change_visibility(change);
     let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
 }
 
@@ -962,7 +982,10 @@ mod tests {
         assert_eq!(state.scale, 1.5);
         assert_eq!(state.pill.width, 360.0);
         assert_eq!(state.window_size.width, 360.0 + 2.0 * state.margin);
-        assert_eq!(runtime.warnings(), vec![ThemeWarning::LowContrast]);
+        // O aviso de contraste do anel e do texto agora depende da opacidade
+        // em repouso (aviso ao lado do controle); aqui só o card conta, e o
+        // card do tema padrão passa.
+        assert_eq!(runtime.warnings(), vec![]);
         // Nomes dos campos que o frontend lê (contracts/ipc.md).
         let json = serde_json::to_value(&state).unwrap();
         for key in ["theme", "scale", "windowSize", "pill", "margin"] {
@@ -970,6 +993,32 @@ mod tests {
         }
         assert_eq!(json["theme"]["showIcon"], true);
         assert_eq!(json["theme"]["cornerRadius"], 21.6);
+    }
+
+    #[test]
+    fn effect_and_rest_opacity_are_saved_and_reach_the_notch() {
+        let dir = std::env::temp_dir().join(format!("ainotch-vis-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let mut runtime = runtime_with(Preferences::default(), 1.0);
+        runtime.config_dir = Some(dir.clone());
+        let state = runtime.change_visibility(|v| v.effect = Some(Effect::Slide));
+        assert_eq!(state.visibility.effect, Effect::Slide);
+        let state = runtime
+            .change_visibility(|v| v.rest_opacity = Some(preferences::round_rest_opacity(0.44)));
+        assert_eq!(state.visibility.rest_opacity, 0.4);
+        let saved = preferences::load(&dir);
+        assert_eq!(saved.visibility.effect, Some(Effect::Slide));
+        assert_eq!(saved.visibility.rest_opacity, Some(0.4));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn theme_warning_follows_the_card_not_the_theme_opacity() {
+        let mut runtime = runtime_with(Preferences::default(), 0.2);
+        runtime.loaded.warnings = vec![ThemeWarning::LowContrast];
+        assert_eq!(runtime.warnings(), vec![]);
+        runtime.loaded.theme.usage.card.text = runtime.loaded.theme.usage.card.background.clone();
+        assert_eq!(runtime.warnings(), vec![ThemeWarning::LowContrast]);
     }
 
     fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {

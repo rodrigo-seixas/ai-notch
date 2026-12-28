@@ -65,3 +65,5 @@
 
 - **Decisão**: a opacidade do tema (`opacity`, que já existe, faixa 0,2 a 1,0) é o padrão, **arredondada a 10% e limitada a 30%–100%** (um tema com 0,2 vira 30%; 0,85 vira 90%). A escolha nas Configurações (30% a 100%, passos de 10%) vale sobre ele. Com o mouse sobre o notch ou o card aberto, 100%.
 - **Aviso**: as contas de contraste do tema (`worst_contrast` do texto, 4,5:1, e `usage_contrast_ok` do anel, 3:1, specs 002 e 003) são refeitas com a opacidade em repouso resolvida; se alguma falhar, as Configurações mostram o aviso, com texto próprio, e o aviso da bandeja passa a usar a mesma opacidade.
+
+**Implementação (28/12/2026)**: o aviso de contraste baixo do texto e do anel é calculado com a opacidade em repouso escolhida e aparece ao lado do controle de opacidade. O aviso de tema da seção Notch fica só com o contraste do card, que não usa a opacidade do notch. Com as cores do tema padrão, o aviso aparece abaixo de 90%.

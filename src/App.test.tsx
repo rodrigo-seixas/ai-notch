@@ -279,6 +279,35 @@ describe("efeito e opacidade (spec 004, história 3)", () => {
     expect(frame.classList.contains("notch-frame--bottom")).toBe(true);
   });
 
+  it("card aberto (por exemplo, por toque) com o mouse fora: 100%", async () => {
+    serve({ ...withVisibility({ restOpacity: 0.5 }), card: openState.card as typeof defaultState.card });
+    const el = await render();
+    expect(el.querySelector(".notch-frame")!.classList.contains("notch-frame--active")).toBe(true);
+  });
+
+  it("no modo escondido, 100% depois de aparecer com o mouse em cima, e só na pílula", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", restOpacity: 0.5 }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(200));
+    // Margem transparente: ainda em repouso.
+    await act(async () => pointer("pointermove", frame));
+    expect(frame.classList.contains("notch-frame--active")).toBe(false);
+    await act(async () => pointer("pointermove", el.querySelector(".notch-hover")!));
+    expect(frame.classList.contains("notch-frame--active")).toBe(true);
+  });
+
+  it("Deslizar no topo: classe do efeito sem a da base", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "slide" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--slide")).toBe(true);
+    expect(frame.classList.contains("notch-frame--bottom")).toBe(false);
+  });
+
   it("Nenhum: aparece sem duração de efeito", async () => {
     serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "none" }), revealed: false });
     const el = await render();

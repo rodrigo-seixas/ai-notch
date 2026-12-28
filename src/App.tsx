@@ -67,6 +67,14 @@ function App() {
   const [phase, setPhase] = useState<Phase>("shown");
   // Mouse dentro do notch: opacidade de 100% (FR-016).
   const [pointerInside, setPointerInside] = useState(false);
+  // Janela escondida pela bandeja com o mouse em cima: volta ao repouso.
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.hidden) setPointerInside(false);
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
   const machine = useRef<RevealMachine | null>(null);
 
   useEffect(() => {
@@ -205,6 +213,11 @@ function App() {
 
   // Depois de aparecer, o mouse já está sobre a pílula e não há novo
   // `pointerenter`: o primeiro movimento arma o card.
+  // 100% só com o mouse sobre a pílula, não na margem transparente (FR-016).
+  const markInside = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== "touch" && !pointerInside) setPointerInside(true);
+  };
+
   const onPillMove = () => {
     if (hoverMode && !concealed && !cardOpen && cardTimer.current === null) onPillEnter();
   };
@@ -265,6 +278,8 @@ function App() {
     // Na área transparente da janela ampliada (fora da pílula e do card):
     // fecha o card e devolve os cliques ao app de baixo.
     if (cardOpen && event.target === event.currentTarget && !press.current && !resize.current) {
+      // A janela encolhe debaixo do cursor e o `pointerleave` pode não vir.
+      setPointerInside(false);
       void setCard(false);
       return;
     }
@@ -321,18 +336,21 @@ function App() {
       onPointerCancel={finish}
       onLostPointerCapture={finish}
       onPointerLeave={onFrameLeave}
-      onPointerEnter={(event) => {
-        if (event.pointerType !== "touch") setPointerInside(true);
-      }}
     >
       {hoverMode && (phase === "hidden" || phase === "arming") && (
         <div className="notch-strip" aria-hidden="true" />
       )}
       <div
         className="notch-hover"
-        onPointerEnter={onPillEnter}
+        onPointerEnter={(event) => {
+          markInside(event);
+          onPillEnter();
+        }}
         onPointerOver={onPillOver}
-        onPointerMove={onPillMove}
+        onPointerMove={(event) => {
+          markInside(event);
+          onPillMove();
+        }}
       >
         <Notch
           snapshots={snapshots}

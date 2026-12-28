@@ -69,6 +69,29 @@ export function Settings({ api }: { api: SettingsApi }) {
     };
   }, [api]);
 
+  // Opacidade arrastada ou nas setas: o controle mostra o valor na hora e só
+  // a resposta do último passo vale (respostas fora de ordem são descartadas).
+  const [opacityDraft, setOpacityDraft] = useState<number | null>(null);
+  const opacitySeq = useRef(0);
+  const changeOpacity = (percent: number) => {
+    setOpacityDraft(percent);
+    const seq = ++opacitySeq.current;
+    api.setRestOpacity(percent).then(
+      (next) => {
+        if (seq !== opacitySeq.current) return;
+        revision.current += 1;
+        setView(next);
+        setOpacityDraft(null);
+        setActionError(false);
+      },
+      () => {
+        if (seq !== opacitySeq.current) return;
+        setOpacityDraft(null);
+        setActionError(true);
+      },
+    );
+  };
+
   const run = (action: Promise<SettingsView>) => {
     action.then(
       (next) => {
@@ -178,7 +201,7 @@ export function Settings({ api }: { api: SettingsApi }) {
           ))}
         </fieldset>
         <label className="row" htmlFor="rest-opacity">
-          Opacidade em repouso: {view.appearance.restOpacityPercent}%
+          Opacidade em repouso: {opacityDraft ?? view.appearance.restOpacityPercent}%
         </label>
         <input
           id="rest-opacity"
@@ -186,16 +209,17 @@ export function Settings({ api }: { api: SettingsApi }) {
           min={30}
           max={100}
           step={10}
-          value={view.appearance.restOpacityPercent}
-          aria-valuetext={`${view.appearance.restOpacityPercent}%`}
+          value={opacityDraft ?? view.appearance.restOpacityPercent}
+          aria-valuetext={`${opacityDraft ?? view.appearance.restOpacityPercent}%`}
           aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
-          onChange={(e) => run(api.setRestOpacity(Number(e.target.value)))}
+          onChange={(e) => changeOpacity(Number(e.target.value))}
         />
-        {view.appearance.lowContrast && (
-          <p id="rest-opacity-warning" className="warning-text" role="status">
-            Com essa opacidade, o consumo pode ficar difícil de ler.
-          </p>
-        )}
+        {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
+        <p id="rest-opacity-warning" className="warning-text" role="status">
+          {view.appearance.lowContrast
+            ? "Com essa opacidade, o consumo pode ficar difícil de ler."
+            : ""}
+        </p>
       </section>
 
       <section aria-labelledby="sec-providers">
