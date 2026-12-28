@@ -6,8 +6,8 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Notch } from "./notch/Notch";
-import { UsageCard } from "./notch/UsageCard";
-import { PROVIDER_CHANGED, type ProviderSnapshot } from "./notch/provider";
+import { UsageCard, cardProviders } from "./notch/UsageCard";
+import { PROVIDER_CHANGED, mergeSnapshot, type ProviderSnapshot } from "./notch/provider";
 import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, themeToCss } from "./notch/themeToCss";
 import type { NotchState } from "./notch/types";
@@ -26,7 +26,7 @@ function App() {
   const press = useRef<Press | null>(null);
   const [overEdge, setOverEdge] = useState(false);
   const resize = useRef<ResizeSession | null>(null);
-  const [snapshot, setSnapshot] = useState<ProviderSnapshot | null>(null);
+  const [snapshots, setSnapshots] = useState<ProviderSnapshot[]>([]);
   const [now, setNow] = useState(() => Date.now());
   const cardRef = useRef<HTMLElement | null>(null);
   const cardTimer = useRef<number | null>(null);
@@ -43,11 +43,15 @@ function App() {
       // não virar uma área invisível que segura os cliques. A bandeja segue.
       .catch(() => void getCurrentWindow().hide());
     const unlisten = listen<NotchState>(STATE_CHANGED, (event) => apply(event.payload));
-    invoke<ProviderSnapshot>("get_provider_snapshot")
-      .then(setSnapshot)
+    invoke<ProviderSnapshot[]>("get_provider_snapshots")
+      // Um evento pode ter chegado antes: ele vale mais que a lista inicial.
+      .then((list) => {
+        if (Array.isArray(list)) setSnapshots((current) => current.reduce(mergeSnapshot, list));
+      })
       .catch(() => undefined);
+    // Cada evento troca só o retrato do provedor que mudou (spec 005).
     const unlistenProvider = listen<ProviderSnapshot>(PROVIDER_CHANGED, (event) =>
-      setSnapshot(event.payload),
+      setSnapshots((current) => mergeSnapshot(current, event.payload)),
     );
     return () => {
       void unlisten.then((stop) => stop());
@@ -63,7 +67,7 @@ function App() {
   cardOpenRef.current = cardOpen;
   useEffect(() => {
     if (cardOpenRef.current) void setCardRef.current(true);
-  }, [snapshot]);
+  }, [snapshots]);
 
   // Com o card aberto, os textos relativos ("há 3 min") andam a cada 30 s.
   // Fechado, não há timer nenhum (princípio IV).
@@ -198,15 +202,15 @@ function App() {
     >
       <div className="notch-hover" onPointerEnter={onPillEnter}>
         <Notch
-          snapshot={snapshot}
+          snapshots={snapshots}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}
         />
       </div>
-      {snapshot && (
+      {cardProviders(snapshots).length > 0 && (
         <UsageCard
           ref={cardRef}
-          snapshot={snapshot}
+          snapshots={snapshots}
           now={now}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}

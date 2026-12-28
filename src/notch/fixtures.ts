@@ -50,3 +50,18 @@ export const okSnapshot: ProviderSnapshot = {
   retryAt: null,
   nextAttemptAt: NOW + 2 * MIN,
 };
+
+// Codex no plano Free (spec 005): 51% no mês, lido há 1 min.
+export const codexSnapshot: ProviderSnapshot = {
+  provider: "codex",
+  status: "ok",
+  noneReason: null,
+  ring: { label: "Mês", percent: 51, expired: false },
+  windows: [
+    { id: "primary", label: "Mês", percent: 51, resetsAt: NOW + 8 * 24 * 60 * MIN, expired: false },
+  ],
+  plan: "Plano Free",
+  fetchedAt: NOW - MIN,
+  retryAt: null,
+  nextAttemptAt: NOW + 4 * MIN,
+};

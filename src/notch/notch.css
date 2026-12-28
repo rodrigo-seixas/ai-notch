@@ -213,3 +213,20 @@ body,
   justify-content: space-between;
   gap: var(--notch-gap);
 }
+
+/* Símbolo do provedor no centro do anel (spec 005): cor do texto do tema. */
+.ring__glyph {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: calc(var(--ring-width) * 0.6);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Uma seção por provedor no card (spec 005, história 3). */
+.usage-card__provider + .usage-card__provider {
+  margin-top: var(--card-gap, var(--notch-gap));
+  padding-top: var(--card-gap, var(--notch-gap));
+  border-top: var(--notch-border-width) solid var(--ring-track);
+}

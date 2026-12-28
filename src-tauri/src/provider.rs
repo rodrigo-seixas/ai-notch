@@ -36,6 +36,8 @@ pub enum ProviderStatus {
 pub enum NoneReason {
     NotConnected,
     NothingMeasured,
+    /// Codex CLI não encontrado (spec 005).
+    NotInstalled,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -60,13 +62,20 @@ pub struct Reading {
 }
 
 impl Reading {
-    /// Janela do anel: 5 horas; sem ela, a semanal; sem as duas, a primeira.
+    /// Janela do anel: 5 horas do Claude (ou `primary` do Codex); sem ela,
+    /// a semanal do Claude (ou `secondary` do Codex); sem nenhuma, a primeira.
     pub fn ring_window(&self) -> Option<&UsageWindow> {
-        self.windows
-            .iter()
-            .find(|w| w.id == "five_hour")
-            .or_else(|| self.windows.iter().find(|w| w.id == "seven_day"))
+        let by_id = |ids: [&str; 2]| self.windows.iter().find(|w| ids.contains(&w.id.as_str()));
+        by_id(["five_hour", "primary"])
+            .or_else(|| by_id(["seven_day", "secondary"]))
             .or_else(|| self.windows.first())
+    }
+}
+
+impl Outcome {
+    /// Resultado decidido sem consultar o provedor (sem login, sem o programa).
+    pub fn is_local(&self) -> bool {
+        matches!(self, Outcome::NoLogin | Outcome::NotInstalled)
     }
 }
 
@@ -76,6 +85,8 @@ pub enum Outcome {
     Read(Reading),
     NothingMeasured,
     NoLogin,
+    /// Codex CLI não encontrado: não houve consulta (spec 005).
+    NotInstalled,
     AuthFailed,
     /// `retry_after`: o que o servidor pediu, em ms (ausente ou inválido: `None`).
     RateLimited(Option<i64>),
@@ -120,6 +131,7 @@ pub enum Base {
     Backoff,
     NotConnected,
     NothingMeasured,
+    NotInstalled,
 }
 
 /// Máquina pura do provedor (data-model.md, `ProviderMachine`).
@@ -176,8 +188,9 @@ impl ProviderMachine {
 
     /// Registra o resultado de uma tentativa (tabela de transições do data-model.md).
     pub fn finish(&mut self, now: i64, outcome: Outcome) {
-        // Sem login não houve requisição: não conta para o intervalo mínimo.
-        if outcome != Outcome::NoLogin {
+        // Sem login ou sem o programa não houve consulta: não conta para o
+        // intervalo mínimo.
+        if !outcome.is_local() {
             self.last_attempt = Some(now);
         }
         match outcome {
@@ -195,6 +208,12 @@ impl ProviderMachine {
                 self.base = Base::NotConnected;
                 self.reading = None;
                 self.retry_at = None;
+            }
+            Outcome::NotInstalled => {
+                // Guarda a leitura: um PATH passageiro não apaga o histórico
+                // (spec 005, data-model.md).
+                // Mantém também a espera de um 429 anterior.
+                self.base = Base::NotInstalled;
             }
             Outcome::AuthFailed => {
                 self.base = Base::NeedsAuth;
@@ -244,6 +263,7 @@ impl ProviderMachine {
             }
             Base::NotConnected => (ProviderStatus::None, Some(NoneReason::NotConnected)),
             Base::NothingMeasured => (ProviderStatus::None, Some(NoneReason::NothingMeasured)),
+            Base::NotInstalled => (ProviderStatus::None, Some(NoneReason::NotInstalled)),
         };
         // Leitura só onde ela ainda diz algo. Com o login vencido, a última
         // leitura continua visível, esmaecida (v0.3.1, research.md R12); em
@@ -514,6 +534,38 @@ mod tests {
     }
 
     #[test]
+    fn not_installed_keeps_the_reading_and_does_not_count_as_attempt() {
+        let mut m = ProviderMachine::new("codex", Saved::default());
+        m.finish(T0, Outcome::Read(reading(T0)));
+        m.finish(T0 + MIN_INTERVAL_MS, Outcome::NotInstalled);
+        let s = m.snapshot(T0 + MIN_INTERVAL_MS);
+        assert_eq!(s.provider, "codex");
+        assert_eq!(s.status, ProviderStatus::None);
+        assert_eq!(s.none_reason, Some(NoneReason::NotInstalled));
+        assert_eq!(s.ring, None);
+        // Não houve consulta: pode procurar o programa de novo na hora.
+        assert!(m.should_attempt(T0 + MIN_INTERVAL_MS));
+        // A leitura continua guardada e volta como antiga numa falha seguinte.
+        assert!(m.saved().reading.is_some());
+        m.finish(T0 + 2 * MIN_INTERVAL_MS, Outcome::Failed);
+        assert_eq!(
+            m.snapshot(T0 + 2 * MIN_INTERVAL_MS).status,
+            ProviderStatus::Stale
+        );
+    }
+
+    #[test]
+    fn codex_ring_uses_primary_then_secondary() {
+        let mut r = reading(T0);
+        for (w, id) in r.windows.iter_mut().zip(["secondary", "primary"]) {
+            w.id = id.into();
+        }
+        assert_eq!(r.ring_window().unwrap().id, "primary");
+        r.windows.retain(|w| w.id == "secondary");
+        assert_eq!(r.ring_window().unwrap().id, "secondary");
+    }
+
+    #[test]
     fn ring_falls_back_to_weekly_then_first_window() {
         let mut r = reading(T0);
         r.windows.remove(0);
@@ -571,6 +623,7 @@ mod tests {
             ),
             (vec![Outcome::NothingMeasured], ProviderStatus::None),
             (vec![Outcome::NoLogin], ProviderStatus::None),
+            (vec![Outcome::NotInstalled], ProviderStatus::None),
             (vec![Outcome::Failed], ProviderStatus::Error),
             (
                 vec![Outcome::Read(reading(T0)), Outcome::Failed],

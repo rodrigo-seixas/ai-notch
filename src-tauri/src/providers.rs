@@ -1,0 +1,435 @@
+//! Laço comum dos provedores (spec 003, generalizado na spec 005).
+//!
+//! Um provedor por vez, na ordem Claude e Codex, cada um com a própria regra
+//! de 5 minutos, o próprio arquivo de estado (`providers/<id>.json`) e o
+//! próprio log de tentativas (`<id>-tentativas.log`). Como o laço é
+//! sequencial, nunca há duas leituras do Codex ao mesmo tempo (FR-006).
+
+use std::collections::HashMap;
+use std::future::Future;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::Duration;
+
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+
+use crate::claude::client::now_ms;
+use crate::provider::{self, Outcome, ProviderMachine, ProviderSnapshot, ProviderStatus};
+use crate::settings_window::SETTINGS_LABEL;
+use crate::{claude, codex};
+
+pub const CHANGED_EVENT: &str = "provider://changed";
+/// Ordem dos anéis, do card e das Configurações (FR-014, FR-016).
+pub const ORDER: [&str; 2] = [claude::PROVIDER_ID, codex::PROVIDER_ID];
+/// O laço acorda a cada 30 s para perceber a volta da suspensão.
+const TICK: Duration = Duration::from_secs(30);
+const LOG_MAX_BYTES: u64 = 64 * 1024;
+
+pub struct ProviderRuntime {
+    pub machine: ProviderMachine,
+    id: &'static str,
+    dir: Option<PathBuf>,
+    /// Último resultado registrado: resultados sem consulta (sem login, sem
+    /// o programa) só gravam e registram quando mudam.
+    last_logged: Option<String>,
+}
+
+impl ProviderRuntime {
+    pub fn new(id: &'static str, dir: Option<PathBuf>) -> Self {
+        let saved = dir
+            .as_ref()
+            .map(|d| provider::load_saved(&d.join(format!("{id}.json"))))
+            .unwrap_or_default();
+        Self {
+            machine: ProviderMachine::new(id, saved),
+            id,
+            dir,
+            last_logged: None,
+        }
+    }
+
+    fn save(&self) {
+        let Some(dir) = &self.dir else { return };
+        let path = dir.join(format!("{}.json", self.id));
+        if let Err(error) = provider::store_saved(&path, &self.machine.saved()) {
+            eprintln!(
+                "AI Notch: não foi possível guardar o estado ({}: {error})",
+                self.id
+            );
+        }
+    }
+
+    /// Log local de tentativas: só horário, resultado e um código curto.
+    /// Nunca token, resposta, mensagem do provedor ou dado da conta.
+    fn log_attempt(&self, now: i64, line: &str) {
+        let Some(dir) = &self.dir else { return };
+        let _ = std::fs::create_dir_all(dir);
+        let path = dir.join(format!("{}-tentativas.log", self.id));
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MAX_BYTES) {
+            let _ = std::fs::remove_file(&path);
+        }
+        if let Ok(mut file) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)
+        {
+            let _ = writeln!(file, "{now} {line}");
+        }
+    }
+
+    /// Registra o resultado de uma tentativa, grava e escreve no log.
+    pub fn record(&mut self, now: i64, outcome: Outcome, detail: &str) {
+        let line = describe(&outcome, detail);
+        let changed = self.last_logged.as_deref() != Some(line.as_str());
+        let requested = !outcome.is_local();
+        self.machine.finish(now, outcome);
+        if requested || changed {
+            self.log_attempt(now, &line);
+            self.save();
+            self.last_logged = Some(line);
+        }
+    }
+
+    /// Retrato atual. Antes da primeira tentativa: `none` sem motivo, para o
+    /// frontend não mostrar um erro que não aconteceu.
+    pub fn snapshot(&self, now: i64) -> ProviderSnapshot {
+        if self.machine.is_starting() {
+            return ProviderSnapshot {
+                provider: self.id,
+                status: ProviderStatus::None,
+                none_reason: None,
+                ring: None,
+                windows: Vec::new(),
+                plan: None,
+                fetched_at: None,
+                retry_at: None,
+                next_attempt_at: None,
+            };
+        }
+        self.machine.snapshot(now)
+    }
+}
+
+/// Todos os provedores, na ordem de `ORDER`.
+pub struct Providers(pub Vec<Mutex<ProviderRuntime>>);
+
+impl Providers {
+    pub fn load<R: Runtime>(app: &AppHandle<R>) -> Self {
+        let dir = app.path().app_data_dir().ok().map(|d| d.join("providers"));
+        Self::in_dir(dir)
+    }
+
+    pub fn in_dir(dir: Option<PathBuf>) -> Self {
+        Self(
+            ORDER
+                .iter()
+                .map(|id| Mutex::new(ProviderRuntime::new(id, dir.clone())))
+                .collect(),
+        )
+    }
+
+    pub fn snapshots(&self, now: i64) -> Vec<ProviderSnapshot> {
+        self.0
+            .iter()
+            .map(|rt| rt.lock().unwrap().snapshot(now))
+            .collect()
+    }
+}
+
+/// Linha do log, sem nenhum dado da conta: `"<tipo> <código>"`.
+pub fn describe(outcome: &Outcome, detail: &str) -> String {
+    let kind = match outcome {
+        Outcome::Read(_) => "ok",
+        Outcome::NothingMeasured => "sem-medicao",
+        Outcome::NoLogin => "sem-login",
+        Outcome::NotInstalled => "nao-instalado",
+        Outcome::AuthFailed => "login-expirado",
+        Outcome::RateLimited(_) => "aguardar",
+        Outcome::Failed => "falha",
+    };
+    format!("{kind} {detail}")
+}
+
+/// Uma volta do laço: cada provedor que estiver na hora, um de cada vez.
+/// `done` roda logo depois de cada provedor, para um Codex lento não atrasar
+/// o aviso do Claude.
+pub async fn run_round<F, Fut, D>(providers: &Providers, now: fn() -> i64, attempt: F, mut done: D)
+where
+    F: Fn(&'static str) -> Fut,
+    Fut: Future<Output = (Outcome, String)>,
+    D: FnMut(),
+{
+    for runtime in &providers.0 {
+        let (due, id) = {
+            let rt = runtime.lock().unwrap();
+            (rt.machine.should_attempt(now()), rt.id)
+        };
+        if due {
+            let (outcome, detail) = attempt(id).await;
+            runtime.lock().unwrap().record(now(), outcome, &detail);
+        }
+        done();
+    }
+}
+
+async fn attempt(id: &'static str, version: &str) -> (Outcome, String) {
+    if id == codex::PROVIDER_ID {
+        codex::attempt(version).await
+    } else {
+        claude::attempt(version).await
+    }
+}
+
+/// Retrato sem o horário da próxima tentativa, para saber se algo mudou.
+fn visible(s: &ProviderSnapshot) -> ProviderSnapshot {
+    ProviderSnapshot {
+        next_attempt_at: None,
+        ..s.clone()
+    }
+}
+
+fn emit<R: Runtime>(app: &AppHandle<R>, snapshot: &ProviderSnapshot) {
+    let _ = app.emit_to(crate::notch_window::NOTCH_LABEL, CHANGED_EVENT, snapshot);
+    if app.get_webview_window(SETTINGS_LABEL).is_some() {
+        let _ = app.emit_to(SETTINGS_LABEL, CHANGED_EVENT, snapshot);
+    }
+}
+
+/// Laço: ao abrir e a cada 5 min no máximo por provedor (FR-007).
+pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
+    tauri::async_runtime::spawn(async move {
+        let version = app.package_info().version.to_string();
+        let mut last_sent: HashMap<&'static str, ProviderSnapshot> = HashMap::new();
+        loop {
+            if let Some(providers) = app.try_state::<Providers>() {
+                // Avisa quando muda, inclusive por envelhecimento (ok → stale),
+                // logo depois de cada provedor.
+                let announce = || {
+                    let mut any = false;
+                    for runtime in &providers.0 {
+                        let rt = runtime.lock().unwrap();
+                        if rt.machine.is_starting() {
+                            continue;
+                        }
+                        let snap = rt.snapshot(now_ms());
+                        if last_sent.get(rt.id).map(visible) != Some(visible(&snap)) {
+                            emit(&app, &snap);
+                            last_sent.insert(rt.id, snap);
+                            any = true;
+                        }
+                    }
+                    if any {
+                        crate::settings_window::notify_changed(&app);
+                    }
+                };
+                run_round(&providers, now_ms, |id| attempt(id, &version), announce).await;
+            }
+            tokio::time::sleep(TICK).await;
+        }
+    });
+}
+
+/// Sempre os dois provedores, na ordem Claude e Codex
+/// (contracts/provider-snapshot.md da spec 005).
+#[tauri::command]
+pub fn get_provider_snapshots(providers: State<'_, Providers>) -> Vec<ProviderSnapshot> {
+    providers.snapshots(now_ms())
+}
+
+/// Linhas da tela de Configurações (FR-016).
+pub fn current_snapshots<R: Runtime>(app: &AppHandle<R>) -> Vec<ProviderSnapshot> {
+    app.try_state::<Providers>()
+        .map(|p| p.snapshots(now_ms()))
+        .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::provider::{MIN_INTERVAL_MS, NoneReason, Reading, UsageWindow};
+    use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+
+    static CLOCK: AtomicI64 = AtomicI64::new(1_767_000_000_000);
+    fn clock() -> i64 {
+        CLOCK.load(Ordering::SeqCst)
+    }
+
+    fn temp(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-providers-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn window_reset_is_a_visible_change_without_a_new_reading() {
+        // O laço só avisa o frontend quando `visible` muda: a passagem do
+        // reinício precisa contar como mudança (v0.3.1).
+        let t0 = 1_767_000_000_000;
+        let mut m = ProviderMachine::new("claude", provider::Saved::default());
+        m.finish(
+            t0,
+            Outcome::Read(Reading {
+                fetched_at: t0,
+                plan: None,
+                windows: vec![UsageWindow {
+                    id: "five_hour".into(),
+                    label: "Sessão atual (5 h)".into(),
+                    percent: 37.0,
+                    resets_at: Some(t0 + 60_000),
+                    expired: false,
+                }],
+            }),
+        );
+        m.finish(t0 + 1, Outcome::AuthFailed);
+        let before = m.snapshot(t0 + 30_000);
+        let after = m.snapshot(t0 + 60_000);
+        assert_ne!(visible(&before), visible(&after));
+    }
+
+    #[test]
+    fn log_line_never_carries_account_data() {
+        let line = describe(&Outcome::RateLimited(Some(1000)), "http=429");
+        assert_eq!(line, "aguardar http=429");
+        assert_eq!(
+            describe(&Outcome::NotInstalled, "motivo=-"),
+            "nao-instalado motivo=-"
+        );
+    }
+
+    #[test]
+    fn snapshots_always_list_both_providers_in_order() {
+        let providers = Providers::in_dir(None);
+        let snaps = providers.snapshots(clock());
+        let ids: Vec<&str> = snaps.iter().map(|s| s.provider).collect();
+        assert_eq!(ids, ["claude", "codex"]);
+        // Antes da primeira tentativa: `none` sem motivo, nunca erro.
+        assert!(
+            snaps
+                .iter()
+                .all(|s| s.status == ProviderStatus::None && s.none_reason.is_none())
+        );
+    }
+
+    #[tokio::test]
+    async fn one_provider_at_a_time_and_never_before_five_minutes() {
+        let providers = Providers::in_dir(None);
+        let in_flight = AtomicUsize::new(0);
+        let max_in_flight = AtomicUsize::new(0);
+        let calls = Mutex::new(Vec::new());
+        let attempt = |id: &'static str| {
+            let (in_flight, max_in_flight, calls) = (&in_flight, &max_in_flight, &calls);
+            async move {
+                let now = in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+                max_in_flight.fetch_max(now, Ordering::SeqCst);
+                calls.lock().unwrap().push(id);
+                tokio::task::yield_now().await;
+                in_flight.fetch_sub(1, Ordering::SeqCst);
+                (Outcome::Failed, "motivo=tempo".to_string())
+            }
+        };
+        run_round(&providers, clock, attempt, || ()).await;
+        assert_eq!(*calls.lock().unwrap(), ["claude", "codex"]);
+        // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
+        CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
+        run_round(&providers, clock, attempt, || ()).await;
+        assert_eq!(calls.lock().unwrap().len(), 2);
+        CLOCK.fetch_add(1, Ordering::SeqCst);
+        run_round(&providers, clock, attempt, || ()).await;
+        assert_eq!(calls.lock().unwrap().len(), 4);
+        assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
+    }
+
+    /// Um Codex lento não atrasa o aviso do Claude: o resultado do Claude é
+    /// anunciado antes de o Codex começar.
+    #[tokio::test]
+    async fn claude_is_announced_before_a_slow_codex_starts() {
+        let providers = Providers::in_dir(None);
+        let events = Mutex::new(Vec::new());
+        let attempt = |id: &'static str| {
+            let events = &events;
+            async move {
+                events.lock().unwrap().push(format!("tenta {id}"));
+                if id == "codex" {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+                (Outcome::Failed, "motivo=tempo".to_string())
+            }
+        };
+        let done = || {
+            let ready: Vec<&str> = providers
+                .0
+                .iter()
+                .filter_map(|rt| {
+                    let rt = rt.lock().unwrap();
+                    (!rt.machine.is_starting()).then_some(rt.id)
+                })
+                .collect();
+            events
+                .lock()
+                .unwrap()
+                .push(format!("avisa {}", ready.join("+")));
+        };
+        run_round(&providers, clock, attempt, done).await;
+        assert_eq!(
+            *events.lock().unwrap(),
+            [
+                "tenta claude",
+                "avisa claude",
+                "tenta codex",
+                "avisa claude+codex"
+            ]
+        );
+    }
+
+    #[test]
+    fn not_installed_is_logged_once_and_keeps_old_claude_files() {
+        let dir = temp("log");
+        let mut rt = ProviderRuntime::new("codex", Some(dir.clone()));
+        rt.record(1, Outcome::NotInstalled, "motivo=-");
+        rt.record(2, Outcome::NotInstalled, "motivo=-");
+        let log = std::fs::read_to_string(dir.join("codex-tentativas.log")).unwrap();
+        assert_eq!(log, "1 nao-instalado motivo=-\n");
+        assert_eq!(rt.snapshot(3).none_reason, Some(NoneReason::NotInstalled));
+        // Mesmos nomes de arquivo da spec 003 para o Claude.
+        let mut claude = ProviderRuntime::new("claude", Some(dir.clone()));
+        claude.record(1, Outcome::Failed, "http=500");
+        assert!(dir.join("claude.json").is_file());
+        assert!(dir.join("claude-tentativas.log").is_file());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// FR-010, FR-017 e SC-006: e-mail, conta e mensagem do Codex nunca vão
+    /// para o arquivo de estado, o log ou o retrato enviado às janelas.
+    #[tokio::test]
+    async fn sentinel_account_data_never_leaves_memory() {
+        use crate::codex::rpc::tests::fixture;
+        let dir = temp("sentinela");
+        let mut rt = ProviderRuntime::new("codex", Some(dir.clone()));
+        let mut payloads = Vec::new();
+        for (i, name) in [
+            "campo-desconhecido.jsonl",
+            "conta-sentinela.jsonl",
+            "login-vencido.jsonl",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let (outcome, detail) =
+                codex::attempt_with(&fixture(name), "1.0.0", Duration::from_secs(20)).await;
+            let now = clock() + (i as i64) * MIN_INTERVAL_MS;
+            rt.record(now, outcome, &detail);
+            payloads.push(serde_json::to_string(&rt.snapshot(now)).unwrap());
+        }
+        let mut texts = payloads;
+        texts.push(std::fs::read_to_string(dir.join("codex.json")).unwrap());
+        texts.push(std::fs::read_to_string(dir.join("codex-tentativas.log")).unwrap());
+        for text in &texts {
+            for sentinel in ["SINTETICO", "example.invalid", "pessoa@", "disconnected"] {
+                assert!(!text.contains(sentinel), "vazou {sentinel}: {text}");
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

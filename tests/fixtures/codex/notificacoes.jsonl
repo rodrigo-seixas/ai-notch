@@ -1,0 +1,6 @@
+Codex atualizado: rode codex update
+{"method":"remoteControl/status/changed","params":{"status":"disconnected"}}
+{"id":1,"result":{"userAgent":"codex_cli_rs/0.180.0 (Windows 10.0.26100; x86_64) ai_notch","platformFamily":"windows","platformOs":"windows"}}
+{"method":"account/rateLimits/updated","params":{"rateLimits":{"primary":{"usedPercent":1}}}}
+{"id":2,"method":"item/tool/requestUserInput","params":{}}
+{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":51,"windowDurationMins":43200,"resetsAt":1767571200},"secondary":null,"planType":"free"}}}

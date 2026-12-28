@@ -1,6 +1,10 @@
-// Retrato do provedor que o Rust envia (specs/003-provedor-claude/contracts/provider-snapshot.md).
+// Retrato de cada provedor que o Rust envia
+// (specs/003-provedor-claude/contracts/provider-snapshot.md e
+// specs/005-provedor-codex/contracts/provider-snapshot.md).
 // Nunca tem token, e-mail ou identificador de conta.
 export type ProviderStatus = "ok" | "stale" | "needsAuth" | "backoff" | "error" | "none";
+
+export type ProviderId = "claude" | "codex";
 
 export interface UsageWindow {
   id: string;
@@ -12,9 +16,10 @@ export interface UsageWindow {
 }
 
 export interface ProviderSnapshot {
-  provider: "claude";
+  provider: ProviderId;
   status: ProviderStatus;
-  noneReason: "notConnected" | "nothingMeasured" | null;
+  /** `none` com motivo nulo: ainda não houve a primeira tentativa. */
+  noneReason: "notConnected" | "nothingMeasured" | "notInstalled" | null;
   ring: { label: string; percent: number; expired: boolean } | null;
   windows: UsageWindow[];
   plan: string | null;
@@ -24,3 +29,30 @@ export interface ProviderSnapshot {
 }
 
 export const PROVIDER_CHANGED = "provider://changed";
+
+/** Ordem dos anéis, do card e das Configurações (spec 005, FR-014). */
+export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex"];
+
+export const PROVIDER_NAMES: Record<ProviderId, string> = {
+  claude: "Claude",
+  codex: "Codex",
+};
+
+/** Ainda não houve a primeira tentativa de leitura. */
+export function isStarting(s: ProviderSnapshot): boolean {
+  return s.status === "none" && s.noneReason === null;
+}
+
+/** Troca só o retrato do provedor que mudou, mantendo a ordem. */
+export function mergeSnapshot(list: ProviderSnapshot[], next: ProviderSnapshot): ProviderSnapshot[] {
+  const others = list.filter((s) => s.provider !== next.provider);
+  return [...others, next].sort(
+    (a, b) => PROVIDER_ORDER.indexOf(a.provider) - PROVIDER_ORDER.indexOf(b.provider),
+  );
+}
+
+/** Retrato de um provedor, se já houve tentativa. */
+export function find(list: ProviderSnapshot[], id: ProviderId): ProviderSnapshot | null {
+  const s = list.find((x) => x.provider === id);
+  return s && !isStarting(s) ? s : null;
+}

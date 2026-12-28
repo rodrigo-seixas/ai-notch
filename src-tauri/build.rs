@@ -12,7 +12,7 @@ fn main() {
             "change_size",
             "set_autostart",
             "install_update",
-            "get_provider_snapshot",
+            "get_provider_snapshots",
         ]),
     ))
     .expect("falha ao gerar o manifesto do app");

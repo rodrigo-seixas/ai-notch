@@ -1,0 +1,2 @@
+{"id":1,"result":{"userAgent":"codex_cli_rs/0.180.0 (Windows 10.0.26100; x86_64) ai_notch","platformFamily":"windows","platformOs":"windows"}}
+{"id":2,"result":{"accountId":"acct_SINTETICO","ordinaryUsageAllowed":true,"rateLimits":{"primary":{"usedPercent":20,"windowDurationMins":300,"resetsAt":1767003600,"novoCampo":{"x":1}},"secondary":null,"planType":"unknown","credits":{"hasCredits":true,"balance":"10"},"individualLimit":{"email":"pessoa@example.invalid"}},"rateLimitsByLimitId":{"outro":{"primary":{"usedPercent":99}}},"campoFuturo":[1,2,3]}}

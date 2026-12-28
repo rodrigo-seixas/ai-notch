@@ -51,7 +51,7 @@ describe("anel", () => {
 
 describe("notch com estados", () => {
   const notch = (patch: Partial<ProviderSnapshot>) =>
-    render(<Notch snapshot={{ ...okSnapshot, ...patch }} />);
+    render(<Notch snapshots={[{ ...okSnapshot, ...patch }]} />);
 
   it("ok mostra o anel; sem retrato mostra o nome do app", () => {
     expect(notch({}).querySelector(".ring")).not.toBeNull();
@@ -87,7 +87,7 @@ describe("notch com estados", () => {
 
 describe("login vencido (v0.3.1)", () => {
   const notch = (patch: Partial<ProviderSnapshot>) =>
-    render(<Notch snapshot={{ ...okSnapshot, ...patch }} />);
+    render(<Notch snapshots={[{ ...okSnapshot, ...patch }]} />);
 
   it("mantém o último percentual esmaecido, com o alerta de login", () => {
     const el = notch({ status: "needsAuth" });
