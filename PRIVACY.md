@@ -10,7 +10,8 @@ O AI Notch roda só no seu computador. Ele não tem servidor próprio, não cole
 |---|---|---|---|
 | O login do Claude Code, para ler quanto da sua cota já foi usado | Só o endereço oficial da Anthropic (`api.anthropic.com`) | A cada leitura do consumo, enquanto o app está aberto | Sim: saia da conta no Claude Code, ou feche o app |
 | Pedido de consumo do Codex | O app pede ao próprio Codex instalado no seu computador, que fala com a OpenAI como já faz no dia a dia. O AI Notch não lê nem envia o login do Codex | A cada leitura do consumo | Sim: feche o app |
-| Busca de versão nova | GitHub (`github.com`), arquivo público de versões do projeto | Ao abrir o app e de tempos em tempos | Sim: Configurações → **Procurar atualizações automaticamente** |
+| Busca de versão nova | GitHub (`github.com`, que entrega o arquivo pelos servidores de download `*.githubusercontent.com`), arquivo público de versões do projeto | Ao abrir o app e de tempos em tempos | Sim: Configurações → **Procurar atualizações automaticamente** |
+| Download da versão nova | Os mesmos servidores do GitHub | Só quando você clica em **Atualizar para…** | É você quem pede: basta não clicar |
 | WebView2 da Microsoft, se o computador não tiver | O instalador baixa da Microsoft | Só na instalação, e só se faltar | Não: o app precisa dele para desenhar a tela |
 
 ## O que nunca sai
@@ -21,7 +22,7 @@ O AI Notch roda só no seu computador. Ele não tem servidor próprio, não cole
 ## O que muda no seu computador
 
 - **Início com o Windows:** na primeira vez que abre, o AI Notch passa a iniciar junto com o Windows. Para desligar: Configurações do AI Notch → **Iniciar com o Windows**.
-- **Preferências:** ficam em `%APPDATA%\com.rodrigoseixas.ainotch\`. A desinstalação fica em Configurações do Windows → Aplicativos instalados.
+- **Preferências:** se o arquivo de preferências estragar, o app volta aos padrões, e a busca de atualizações volta a ficar ligada. Elas ficam em `%APPDATA%\com.rodrigoseixas.ainotch\`. A desinstalação fica em Configurações do Windows → Aplicativos instalados.
 
 ## Dúvidas
 

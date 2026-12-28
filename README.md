@@ -54,7 +54,7 @@ Só versões geradas pelo GitHub Actions a partir deste repositório são assina
 
 ## Privacidade
 
-O AI Notch só envia o login de cada IA ao endereço oficial dela, para ler o consumo, e consulta o GitHub para procurar versões novas (dá para desligar). Detalhes em [PRIVACY.md](PRIVACY.md).
+O AI Notch envia o login do Claude só ao endereço oficial da Anthropic, pede o consumo do Codex ao próprio Codex instalado (sem ler o login dele) e consulta o GitHub para procurar versões novas (dá para desligar). Detalhes em [PRIVACY.md](PRIVACY.md).
 
 ## Como o projeto é construído
 

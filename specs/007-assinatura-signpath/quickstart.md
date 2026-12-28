@@ -8,8 +8,9 @@
 4. Desligue, feche e abra o app: a opção continua desligada. Com o Monitor de Recursos (aba Rede), o app não acessa o GitHub por alguns minutos depois de abrir.
 5. Ligue de novo: o app procura atualização na hora.
 6. Publique a 0.9.0 pelo botão: o texto da release tem a descrição e os links.
-7. A tela do instalador avisa do início com o Windows e do WebView2.
-8. Desinstale por Configurações do Windows → Aplicativos instalados e instale de novo: funciona (regressão, FR-012).
+7. A tela do instalador avisa do início com o Windows e do WebView2, com os acentos certos e sem caractere estranho na primeira linha. Ao atualizar da 0.8.1 pelo app, essa tela não aparece (atualização passiva).
+8. Leia a `PRIVACY.md`: os endereços e as mudanças batem com o que o app faz.
+9. Desinstale por Configurações do Windows → Aplicativos instalados e instale de novo: funciona (regressão, FR-012).
 
 ## Antes da entrega 2 (passos do Rodrigo)
 

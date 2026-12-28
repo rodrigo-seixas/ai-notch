@@ -14,7 +14,7 @@ export function releaseNotes(tag) {
     "",
     "Um notch na borda da tela mostra quanto da cota de cada assistente de IA (hoje Claude e Codex) já foi usado e quando ela reinicia.",
     "",
-    "**Instalar:** baixe o `AI-Notch-Setup.exe` abaixo e siga o [README](" + REPO + "#instalação-windows-10-e-11). Quem já tem o app recebe esta versão pela atualização automática.",
+    "**Instalar:** baixe o `AI-Notch-Setup.exe` abaixo e siga o [README](" + REPO + "#instalação-windows-10-e-11). Quem já tem o app recebe esta versão pela atualização automática, se a busca automática estiver ligada nas Configurações.",
     "",
     `- [Política de assinatura de código](${REPO}#política-de-assinatura-de-código)`,
     `- [Política de privacidade](${REPO}/blob/main/PRIVACY.md)`,

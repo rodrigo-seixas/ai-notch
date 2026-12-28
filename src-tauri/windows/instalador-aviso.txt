@@ -1,8 +1,8 @@
-﻿AI Notch: resumo da privacidade e licença
+AI Notch: resumo da privacidade e licença
 
 PRIVACIDADE
 - O AI Notch roda só no seu computador e não coleta estatísticas de uso.
-- O login de cada IA vai só ao endereço oficial dela, para ler o consumo.
+- O login do Claude vai só ao endereço oficial da Anthropic, para ler o consumo. O consumo do Codex é pedido ao próprio Codex instalado.
 - O app procura versões novas no GitHub. Dá para desligar em Configurações > "Procurar atualizações automaticamente".
 - Se o computador não tiver o WebView2, o instalador baixa o da Microsoft.
 - Token, chave ou e-mail nunca aparecem em log, erro ou tela.

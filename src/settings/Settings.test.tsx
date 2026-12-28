@@ -293,6 +293,10 @@ describe("tela de Configurações", () => {
     )!;
     expect(box.checked).toBe(true);
     expect(el.querySelector(`#${box.getAttribute("aria-describedby")}`)?.textContent).toMatch(/não consulta o GitHub/);
+    // Pelo teclado: o controle recebe o foco pelo Tab.
+    expect(box.tabIndex).toBe(0);
+    box.focus();
+    expect(document.activeElement).toBe(box);
     await act(async () => box.click());
     expect(api.setAutoUpdate).toHaveBeenCalledWith(false);
     expect(box.checked).toBe(false);

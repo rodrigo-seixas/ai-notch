@@ -423,18 +423,34 @@ fn replace_shortcut<R: Runtime>(
 /// Ligar acorda o laço para verificar na hora.
 #[tauri::command]
 pub fn set_auto_update<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsView {
+    let mut wake = false;
     if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
         let mut rt = rt.lock().unwrap();
-        let prefs = preferences::Preferences {
-            auto_update: Some(enabled),
-            ..rt.prefs.clone()
-        };
+        let (prefs, turned_on) = with_auto_update(&rt.prefs, enabled);
+        wake = turned_on;
         rt.update_prefs(prefs);
     }
-    if enabled {
+    if wake {
         update::wake(&app);
     }
     current_view(&app)
+}
+
+/// Preferências com a busca escolhida, e se ela acabou de ser ligada. Só a
+/// passagem de desligada para ligada acorda o laço, para não somar uma
+/// consulta logo depois de outra (revisão de QA da spec 007).
+pub fn with_auto_update(
+    prefs: &preferences::Preferences,
+    enabled: bool,
+) -> (preferences::Preferences, bool) {
+    let turned_on = enabled && !prefs.auto_update_enabled();
+    (
+        preferences::Preferences {
+            auto_update: Some(enabled),
+            ..prefs.clone()
+        },
+        turned_on,
+    )
 }
 
 fn save_shortcut<R: Runtime>(app: &AppHandle<R>, text: Option<String>) {
@@ -510,6 +526,25 @@ mod tests {
             })
         );
         assert!(!v.visible && !v.autostart);
+    }
+
+    #[test]
+    fn auto_update_choice_is_saved_and_only_turning_on_wakes_the_loop() {
+        let start = preferences::Preferences::default();
+        let (off, wake) = with_auto_update(&start, false);
+        assert_eq!(off.auto_update, Some(false));
+        assert!(!wake);
+        // Gravado e lido de novo (reiniciar o app): continua desligada.
+        let again: preferences::Preferences =
+            serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(!again.auto_update_enabled());
+        let (on, wake) = with_auto_update(&again, true);
+        assert!(on.auto_update_enabled());
+        assert!(wake, "desligada para ligada verifica na hora");
+        let (_, wake) = with_auto_update(&on, true);
+        assert!(!wake, "já ligada não pede outra consulta");
+        let json = serde_json::to_value(build_view("0.9.0", true, 1.0, true, &[], None)).unwrap();
+        assert_eq!(json["autoUpdate"], true);
     }
 
     #[test]

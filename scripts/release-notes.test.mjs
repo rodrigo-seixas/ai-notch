@@ -21,8 +21,9 @@ test("as âncoras do texto existem no README", () => {
 
 test("o aviso do instalador traz a privacidade, o início com o Windows e o WebView2 (FR-004)", () => {
   const bytes = readFileSync(new URL("../src-tauri/windows/instalador-aviso.txt", import.meta.url));
-  // UTF-8 com BOM: o NSIS em Unicode mostra os acentos certos.
-  assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
+  // UTF-8 sem BOM: o empacotador do Tauri grava a cópia para o NSIS com o
+  // BOM; um BOM aqui sairia dobrado na primeira linha (revisão de QA).
+  assert.notDeepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
   const text = bytes.toString("utf8");
   assert.match(text, /https:\/\/github\.com\/rodrigo-seixas\/ai-notch\/blob\/main\/PRIVACY\.md/);
   assert.match(text, /iniciar com o Windows/i);
@@ -30,4 +31,25 @@ test("o aviso do instalador traz a privacidade, o início com o Windows e o WebV
   assert.match(text, /MIT License/);
   const conf = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8"));
   assert.equal(conf.bundle.licenseFile, "windows/instalador-aviso.txt");
+});
+
+test("a política de privacidade diz o que sai do computador (spec 007, história 1, cenário 3)", () => {
+  const text = readFileSync(new URL("../PRIVACY.md", import.meta.url), "utf8");
+  for (const piece of [
+    "api.anthropic.com",
+    "github.com",
+    "githubusercontent.com",
+    "WebView2",
+    "Iniciar com o Windows",
+    "Procurar atualizações automaticamente",
+    "Atualizar para",
+  ]) {
+    assert.ok(text.includes(piece), `falta ${piece}`);
+  }
+});
+
+test("o fluxo de release usa o texto gerado pelo script (FR-002)", () => {
+  const yml = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.match(yml, /node scripts\/release-notes\.mjs "\$TAG"/);
+  assert.match(yml, /releaseBody: \$\{\{ steps\.notas\.outputs\.texto \}\}/);
 });
