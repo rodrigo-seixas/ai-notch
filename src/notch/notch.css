@@ -62,7 +62,23 @@ body,
   position: absolute;
   left: var(--notch-x);
   top: var(--notch-y);
-  transition: opacity var(--notch-reveal-duration) ease;
+  transition:
+    opacity var(--notch-reveal-duration) ease,
+    transform var(--notch-reveal-duration) ease;
+}
+
+/* Mouse em cima ou card aberto: 100% (spec 004, FR-016). */
+.notch-frame--active .notch {
+  opacity: 1;
+}
+
+/* Deslizar: sai pela borda onde o notch está (FR-013). */
+.notch-frame--slide.notch-frame--concealed .notch {
+  transform: translateY(calc(-1 * (var(--notch-y) + var(--notch-height))));
+}
+
+.notch-frame--slide.notch-frame--bottom.notch-frame--concealed .notch {
+  transform: translateY(calc(var(--notch-height) + var(--notch-margin)));
 }
 
 /* Modo escondido (spec 004): só o traço na borda; o resto da janela está
@@ -90,6 +106,10 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .notch {
     transition: none;
+  }
+
+  .notch-frame--slide.notch-frame--concealed .notch {
+    transform: none;
   }
 }
 

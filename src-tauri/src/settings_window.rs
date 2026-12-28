@@ -12,10 +12,10 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuild
 use crate::autostart;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
-use crate::preferences::{Edge, MAX_SCALE, MIN_SCALE, Mode};
+use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
-use crate::theme::ThemeWarning;
+use crate::theme::{self, Effect, Theme, ThemeWarning};
 use crate::update::{self, UpdateMenuItem, UpdateRuntime};
 
 pub const SETTINGS_LABEL: &str = "settings";
@@ -48,10 +48,44 @@ pub struct SettingsView {
     pub appearance: AppearanceView,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppearanceView {
     pub mode: Mode,
     pub edge: Edge,
+    pub effect: Effect,
+    pub rest_opacity_percent: u32,
+    /// FR-017: texto (4,5:1) ou anel (3:1) abaixo do mínimo com essa opacidade.
+    pub low_contrast: bool,
+}
+
+impl Default for AppearanceView {
+    fn default() -> Self {
+        AppearanceView {
+            mode: Mode::Always,
+            edge: Edge::Free,
+            effect: Effect::Fade,
+            rest_opacity_percent: 100,
+            low_contrast: false,
+        }
+    }
+}
+
+/// Seção "Aparência" a partir do estado resolvido do notch.
+pub fn appearance_view(
+    mode: Mode,
+    edge: Edge,
+    effect: Effect,
+    rest_opacity: f64,
+    theme: &Theme,
+) -> AppearanceView {
+    AppearanceView {
+        mode,
+        edge,
+        effect,
+        rest_opacity_percent: (rest_opacity * 100.0).round() as u32,
+        low_contrast: theme::low_contrast_at(theme, rest_opacity),
+    }
 }
 
 /// Texto dos avisos de tema, agora na tela (antes itens 2a e 2b do menu).
@@ -114,11 +148,10 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
     );
     view.providers = providers::current_snapshots(app);
     if let Some(rt) = app.try_state::<Mutex<NotchRuntime>>() {
-        let v = rt.lock().unwrap().prefs.visibility;
-        view.appearance = AppearanceView {
-            mode: v.mode,
-            edge: v.edge,
-        };
+        let rt = rt.lock().unwrap();
+        let v = rt.visibility();
+        view.appearance =
+            appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
     }
     view
 }
@@ -201,6 +234,21 @@ pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsVi
 #[tauri::command]
 pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> SettingsView {
     notch_window::set_visibility_mode(&app, mode);
+    current_view(&app)
+}
+
+/// Efeito ao aparecer e sumir (FR-013).
+#[tauri::command]
+pub fn set_effect<R: Runtime>(app: AppHandle<R>, effect: Effect) -> SettingsView {
+    notch_window::update_visibility(&app, |v| v.effect = Some(effect));
+    current_view(&app)
+}
+
+/// Opacidade em repouso, de 30% a 100% em passos de 10% (FR-015).
+#[tauri::command]
+pub fn set_rest_opacity<R: Runtime>(app: AppHandle<R>, percent: f64) -> SettingsView {
+    let opacity = preferences::round_rest_opacity(percent / 100.0);
+    notch_window::update_visibility(&app, |v| v.rest_opacity = Some(opacity));
     current_view(&app)
 }
 
@@ -287,6 +335,33 @@ mod tests {
         }
         assert_eq!(json["appearance"]["mode"], "always");
         assert_eq!(json["appearance"]["edge"], "free");
+    }
+
+    #[test]
+    fn appearance_shows_percent_and_warns_on_low_contrast() {
+        let theme = theme::default_theme();
+        let ok = appearance_view(Mode::Always, Edge::Free, Effect::Fade, 1.0, &theme);
+        assert_eq!(ok.rest_opacity_percent, 100);
+        assert!(!ok.low_contrast);
+        let faint = appearance_view(Mode::Hover, Edge::Top, Effect::Slide, 0.3, &theme);
+        assert_eq!(faint.rest_opacity_percent, 30);
+        assert!(faint.low_contrast);
+        let json = serde_json::to_value(faint).unwrap();
+        assert_eq!(json["effect"], "slide");
+        assert_eq!(json["restOpacityPercent"], 30);
+        assert_eq!(json["lowContrast"], true);
+    }
+
+    #[test]
+    fn rest_opacity_from_the_screen_is_rounded_and_limited() {
+        assert_eq!(preferences::round_rest_opacity(64.0 / 100.0), 0.6);
+        assert_eq!(preferences::round_rest_opacity(10.0 / 100.0), 0.3);
+        assert_eq!(preferences::round_rest_opacity(150.0 / 100.0), 1.0);
+        assert!(serde_json::from_str::<Effect>("\"zoom\"").is_err());
+        assert_eq!(
+            serde_json::from_str::<Effect>("\"none\"").unwrap(),
+            Effect::None
+        );
     }
 
     #[test]

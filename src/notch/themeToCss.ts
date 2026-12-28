@@ -47,7 +47,9 @@ export function themeToCss(
     "--notch-font-family": fontFamily(theme.font.family),
     "--notch-font-size": px(theme.font.size * scale),
     "--notch-font-weight": String(theme.font.weight),
-    "--notch-opacity": String(theme.opacity),
+    // Opacidade em repouso (spec 004, FR-015): o padrão do tema já vem
+    // arredondado e limitado a 30%-100% pelo Rust.
+    "--notch-opacity": String(visibility.restOpacity),
     "--notch-icon-display": theme.showIcon ? "inline-block" : "none",
     "--notch-icon-size": px(Math.round(theme.font.size * scale * 1.25)),
     "--notch-gap": px(Math.round(theme.font.size * scale * 0.5)),

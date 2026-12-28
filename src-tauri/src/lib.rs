@@ -39,6 +39,8 @@ pub fn run() {
             settings_window::set_autostart,
             settings_window::install_update,
             settings_window::set_visibility_mode,
+            settings_window::set_effect,
+            settings_window::set_rest_opacity,
             providers::get_provider_snapshots
         ])
         .setup(|app| {

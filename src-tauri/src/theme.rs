@@ -441,6 +441,18 @@ pub const MIN_GRAPHIC_CONTRAST: f64 = 3.0;
 
 /// Cores do anel contra o fundo do notch (3:1) e textos do card contra o
 /// fundo do card (4,5:1) (contracts/theme-usage.md, Validação).
+/// Contraste do percentual e do anel com a opacidade em repouso escolhida
+/// (spec 004, FR-017, research.md R8): `true` quando algum fica abaixo do
+/// mínimo (4,5:1 no texto, 3:1 no anel).
+pub fn low_contrast_at(theme: &Theme, opacity: f64) -> bool {
+    let text = worst_contrast(&theme.colors.text, &theme.colors.background, opacity);
+    let u = &theme.usage;
+    let ring_ok = [&u.colors.normal, &u.colors.warning, &u.colors.critical]
+        .into_iter()
+        .all(|c| worst_contrast(c, &theme.colors.background, opacity) >= MIN_GRAPHIC_CONTRAST);
+    text < MIN_CONTRAST || !ring_ok
+}
+
 pub fn usage_contrast_ok(theme: &Theme) -> bool {
     let u = &theme.usage;
     let ring_ok = [&u.colors.normal, &u.colors.warning, &u.colors.critical]
@@ -591,6 +603,19 @@ mod tests {
             parse_and_validate(&fixture("visibilidade-efeito-desconhecido.json")).err(),
             Some(ThemeError::Format)
         );
+    }
+
+    #[test]
+    fn low_rest_opacity_is_flagged_for_text_or_ring() {
+        let theme = default_theme();
+        assert!(!low_contrast_at(&theme, 1.0));
+        assert!(low_contrast_at(&theme, 0.3));
+        // Em algum ponto entre 30% e 100% o padrão passa a ser legível.
+        let first_ok = (3..=10)
+            .map(|t| t as f64 / 10.0)
+            .find(|&o| !low_contrast_at(&theme, o))
+            .unwrap();
+        assert!(first_ok > 0.3 && first_ok <= 1.0);
     }
 
     #[test]

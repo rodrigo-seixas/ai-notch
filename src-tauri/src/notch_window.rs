@@ -658,6 +658,25 @@ pub fn set_revealed<R: Runtime>(app: AppHandle<R>, revealed: bool) -> NotchState
     app.state::<Mutex<NotchRuntime>>().lock().unwrap().state()
 }
 
+/// Troca as preferências de visibilidade (efeito, opacidade), salva e avisa
+/// o notch (FR-013, FR-015, FR-018).
+pub fn update_visibility<R: Runtime>(
+    app: &AppHandle<R>,
+    change: impl FnOnce(&mut preferences::Visibility),
+) {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return;
+    };
+    let state = {
+        let mut rt = runtime.lock().unwrap();
+        let mut prefs = rt.prefs.clone();
+        change(&mut prefs.visibility);
+        rt.update_prefs(prefs);
+        rt.state()
+    };
+    let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+}
+
 /// Preferências com o modo novo; `None` se o modo já é esse.
 fn prefs_for_mode(current: &Preferences, mode: Mode) -> Option<Preferences> {
     if current.visibility.mode == mode {

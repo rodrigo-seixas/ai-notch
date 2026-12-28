@@ -65,6 +65,8 @@ function App() {
   const setCardRef = useRef<(open: boolean) => Promise<void>>(() => Promise.resolve());
   // Modo escondido (spec 004): a máquina decide quando o notch aparece.
   const [phase, setPhase] = useState<Phase>("shown");
+  // Mouse dentro do notch: opacidade de 100% (FR-016).
+  const [pointerInside, setPointerInside] = useState(false);
   const machine = useRef<RevealMachine | null>(null);
 
   useEffect(() => {
@@ -211,6 +213,7 @@ function App() {
     // Depois de um toque o navegador manda `pointerleave`: não é saída, e o
     // card aberto por toque continua aberto (some pelo tempo do toque).
     if (hoverMode && event?.pointerType === "touch") return;
+    setPointerInside(false);
     if (hoverMode) {
       if (isConcealed(phase)) machine.current?.stripLeave();
       else machine.current?.leave();
@@ -302,6 +305,8 @@ function App() {
     overEdge && !concealed ? "notch-frame--edge" : "",
     concealed ? "notch-frame--concealed" : "",
     state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
+    state.visibility.effect === "slide" ? "notch-frame--slide" : "",
+    (pointerInside || cardOpen) && !concealed ? "notch-frame--active" : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -316,6 +321,9 @@ function App() {
       onPointerCancel={finish}
       onLostPointerCapture={finish}
       onPointerLeave={onFrameLeave}
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "touch") setPointerInside(true);
+      }}
     >
       {hoverMode && (phase === "hidden" || phase === "arming") && (
         <div className="notch-strip" aria-hidden="true" />

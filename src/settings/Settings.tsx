@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
-import type { VisibilityMode } from "../notch/types";
+import type { Effect, VisibilityMode } from "../notch/types";
 import { settingsLine } from "../notch/usageText";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
@@ -15,6 +15,8 @@ export interface SettingsApi {
   setAutostart(enabled: boolean): Promise<SettingsView>;
   installUpdate(): Promise<SettingsView>;
   setVisibilityMode(mode: VisibilityMode): Promise<SettingsView>;
+  setEffect(effect: Effect): Promise<SettingsView>;
+  setRestOpacity(percent: number): Promise<SettingsView>;
   onChanged(apply: (view: SettingsView) => void): () => void;
 }
 
@@ -22,6 +24,12 @@ export interface SettingsApi {
 const MODES: [VisibilityMode, string][] = [
   ["always", "Sempre visível"],
   ["hover", "Escondido, aparece ao passar o mouse"],
+];
+
+const EFFECTS: [Effect, string][] = [
+  ["none", "Nenhum"],
+  ["fade", "Fade"],
+  ["slide", "Deslizar"],
 ];
 
 export function Settings({ api }: { api: SettingsApi }) {
@@ -154,6 +162,40 @@ export function Settings({ api }: { api: SettingsApi }) {
             </label>
           ))}
         </fieldset>
+        <fieldset className="choices">
+          <legend>Ao aparecer e sumir:</legend>
+          {EFFECTS.map(([effect, text]) => (
+            <label key={effect} className="row">
+              <input
+                type="radio"
+                name="reveal-effect"
+                value={effect}
+                checked={view.appearance.effect === effect}
+                onChange={() => run(api.setEffect(effect))}
+              />
+              {text}
+            </label>
+          ))}
+        </fieldset>
+        <label className="row" htmlFor="rest-opacity">
+          Opacidade em repouso: {view.appearance.restOpacityPercent}%
+        </label>
+        <input
+          id="rest-opacity"
+          type="range"
+          min={30}
+          max={100}
+          step={10}
+          value={view.appearance.restOpacityPercent}
+          aria-valuetext={`${view.appearance.restOpacityPercent}%`}
+          aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
+          onChange={(e) => run(api.setRestOpacity(Number(e.target.value)))}
+        />
+        {view.appearance.lowContrast && (
+          <p id="rest-opacity-warning" className="warning-text" role="status">
+            Com essa opacidade, o consumo pode ficar difícil de ler.
+          </p>
+        )}
       </section>
 
       <section aria-labelledby="sec-providers">

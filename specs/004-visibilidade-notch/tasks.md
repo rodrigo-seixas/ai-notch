@@ -94,13 +94,18 @@
 
 ### Testes
 
-- [ ] T019 [P] [US3] Testes em `src/settings/Settings.test.tsx`: controles de efeito e opacidade (30 a 100, passos de 10), aviso quando `lowContrast` ligado por `aria-describedby`; teclado (Tab, setas no grupo de rádio e no controle deslizante), rótulo em cada controle e `aria-valuetext` "60%"; e em `src-tauri/src/settings_window.rs`: `set_effect`, `set_rest_opacity` (arredonda e limita, Preferências.visibility.effect e .restOpacity em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)), `lowContrast` com a opacidade escolhida, pelo texto (4,5:1) e pelo anel (3:1), e o aviso da bandeja usando a mesma opacidade (R8)
-- [ ] T020 [P] [US3] Testes em `src/App.test.tsx`: efeito `none` troca direto; `slide` usa a direção da borda; 100% de opacidade com o mouse em cima e com o card aberto (FR-016), também no modo sempre visível
+- [x] T019 [P] [US3] Testes em `src/settings/Settings.test.tsx`: controles de efeito e opacidade (30 a 100, passos de 10), aviso quando `lowContrast` ligado por `aria-describedby`; teclado (Tab, setas no grupo de rádio e no controle deslizante), rótulo em cada controle e `aria-valuetext` "60%"; e em `src-tauri/src/settings_window.rs`: `set_effect`, `set_rest_opacity` (arredonda e limita, Preferências.visibility.effect e .restOpacity em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)), `lowContrast` com a opacidade escolhida, pelo texto (4,5:1) e pelo anel (3:1), e o aviso da bandeja usando a mesma opacidade (R8)
+- [x] T020 [P] [US3] Testes em `src/App.test.tsx`: efeito `none` troca direto; `slide` usa a direção da borda; 100% de opacidade com o mouse em cima e com o card aberto (FR-016), também no modo sempre visível
 
 ### Implementação
 
-- [ ] T021 [US3] Comandos `set_effect` e `set_rest_opacity`, e `appearance` no `SettingsView`, em `src-tauri/src/settings_window.rs` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); registrar em `build.rs` e `capabilities/settings.json`
-- [ ] T022 [US3] Controles de efeito e opacidade e o aviso na seção "Aparência" de `src/settings/Settings.tsx`; efeitos Nenhum e Deslizar e a opacidade em repouso em `src/notch/notch.css` e `src/App.tsx`
+- [x] T021 [US3] Comandos `set_effect` e `set_rest_opacity`, e `appearance` no `SettingsView`, em `src-tauri/src/settings_window.rs` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); registrar em `build.rs` e `capabilities/settings.json`
+- [x] T022 [US3] Controles de efeito e opacidade e o aviso na seção "Aparência" de `src/settings/Settings.tsx`; efeitos Nenhum e Deslizar e a opacidade em repouso em `src/notch/notch.css` e `src/App.tsx`
+
+**Notas da implementação (28/12/2026)**:
+- Deslizar também esmaece (sai pela borda e some), para a pílula não passar por cima da barra de tarefas na base.
+- O aviso de contraste fica ao lado do controle de opacidade (texto e anel); o aviso de tema da seção Notch continua com a opacidade do tema.
+- 100% com o mouse em cima vale também no modo sempre visível (FR-016).
 
 **Checkpoint**: Cenário C de [quickstart.md](./quickstart.md#cenário-c-efeito-e-opacidade-história-3).
 
@@ -108,8 +113,8 @@
 
 ## Fase 6: Acabamento
 
-- [ ] T023 [P] Documentar a seção `visibility` no contrato do tema da spec 002 (`specs/002-notch-base/contracts/theme-format.md`) e no tema padrão `src-tauri/src/themes/padrao.json`
-- [ ] T024 Subir a versão para 0.5.0 em `package.json`, `src-tauri/Cargo.toml` e lockfiles; rodar `cargo fmt --check`, `cargo clippy`, `cargo test`, `npm test`, `npm run build` e `node scripts/check-version.mjs v0.5.0`
+- [x] T023 [P] Documentar a seção `visibility` no contrato do tema da spec 002 (`specs/002-notch-base/contracts/theme-format.md`) e no tema padrão `src-tauri/src/themes/padrao.json`
+- [x] T024 Subir a versão (0.5.0 no MVP, 0.5.1 na história 2, 0.6.0 na história 3) em `package.json`, `src-tauri/Cargo.toml` e lockfiles; rodar `cargo fmt --check`, `cargo clippy`, `cargo test`, `npm test`, `npm run build` e `node scripts/check-version.mjs v0.5.0`
 - [ ] T025 Validação final do Rodrigo no Windows: Cenários A, B e C de [quickstart.md](./quickstart.md) (SC-001 a SC-006)
 
 ---

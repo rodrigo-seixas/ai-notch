@@ -18,7 +18,7 @@ const base: SettingsView = {
   warnings: [],
   update: null,
   providers: [],
-  appearance: { mode: "always", edge: "free" },
+  appearance: { mode: "always", edge: "free", effect: "fade", restOpacityPercent: 100, lowContrast: false },
 };
 
 function fakeApi(view: SettingsView = base) {
@@ -31,7 +31,15 @@ function fakeApi(view: SettingsView = base) {
     installUpdate: vi.fn(async () => view),
     setVisibilityMode: vi.fn(async (mode: "always" | "hover") => ({
       ...view,
-      appearance: { mode, edge: mode === "hover" ? ("top" as const) : view.appearance.edge },
+      appearance: { ...view.appearance, mode },
+    })),
+    setEffect: vi.fn(async (effect: "none" | "fade" | "slide") => ({
+      ...view,
+      appearance: { ...view.appearance, effect },
+    })),
+    setRestOpacity: vi.fn(async (percent: number) => ({
+      ...view,
+      appearance: { ...view.appearance, restOpacityPercent: percent, lowContrast: percent < 60 },
     })),
     onChanged: (apply) => {
       listener = apply;
@@ -69,8 +77,39 @@ describe("tela de Configurações", () => {
     expect(radios[1].checked).toBe(true);
   });
 
+  it("efeito: Nenhum, Fade ou Deslizar, salvo pelo Rust (FR-013)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')];
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Nenhum", "Fade", "Deslizar"]);
+    expect(radios[1].checked).toBe(true);
+    await act(async () => radios[2].click());
+    expect(api.setEffect).toHaveBeenCalledWith("slide");
+    expect(radios[2].checked).toBe(true);
+  });
+
+  it("opacidade em repouso de 30% a 100% em passos de 10%, com aviso de contraste (FR-015, FR-017)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const range = el.querySelector<HTMLInputElement>("#rest-opacity")!;
+    expect([range.min, range.max, range.step]).toEqual(["30", "100", "10"]);
+    expect(range.getAttribute("aria-valuetext")).toBe("100%");
+    expect(el.querySelector('label[for="rest-opacity"]')!.textContent).toBe("Opacidade em repouso: 100%");
+    expect(el.querySelector("#rest-opacity-warning")).toBeNull();
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(range, "30");
+      range.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(api.setRestOpacity).toHaveBeenCalledWith(30);
+    expect(range.getAttribute("aria-valuetext")).toBe("30%");
+    const warning = el.querySelector("#rest-opacity-warning")!;
+    expect(warning.textContent).toBe("Com essa opacidade, o consumo pode ficar difícil de ler.");
+    expect(range.getAttribute("aria-describedby")).toBe("rest-opacity-warning");
+  });
+
   it("abre já com o modo escondido quando ele foi salvo (FR-018)", async () => {
-    const el = await render(fakeApi({ ...base, appearance: { mode: "hover", edge: "top" } }).api);
+    const el = await render(fakeApi({ ...base, appearance: { ...base.appearance, mode: "hover", edge: "top" } }).api);
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="visibility-mode"]')];
     expect(radios[1].checked).toBe(true);
   });

@@ -38,6 +38,7 @@ body {
 
 /* Contraste de pelo menos 4,5:1 nos dois esquemas (princípio de acessibilidade). */
 .settings .warnings,
+.settings .warning-text,
 .settings .error {
   margin: 8px 0;
   color: #9a3412;
@@ -49,6 +50,7 @@ body {
 
 @media (prefers-color-scheme: dark) {
   .settings .warnings,
+  .settings .warning-text,
   .settings .error {
     color: #fdba74;
   }
