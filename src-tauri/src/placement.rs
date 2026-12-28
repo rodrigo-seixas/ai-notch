@@ -353,7 +353,12 @@ pub fn place_at_edge(
     if edge == Edge::Free {
         return origin;
     }
-    let (pcx, pcy) = (pill_center(layout, 1.0).0, pill_center(layout, 1.0).1);
+    // Como em `settle_after_move`: a escala do monitor sob o canto dá o
+    // centro da pílula, que decide o monitor (a reserva da base é alta).
+    let Some(first) = monitor_for_point(origin.0 as f64, origin.1 as f64, monitors) else {
+        return origin;
+    };
+    let (pcx, pcy) = pill_center(layout, monitors[first].scale);
     let guess = monitor_for_point(origin.0 as f64 + pcx, origin.1 as f64 + pcy, monitors);
     let Some(m) = guess.map(|i| &monitors[i]) else {
         return origin;
@@ -361,6 +366,17 @@ pub fn place_at_edge(
     let s = m.scale;
     let pill_left = origin.0 as f64 + layout.pill.x * s;
     origin_at_edge(pill_left, 0.0, layout, m, edge)
+}
+
+/// Borda ao reabrir: se o monitor salvo sumiu, o notch vai para o topo do
+/// principal, como na spec 002 (caso de borda da spec 004).
+pub fn edge_after_reopen(saved: Option<&Position>, monitors: &[MonitorInfo], edge: Edge) -> Edge {
+    let missing = saved.is_some_and(|p| find_saved_monitor(p, monitors).is_none());
+    if missing && edge == Edge::Bottom {
+        Edge::Top
+    } else {
+        edge
+    }
 }
 
 /// Troca de tamanho mantendo o centro da pílula na tela.
@@ -867,6 +883,20 @@ mod tests {
         assert_eq!(o.1 as f64 + bl.pill.y + bl.pill.height, 1032.0);
         assert_eq!(o.0, 500);
         assert_eq!(place_at_edge((500, 300), &bl, &ms, Edge::Free), (500, 300));
+    }
+
+    #[test]
+    fn missing_monitor_moves_the_bottom_edge_to_the_top() {
+        let ms = monitors();
+        let gone = saved("\\\\.\\DISPLAY9", rect(5000, 0, 800, 600), 0.5, 0.9);
+        assert_eq!(edge_after_reopen(Some(&gone), &ms, Edge::Bottom), Edge::Top);
+        let here = saved("\\\\.\\DISPLAY1", rect(0, 0, 1920, 1080), 0.5, 0.9);
+        assert_eq!(
+            edge_after_reopen(Some(&here), &ms, Edge::Bottom),
+            Edge::Bottom
+        );
+        assert_eq!(edge_after_reopen(None, &ms, Edge::Bottom), Edge::Bottom);
+        assert_eq!(edge_after_reopen(Some(&gone), &ms, Edge::Free), Edge::Free);
     }
 
     #[test]

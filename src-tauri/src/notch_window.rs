@@ -273,15 +273,13 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     let (list, primary) = monitors(&window);
     // Monitor salvo desconectado: o notch vai para o topo do principal, como
     // na spec 002 (caso de borda da spec 004).
-    let missing = saved
-        .as_ref()
-        .is_some_and(|p| placement::find_saved_monitor(p, &list).is_none());
     let layout = {
         let runtime = app.state::<Mutex<NotchRuntime>>();
         let mut rt = runtime.lock().unwrap();
-        if missing && rt.prefs.visibility.edge == Edge::Bottom {
+        let edge = placement::edge_after_reopen(saved.as_ref(), &list, rt.prefs.visibility.edge);
+        if edge != rt.prefs.visibility.edge {
             let mut prefs = rt.prefs.clone();
-            prefs.visibility.edge = Edge::Top;
+            prefs.visibility.edge = edge;
             rt.update_prefs(prefs);
         }
         rt.layout()
@@ -575,15 +573,8 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
             position = Some(settled.position);
         }
     }
-    let _ = window.set_size(LogicalSize::new(
-        new_layout.window_size.width,
-        new_layout.window_size.height,
-    ));
-    let _ = window.set_position(PhysicalPosition::new(
-        target.0.round() as i32,
-        target.1.round() as i32,
-    ));
-    sync_region(app);
+    // Salva antes de redimensionar: a região e o estado enviado à página
+    // precisam da borda nova (revisão de QA).
     if commit {
         let mut runtime = runtime.lock().unwrap();
         runtime.live_scale = None;
@@ -595,6 +586,20 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         prefs.visibility.edge = new_edge;
         runtime.update_prefs(prefs);
     }
+    let _ = window.set_size(LogicalSize::new(
+        new_layout.window_size.width,
+        new_layout.window_size.height,
+    ));
+    let _ = window.set_position(PhysicalPosition::new(
+        target.0.round() as i32,
+        target.1.round() as i32,
+    ));
+    sync_region(app);
+    let state = if commit {
+        runtime.lock().unwrap().state()
+    } else {
+        state
+    };
     let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
     if commit {
         tray::refresh(app);

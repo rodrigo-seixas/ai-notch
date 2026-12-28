@@ -77,7 +77,8 @@
 
 **Notas da implementação (28/12/2026)**:
 - A reserva acima da pílula na base é `CARD_RESERVE` = 320 px lógicos × escala (`placement.rs`). Card mais alto que isso faz a janela crescer para cima, como antes.
-- No modo sempre visível, soltar a até 24 px do topo também encosta (FR-008); a posição padrão de quem nunca arrastou continua 8 px abaixo do topo.
+- No modo sempre visível, soltar a até 24 px do topo também encosta (FR-008). A posição padrão (8 px abaixo do topo) vale até o primeiro ajuste (arraste, tamanho ou troca de DPI), que encosta a pílula no topo.
+- Risco para o Cenário B: ao trocar de borda no modo sempre visível, a janela muda de tamanho e de lugar antes de a página receber o layout novo; pode haver um quadro com a pílula fora do lugar. No modo escondido não aparece (a região é só o traço).
 - Ao ligar o modo escondido, a borda fica solta (vale como topo) até o `settle`, que escolhe a mais próxima.
 - O efeito "Deslizar" a partir da base chega com a História 3 (T022).
 
