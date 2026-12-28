@@ -1,0 +1,115 @@
+# Tarefas: Notch escondido que aparece ao passar o mouse
+
+**Entrada**: documentos de design em `specs/004-visibilidade-notch/`
+**Pré-requisitos**: [plan.md](./plan.md), [spec.md](./spec.md), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
+
+**Testes**: pedidos pela constituição (princípio II e regra "uma task só está concluída quando o critério de aceitação dela tem teste passando").
+
+**Formato**: `[ID] [P?] [História] Descrição`. `[P]` = pode rodar em paralelo (arquivos diferentes, sem dependência pendente).
+
+## Fase 1: Preparação
+
+- [ ] T001 Adicionar o recurso `Win32_Graphics_Gdi` ao `windows-sys` em `src-tauri/Cargo.toml` e conferir que `cargo clippy --all-targets -- -D warnings` continua limpo
+
+---
+
+## Fase 2: Base (bloqueia todas as histórias)
+
+- [ ] T002 [P] Seção `visibility` do tema com padrões e faixas em `src-tauri/src/theme.rs` (campos `stripThickness`, `stripColor`, `revealDelayMs`, `hideDelayMs`, `snapDistance`, `effect`, `effectMs`, conforme [data-model.md](./data-model.md#seção-visibility-do-tema-opcional) → Tema.visibility.*); tema sem a seção usa os padrões; fora da faixa = tema inválido; testes com `tests/fixtures/themes/visibilidade-valida.json` e `visibilidade-fora-da-faixa.json`
+- [ ] T003 [P] `Visibility` nas preferências em `src-tauri/src/preferences.rs` (Preferências.visibility.mode, .edge, .effect, .restOpacity, conforme [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)); preferências sem o campo valem como padrão; `restOpacity` arredondada a 0,1 e limitada a 0,3–1,0; testes de leitura de um `preferences.json` da versão 0.4.1
+- [ ] T004 Geometria pura em `src-tauri/src/placement.rs`: `strip_rect` (traço encostado na borda, largura da pílula, região de 5 px, research.md R3) e `region_for(layout, revealed, card)` (retângulos da região em px físicos); testes para topo e base em escala 1, 1,25 e 1,5
+- [ ] T005 Módulo `src-tauri/src/window_region.rs`: `apply(window, rects)` com `CreateRectRgn`/`CombineRgn`/`SetWindowRgn` no Windows e função vazia fora dele; registrar em `src-tauri/src/lib.rs`
+- [ ] T006 `NotchState` ganha `visibility`, `revealed` e `strip` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md) e [data-model.md](./data-model.md#estado-do-notch-notchstate-spec-002-ganha)) em `src-tauri/src/notch_window.rs`, e o tipo equivalente em `src/notch/types.ts`; valores resolvidos (preferência sobre tema, FR-019); teste de resolução
+- [ ] T007 [P] Variáveis CSS novas (`--strip-thickness`, `--strip-color`, `--reveal-duration`, `--notch-rest-opacity`) em `src/notch/themeToCss.ts`, conforme [theme-visibility.md](./contracts/theme-visibility.md); teste em `src/notch/themeToCss.test.ts`
+
+**Checkpoint**: tema, preferências e geometria prontos, sem mudança visível para quem está no modo sempre visível.
+
+---
+
+## Fase 3: História 1 - Notch escondido chamado pelo mouse (P1) 🎯 MVP
+
+**Objetivo**: modo escondido na borda de cima, com o traço, aparecer e sumir, e cliques passando fora do traço.
+
+**Teste independente**: ligar "Escondido", parar o mouse no traço, ver o notch aparecer; tirar o mouse e ver sumir; clicar logo abaixo do traço e o clique chegar ao app de baixo.
+
+### Testes
+
+- [ ] T008 [P] [US1] Testes da máquina em `src/notch/reveal.test.ts` com relógio falso: aparece só depois de 150 ms parado; passagem rápida não aparece; some 600 ms depois de sair; voltar em `leaving` cancela; card aberto segura; toque mostra na hora; modo `always` fica em `shown`; tempos vindos do estado
+- [ ] T009 [P] [US1] Testes do `App` em `src/App.test.tsx`: no modo `hover` só o traço é desenhado e `set_revealed(true)` é chamado antes da animação de entrada; `set_revealed(false)` só depois da saída; o card de cada IA abre com o notch chamado pelo traço
+
+### Implementação
+
+- [ ] T010 [US1] Máquina pura `src/notch/reveal.ts` (research.md R4)
+- [ ] T011 [US1] Traço e estados de entrada e saída em `src/App.tsx` e `src/notch/notch.css` (efeito Fade fixo nesta fase; `prefers-reduced-motion` zera as transições, R5)
+- [ ] T012 [US1] Comando `set_revealed` em `src-tauri/src/notch_window.rs` aplicando a região (T004, T005); no modo `hover`, a janela nasce com a região do traço; a página não é suspensa no modo escondido (R6); registrar em `src-tauri/build.rs` e `src-tauri/capabilities/default.json`
+- [ ] T013 [US1] Comando `set_visibility_mode` e o controle "Modo" na seção "Aparência" de `src/settings/Settings.tsx` (textos do contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); salvar (FR-018); nesta fase, ligar `hover` encosta no topo; testes em `src/settings/Settings.test.tsx` e em `src-tauri/src/settings_window.rs`
+- [ ] T014 [US1] **Gate no Windows**: gerar o instalador no CI e o Rodrigo roda o "Gate" de [quickstart.md](./quickstart.md#gate-t008-antes-das-histórias-2-e-3); registrar o resultado em `research.md` (R1, R5, R6). Se a região não cortar a entrada do WebView2, aplicar o plano B de R1 antes de seguir
+
+**Checkpoint**: modo escondido no topo funcionando e validado no Windows.
+
+---
+
+## Fase 4: História 2 - Grudar na borda de cima ou de baixo (P1)
+
+**Objetivo**: soltar perto do topo ou da base encosta; modo escondido sempre encostado; card acima sem quadro fantasma na base.
+
+**Teste independente**: soltar perto da base, ver o notch acima da barra de tarefas; abrir o card 10 vezes gravando a tela.
+
+### Testes
+
+- [ ] T015 [P] [US2] Testes em `src-tauri/src/placement.rs`: `snap_edge` encosta a até `snapDistance` × escala da área de trabalho; longe das bordas no modo `always` fica `free` (FR-009); no modo `hover` vai à borda mais próxima (FR-010); barra de tarefas no topo e na base (FR-011); reabrir com a barra mudada continua encostado (R7)
+- [ ] T016 [P] [US2] Testes de `card_placement` com a janela reservada na base (R2): a origem da janela não muda ao abrir e fechar o card; card maior que a reserva cresce como antes
+
+### Implementação
+
+- [ ] T017 [US2] `snap_edge` e a borda salva em `settle` (`src-tauri/src/notch_window.rs`, `src-tauri/src/placement.rs`), conforme Preferências.visibility.edge em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility); `set_visibility_mode("hover")` passa a usar a borda mais próxima
+- [ ] T018 [US2] Janela reservada na base e card abrindo só pela região, sem mover a janela (FR-012, R2), em `src-tauri/src/notch_window.rs`; traço e deslizar a partir da borda de baixo em `src/App.tsx` e `src/notch/notch.css`
+
+**Checkpoint**: Cenário B de [quickstart.md](./quickstart.md#cenário-b-grudar-na-borda-história-2).
+
+---
+
+## Fase 5: História 3 - Efeito e opacidade (P2)
+
+**Objetivo**: escolher Nenhum, Fade ou Deslizar e a opacidade em repouso, com aviso de contraste.
+
+**Teste independente**: trocar o efeito e a opacidade nas Configurações e ver o notch mudar; com 30%, o aviso aparece.
+
+### Testes
+
+- [ ] T019 [P] [US3] Testes em `src/settings/Settings.test.tsx`: controles de efeito e opacidade (30 a 100, passos de 10), aviso quando `lowContrast`; e em `src-tauri/src/settings_window.rs`: `set_effect`, `set_rest_opacity` (arredonda e limita, Preferências.visibility.effect e .restOpacity em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility)), `lowContrast` com a opacidade escolhida (R8)
+- [ ] T020 [P] [US3] Testes em `src/App.test.tsx`: efeito `none` troca direto; `slide` usa a direção da borda; 100% de opacidade com o mouse em cima e com o card aberto (FR-016)
+
+### Implementação
+
+- [ ] T021 [US3] Comandos `set_effect` e `set_rest_opacity`, e `appearance` no `SettingsView`, em `src-tauri/src/settings_window.rs` (contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); registrar em `build.rs` e `capabilities/settings.json`
+- [ ] T022 [US3] Controles de efeito e opacidade e o aviso na seção "Aparência" de `src/settings/Settings.tsx`; efeitos Nenhum e Deslizar e a opacidade em repouso em `src/notch/notch.css` e `src/App.tsx`
+
+**Checkpoint**: Cenário C de [quickstart.md](./quickstart.md#cenário-c-efeito-e-opacidade-história-3).
+
+---
+
+## Fase 6: Acabamento
+
+- [ ] T023 [P] Documentar a seção `visibility` no contrato do tema da spec 002 (`specs/002-notch-base/contracts/theme-format.md`) e no tema padrão `src-tauri/src/themes/padrao.json`
+- [ ] T024 Subir a versão para 0.5.0 em `package.json`, `src-tauri/Cargo.toml` e lockfiles; rodar `cargo fmt --check`, `cargo clippy`, `cargo test`, `npm test`, `npm run build` e `node scripts/check-version.mjs v0.5.0`
+- [ ] T025 Validação final do Rodrigo no Windows: Cenários A, B e C de [quickstart.md](./quickstart.md) (SC-001 a SC-006)
+
+---
+
+## Dependências e ordem
+
+- Fase 1 → Fase 2 → Fase 3 (MVP) → gate T014 → Fases 4 e 5 (podem andar em paralelo, mas mexem em `notch_window.rs`, `App.tsx` e `notch.css`, então na prática uma depois da outra) → Fase 6.
+- O gate T014 é bloqueante: se a região não funcionar com o WebView2, o plano B muda a Fase 4.
+
+## Paralelismo
+
+- Fase 2: T002, T003 e T007 juntas.
+- Fase 3: T008 e T009 juntas, antes de T010–T013.
+- Fase 4: T015 e T016 juntas. Fase 5: T019 e T020 juntas.
+
+## Estratégia
+
+1. **MVP** = Fases 1 a 3: modo escondido no topo, com Fade. Já resolve o pedido principal (o notch não atrapalhar).
+2. Depois do gate, a História 2 traz a borda de baixo e corrige o quadro fantasma do card acima.
+3. A História 3 é acabamento visual.
