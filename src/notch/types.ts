@@ -40,7 +40,9 @@ export interface VisibilityState {
   revealDelayMs: number;
   hideDelayMs: number;
   stripThickness: number;
+  stripLength: number;
   stripColor: string;
+  stripBorderColor: string;
 }
 
 export interface CardRect {

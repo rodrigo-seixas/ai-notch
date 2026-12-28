@@ -38,8 +38,10 @@ export const defaultState: NotchState = {
     restOpacity: 1,
     revealDelayMs: 150,
     hideDelayMs: 600,
-    stripThickness: 3,
+    stripThickness: 6,
+    stripLength: 0.5,
     stripColor: "#000000B3",
+    stripBorderColor: "#FFFFFF66",
   },
   revealed: true,
 };

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyCssVars, revealDuration, themeToCss } from "./themeToCss";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { applyCssVars, revealDuration, stripBox, themeToCss } from "./themeToCss";
 import { defaultState } from "./fixtures";
 import type { NotchState } from "./types";
 
@@ -7,14 +9,37 @@ describe("themeToCss", () => {
   it("traço e duração do modo escondido (spec 004)", () => {
     const vars = themeToCss(defaultState);
     expect(vars["--notch-strip-color"]).toBe("#000000B3");
-    expect(vars["--notch-strip-thickness"]).toBe("3px");
+    expect(vars["--notch-strip-thickness"]).toBe("6px");
     expect(vars["--notch-reveal-duration"]).toBe("180ms");
-    // A 200%, 3 px lógicos seriam 6 px físicos: limitado aos 5 da região.
-    expect(themeToCss(defaultState, 2)["--notch-strip-thickness"]).toBe("2.5px");
+    // A 200%, 6 px lógicos seriam 12 px físicos: limitado aos 8 da região.
+    expect(themeToCss(defaultState, 2)["--notch-strip-thickness"]).toBe("4px");
     // Reduzir movimento e efeito "Nenhum" zeram a duração (FR-014).
     expect(themeToCss(defaultState, 1, true)["--notch-reveal-duration"]).toBe("0ms");
     const none = { ...defaultState, visibility: { ...defaultState.visibility, effect: "none" as const } };
     expect(revealDuration(none, false)).toBe(0);
+  });
+
+  it("traço mais curto, centralizado e com borda (spec 004b, R1)", () => {
+    const vars = themeToCss(defaultState);
+    // Pílula de 200 px em x = 10: traço de 100 px, começando em 60.
+    expect(vars["--notch-strip-width"]).toBe("100px");
+    expect(vars["--notch-strip-left"]).toBe("60px");
+    expect(vars["--notch-strip-border"]).toBe("#FFFFFF66");
+    // Cantos do lado de fora com o raio da espessura (6 px), limitado a 200%.
+    expect(vars["--notch-strip-radius"]).toBe("6px");
+    expect(themeToCss(defaultState, 2)["--notch-strip-radius"]).toBe("4px");
+  });
+
+  it("largura do traço bate com a região do Rust (tabela compartilhada)", () => {
+    const table = JSON.parse(
+      readFileSync(resolve(process.cwd(), "tests/fixtures/strip-width-cases.json"), "utf8"),
+    ) as { cases: Array<Record<string, number>> };
+    for (const c of table.cases) {
+      const box = stripBox(c.pillX, c.pillWidth, c.stripLength);
+      const x = Math.floor(box.left * c.scale + 0.5);
+      const right = Math.floor((box.left + box.width) * c.scale + 0.5);
+      expect({ x, width: right - x }).toEqual({ x: c.x, width: c.width });
+    }
   });
 
   it("converte cada campo na variável do contrato", () => {

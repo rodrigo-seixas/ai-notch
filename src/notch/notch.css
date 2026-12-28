@@ -63,8 +63,8 @@ body,
   left: var(--notch-x);
   top: var(--notch-y);
   transition:
-    opacity var(--notch-reveal-duration) ease,
-    transform var(--notch-reveal-duration) ease;
+    opacity var(--notch-reveal-duration) var(--notch-reveal-curve),
+    transform var(--notch-reveal-duration) var(--notch-reveal-curve);
 }
 
 /* Mouse em cima ou card aberto: 100% (spec 004, FR-016). */
@@ -83,19 +83,36 @@ body,
 
 /* Modo escondido (spec 004): só o traço na borda; o resto da janela está
    fora da região e não segura cliques (research.md R1). */
+:root {
+  /* Lenta no fim, para o Fade ser percebido (spec 004b, research.md R2). */
+  --notch-reveal-curve: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
 .notch-strip {
   position: absolute;
-  left: var(--notch-x);
+  /* Mais curto que a pílula e centralizado, com borda clara de destaque
+     (spec 004b, research.md R1). */
+  left: var(--notch-strip-left);
   top: var(--notch-y);
-  width: var(--notch-width);
+  width: var(--notch-strip-width);
   height: var(--notch-strip-thickness);
+  box-sizing: border-box;
   background: var(--notch-strip-color);
+  /* Encostado na borda da tela, o lado de dentro fica reto e sem destaque;
+     só o lado que fica para a tela é arredondado e tem a borda clara
+     (teste do Rodrigo em 28/12/2026). */
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-top: none;
+  border-radius: 0 0 var(--notch-strip-radius) var(--notch-strip-radius);
   pointer-events: none;
 }
 
 /* Na borda de baixo, o traço fica no pé da pílula (spec 004, história 2). */
 .notch-frame--bottom .notch-strip {
   top: calc(var(--notch-y) + var(--notch-height) - var(--notch-strip-thickness));
+  border-top: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-bottom: none;
+  border-radius: var(--notch-strip-radius) var(--notch-strip-radius) 0 0;
 }
 
 .notch-frame--concealed .notch {
