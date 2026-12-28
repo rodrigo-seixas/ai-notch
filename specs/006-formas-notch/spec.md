@@ -14,6 +14,15 @@ Hoje o notch só tem uma forma, a pílula. As formas são o requisito P08 de [do
 
 Depois das formas vêm o notch na vertical, nas bordas laterais, porque ele muda a geometria de cada forma (decisão do Rodrigo em 28/12/2026), e os ícones e as fontes (P07, P09).
 
+## Esclarecimentos
+
+### Sessão 2026-12-28
+
+- P: O Cartão mostra mais informação que a pílula? → R: sim. Uma linha por IA, com o anel, o percentual e a hora do reinício.
+- P: Com mais de uma IA, a Gota se alarga ou mostra só a de maior consumo? → R: ela se alarga até 2 IAs. A partir de 3, mostra a de maior consumo, e as outras ficam no card.
+- P: A Gota pode ficar solta, longe das bordas? → R: não. Solta, ela aparece como pílula e volta a ser gota quando encosta no topo ou na base.
+- Ordem de entrega: o Cartão sai primeiro, num PR pequeno, para o Rodrigo testar a troca de forma antes da Gota.
+
 ## Cenários de Usuário e Testes *(obrigatório)*
 
 ### História de Usuário 1 - Escolher a forma do notch (Prioridade: P1)
@@ -28,14 +37,16 @@ O Rodrigo abre Configurações → Aparência, vê as formas disponíveis (Pílu
 
 1. **Dado** o notch em Pílula, **Quando** o Rodrigo escolhe Cartão, **Então** o notch vira cartão em menos de 1 segundo, no mesmo lugar e com as mesmas IAs.
 2. **Dado** a forma Cartão escolhida, **Quando** o app é fechado e aberto de novo, **Então** o notch abre em Cartão.
-3. **Dado** um tema que define a forma Gota, **Quando** o tema é carregado, **Então** a Gota é o padrão até o usuário escolher outra.
-4. **Dado** um tema ou uma preferência com uma forma que não existe, **Quando** o app abre, **Então** o notch usa a pílula e as outras preferências continuam como estavam.
+3. **Dado** um tema que define a forma Gota e o notch encostado no topo, **Quando** o tema é carregado, **Então** a Gota é o padrão até o usuário escolher outra. Com o notch solto, ele aparece como pílula, e as Configurações avisam: "A gota aparece quando o notch encosta no topo ou na base."
+4. **Dado** uma preferência com uma forma que não existe, **Quando** o app abre, **Então** vale a forma do tema, e as outras preferências continuam como estavam.
+5. **Dado** um tema com uma forma que não existe, **Quando** o tema é carregado, **Então** ele é recusado com um aviso, como um tema com qualquer outro campo inválido.
+6. **Dado** o notch encostado no topo ou na base, **Quando** a forma muda ou o número de IAs muda, **Então** a forma nova continua encostada na mesma borda e dentro da área útil da tela.
 
 ---
 
 ### História de Usuário 2 - Cartão expandido (Prioridade: P1)
 
-O cartão é um retângulo com cantos pouco arredondados, mais alto que a pílula. [NEEDS CLARIFICATION: o cartão mostra mais informação que a pílula (por exemplo, uma linha por IA com o anel, o percentual e a hora do reinício), ou é só outro desenho, com o mesmo conteúdo da pílula?]
+O cartão é um retângulo com cantos pouco arredondados, mais alto que a pílula. Ele mostra mais informação que a pílula: uma linha por IA, com o anel, o percentual e a hora do reinício da janela que está mais perto do limite.
 
 **Por que esta prioridade**: é a forma mais diferente da pílula e a que mais testa o layout com várias IAs.
 
@@ -45,13 +56,14 @@ O cartão é um retângulo com cantos pouco arredondados, mais alto que a pílul
 
 1. **Dado** o Cartão com Claude e Codex, **Quando** o notch é desenhado, **Então** as duas IAs aparecem com o percentual inteiro e legível.
 2. **Dado** o Cartão com 4 IAs, **Quando** o notch é desenhado, **Então** nenhuma fica cortada ou sobreposta, e o cartão cresce em vez de diminuir o texto.
-3. **Dado** o Cartão, **Quando** o mouse para sobre uma IA, **Então** o card de detalhes daquela IA abre, como na pílula.
+3. **Dado** o Cartão com o Claude em 42% e reinício às 14:00, **Quando** o notch é desenhado, **Então** a linha do Claude mostra o anel, "42%" e "reinicia 14:00". Uma IA sem leitura mostra o estado dela (por exemplo, "Entre no Codex"), nunca 0%.
+4. **Dado** o Cartão, **Quando** o mouse para sobre uma IA, **Então** o card de detalhes daquela IA abre, como na pílula.
 
 ---
 
 ### História de Usuário 3 - Gota (Prioridade: P2)
 
-A gota é a forma dos celulares com "notch em gota": pendurada na borda da tela, com a ligação à borda em curva suave. [NEEDS CLARIFICATION: com mais de uma IA, a gota se alarga para caber todas, ou mostra só a IA de maior consumo e as outras no card?]
+A gota é a forma dos celulares com "notch em gota": pendurada na borda da tela, com a ligação à borda em curva suave. Com 1 ou 2 IAs, ela se alarga para caber as duas. Com 3 ou mais, mostra só a IA de maior consumo, e as outras ficam no card.
 
 **Por que esta prioridade**: é a forma com mais cara de "notch", mas é a mais difícil de desenhar e de acomodar várias IAs.
 
@@ -61,7 +73,9 @@ A gota é a forma dos celulares com "notch em gota": pendurada na borda da tela,
 
 1. **Dado** a Gota encostada no topo, **Quando** o notch é desenhado, **Então** a parte larga fica colada na borda de cima e a ponta arredondada aponta para baixo.
 2. **Dado** a Gota encostada na base, **Quando** o notch é desenhado, **Então** o desenho é o mesmo, espelhado: colada na borda de baixo, apontando para cima.
-3. **Dado** a Gota com o notch solto, longe das bordas, **Quando** o notch é desenhado, **Então** [NEEDS CLARIFICATION: a gota solta mantém o desenho de topo, vira pílula enquanto estiver solta, ou só pode ficar encostada numa borda?]
+3. **Dado** a Gota com o notch solto, longe das bordas, **Quando** o notch é desenhado, **Então** ele aparece como pílula, e volta a ser gota ao encostar no topo ou na base.
+4. **Dado** a Gota com Claude e Codex, **Quando** o notch é desenhado, **Então** os dois anéis aparecem com o percentual legível.
+5. **Dado** a Gota com 3 ou 4 IAs, **Quando** o notch é desenhado, **Então** aparece só a IA de maior consumo, com uma marca discreta de que há outras, e o card mostra todas.
 
 ---
 
@@ -87,7 +101,7 @@ Qualquer forma funciona como a pílula funciona hoje: no modo sempre visível e 
 
 - Nenhuma IA disponível: a forma aparece com o aviso que a pílula mostra hoje, sem ficar vazia ou deformada.
 - Escala do Windows em 100%, 125%, 150% e 200%: a forma fica com a borda nítida e o clique segue o desenho em todas.
-- Tema com tamanho pequeno demais para a forma (por exemplo, uma gota menor que o anel): o tema é recusado com um aviso, como já acontece com medidas fora da faixa.
+- Tema com tamanho pequeno demais para a forma (por exemplo, uma gota ou uma linha do cartão menor que o anel): o tema é recusado com um aviso que cita o campo, como já acontece com medidas fora da faixa.
 - Troca de forma com o card aberto: o card fecha e reabre no lugar certo na próxima passada do mouse.
 - Troca de forma no modo escondido: o notch continua escondido, e o traço fica onde estava.
 - Monitor com a barra de tarefas no topo: a forma encostada no topo fica abaixo da barra, como a pílula hoje.
@@ -98,10 +112,13 @@ Qualquer forma funciona como a pílula funciona hoje: no modo sempre visível e 
 
 - **FR-001**: O tema DEVE poder definir a forma do notch entre `pill`, `card` e `drop`. Sem o campo, vale `pill`.
 - **FR-002**: As Configurações DEVEM listar as formas disponíveis com nome em português (Pílula, Cartão e Gota), e a escolha DEVE ser salva e valer na hora.
-- **FR-003**: A forma escolhida pelo usuário DEVE valer mais que a do tema. Uma forma desconhecida, no tema ou na preferência, DEVE cair na pílula sem zerar as outras preferências.
+- **FR-003**: A forma escolhida pelo usuário DEVE valer mais que a do tema. Uma forma desconhecida na preferência DEVE ser ignorada (vale a do tema), sem zerar as outras preferências. Uma forma desconhecida no tema DEVE recusar o tema, como qualquer campo inválido.
+- **FR-003a**: Trocar a forma ou mudar o número de IAs DEVE manter o notch encostado na borda onde estava e dentro da área útil.
+- **FR-003b**: O card de detalhes DEVE abrir com a largura mínima dele (200 px na escala 1) em qualquer forma, inclusive na Gota.
 - **FR-004**: Cada forma DEVE acomodar de 1 a 4 IAs sem cortar nem sobrepor o percentual.
-- **FR-005**: O cartão DEVE ter cantos pouco arredondados e altura maior que a da pílula, e o conteúdo dele DEVE seguir a resposta do esclarecimento da história 2.
-- **FR-006**: A gota DEVE ficar com a parte larga colada na borda onde o notch está (topo ou base) e a ponta arredondada para dentro da tela.
+- **FR-005**: O cartão DEVE ter cantos pouco arredondados e altura maior que a da pílula, e DEVE mostrar uma linha por IA com o anel, o percentual e a hora do reinício.
+- **FR-006**: A gota DEVE ficar com a parte larga colada na borda onde o notch está (topo ou base) e a ponta arredondada para dentro da tela. Solta, longe das bordas, ela DEVE aparecer como pílula.
+- **FR-006a**: A gota DEVE mostrar até 2 IAs. Com 3 ou mais, DEVE mostrar só a de maior consumo, com uma marca de que há outras. Uma IA sem leitura não conta como maior consumo.
 - **FR-007**: A área clicável DEVE seguir o desenho da forma. Cliques fora do desenho, dentro da janela do notch, DEVEM chegar ao que está atrás.
 - **FR-008**: Todas as formas DEVEM funcionar nos modos sempre visível e escondido, com os quatro efeitos, com o arraste, com o redimensionamento e com o card de detalhes, como a pílula hoje.
 - **FR-009**: As medidas de cada forma (tamanho, cantos e curvas) DEVEM vir do tema, com faixas validadas. O tema padrão continua em pílula.

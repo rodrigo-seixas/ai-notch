@@ -13,8 +13,8 @@
 
 ## Completude dos requisitos
 
-- [ ] Nenhum marcador [NEEDS CLARIFICATION] restante (3 perguntas com o Rodrigo: conteúdo do cartão, gota com várias IAs, gota solta)
-- [x] Requisitos testáveis e sem ambiguidade (exceto os 3 pontos em aberto)
+- [x] Nenhum marcador [NEEDS CLARIFICATION] restante (as 3 respostas do Rodrigo em 28/12/2026)
+- [x] Requisitos testáveis e sem ambiguidade
 - [x] Critérios de sucesso mensuráveis
 - [x] Critérios de sucesso sem detalhes de tecnologia
 - [x] Todos os cenários de aceitação definidos
@@ -24,7 +24,7 @@
 
 ## Prontidão da feature
 
-- [ ] Todos os requisitos funcionais têm critério de aceitação claro (FR-005 depende do esclarecimento da história 2)
+- [x] Todos os requisitos funcionais têm critério de aceitação claro
 - [x] Os cenários de usuário cobrem os fluxos principais
 - [x] A feature atende aos resultados mensuráveis dos Critérios de Sucesso
 - [x] Nenhum detalhe de implementação vaza para a especificação
