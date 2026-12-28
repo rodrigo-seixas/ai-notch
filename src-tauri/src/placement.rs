@@ -924,7 +924,7 @@ mod tests {
     #[test]
     fn bottom_region_is_the_strip_at_the_bottom_or_the_pill_without_the_reserve() {
         let l = layout_for(&test_theme(), 1.0, Edge::Bottom);
-        for s in [1.0, 1.5] {
+        for s in [1.0, 1.25, 1.5, 2.0] {
             let strip = strip_region(&l, s, Edge::Bottom, 1.0);
             let pill_bottom = ((l.pill.y + l.pill.height) * s).round() as i32;
             assert_eq!(strip.y + strip.height, pill_bottom, "escala {s}");
@@ -1005,6 +1005,15 @@ mod tests {
                 let r = strip_region(&l, s, edge, len);
                 assert_eq!(r.x as i64, case["x"].as_i64().unwrap(), "{case}");
                 assert_eq!(r.width as i64, case["width"].as_i64().unwrap(), "{case}");
+                // SC-003: só os 8 px físicos junto da borda.
+                assert_eq!(r.height, STRIP_REGION_PX, "{case}");
+                let edge_y = match edge {
+                    Edge::Bottom => {
+                        ((l.pill.y + l.pill.height) * s).round() as i32 - STRIP_REGION_PX
+                    }
+                    _ => (l.pill.y * s).round() as i32,
+                };
+                assert_eq!(r.y, edge_y, "{case}");
                 // Centralizado: as sobras dos dois lados diferem no máximo 1 px.
                 let left = r.x - (l.pill.x * s).round() as i32;
                 let right = ((l.pill.x + l.pill.width) * s).round() as i32 - (r.x + r.width);

@@ -192,6 +192,22 @@
       "stripLength": 1.0,
       "x": 24,
       "width": 576
+    },
+    {
+      "scale": 1.25,
+      "pillX": 11.0,
+      "pillWidth": 241.0,
+      "stripLength": 0.3,
+      "x": 119,
+      "width": 91
+    },
+    {
+      "scale": 1.5,
+      "pillX": 13.0,
+      "pillWidth": 227.0,
+      "stripLength": 0.55,
+      "x": 96,
+      "width": 187
     }
   ]
 }

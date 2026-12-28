@@ -622,6 +622,10 @@ mod tests {
             (5.0, 0.5, 320)
         );
         assert_eq!(d.strip_border_color, "#FFFFFF66");
+        // Tema real da v0.6.0, sem os campos novos.
+        let old = parse_and_validate(&fixture("visibilidade-valida.json")).unwrap();
+        assert_eq!(old.visibility.strip_length, 0.5);
+        assert_eq!(old.visibility.strip_border_color, "#FFFFFF66");
         // O padrao.json traz os mesmos valores.
         assert_eq!(default_theme().visibility, d);
         let theme = parse_and_validate(&fixture("visibilidade-004b.json")).unwrap();

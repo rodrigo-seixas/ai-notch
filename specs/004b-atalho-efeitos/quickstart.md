@@ -7,7 +7,7 @@ Pré-requisito: o instalador do PR, com o hash conferido (`Get-FileHash`).
 1. Ligue o modo escondido e deixe o notch no topo, sobre um papel de parede escuro. Ache o traço (SC-001) e confira a borda clara.
 2. Abra uma janela branca atrás do traço e ache o traço de novo.
 3. O traço deve ter cerca de metade da largura do notch. Clique logo abaixo dele e ao lado dele: o clique chega ao app de baixo (SC-003).
-4. Com o Fade, pare o mouse no traço e tire: a transição deve ser visível (SC-002). Entre e saia rápido: o notch não pisca.
+4. A continuidade do Fade interrompido (FR-005) só dá para ver aqui, porque os testes automáticos não medem animação. Confira também se a borda clara aparece nítida em 125% e 150% de escala do Windows. Com o Fade, pare o mouse no traço e tire: a transição deve ser visível (SC-002). Entre e saia rápido: o notch não pisca.
 5. Repita na base.
 
 ## Cenário B: atalho (história 2, PR 2)
