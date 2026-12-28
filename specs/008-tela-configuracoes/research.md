@@ -10,6 +10,8 @@
 
 **Mudanças de fora**: visível e início com o Windows também mudam fora da tela (bandeja, atalho, Configurações do Windows). Enquanto o usuário não mexe neles na tela, o valor que chega pelo evento vira a referência do Cancelar. As outras preferências só mudam pela tela, com uma exceção desejada: o tamanho feito arrastando a borda do notch com a tela aberta é desfeito pelo Cancelar.
 
+**Conferência**: os comandos não rejeitam quando o sistema recusa (atalho em uso, início com o Windows). Depois dos passos, o Cancelar recalcula a diferença com a última resposta; se sobrar algo, a tela fica aberta com um aviso próprio, que sugere tentar de novo ou Salvar. Antes de calcular, ele espera as ações ainda em andamento, e o rodapé fica desabilitado enquanto desfaz. Esc faz o mesmo que Cancelar, menos durante a gravação do atalho.
+
 **Ordem**: forma e modo antes do tamanho, porque mudam o layout; o tamanho por último entre os visuais, para cair exato.
 
 ## R2. Tamanho exato
@@ -18,7 +20,7 @@ A visão só tem `scalePercent` arredondado. Um tamanho feito arrastando a borda
 
 ## R3. X da janela
 
-`getCurrentWindow().onCloseRequested` com `event.preventDefault()`, depois o Cancelar e `destroy()`. Permissões `core:window:allow-destroy` e `core:window:allow-close` na capacidade da tela de Configurações.
+`getCurrentWindow().onCloseRequested` com `event.preventDefault()`, depois o Cancelar e `destroy()`. Permissão `core:window:allow-destroy` na capacidade da tela de Configurações.
 
 ## R4. Links externos
 

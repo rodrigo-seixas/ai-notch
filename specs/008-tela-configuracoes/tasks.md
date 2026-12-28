@@ -10,7 +10,7 @@
 
 ## Fase 2: Base no Rust
 
-- [x] T002 `src-tauri/src/settings_window.rs`: janela 720×520; `scale` na `SettingsView`; comando `set_scale_exact` (limite 0,5–2); comando `open_policy_link` com URLs fixas ([contracts/settings-ipc.md](./contracts/settings-ipc.md)); permissões em `build.rs` e `capabilities/settings.json`, com `core:window:allow-close` e `allow-destroy`. Testes: limite da escala; `kind` desconhecido dá erro; as duas URLs batem com o contrato
+- [x] T002 `src-tauri/src/settings_window.rs`: janela 720×520; `scale` na `SettingsView`; comando `set_scale_exact` (limite 0,5–2); comando `open_policy_link` com URLs fixas ([contracts/settings-ipc.md](./contracts/settings-ipc.md)); permissões em `build.rs` e `capabilities/settings.json`, com `core:window:allow-destroy` (o `allow-close` não é preciso). Testes: limite da escala; `kind` desconhecido dá erro; as duas URLs batem com o contrato
 
 ## Fase 3: Histórias 1 e 2 (P1) 🎯 PR 1 da 0.10.0
 

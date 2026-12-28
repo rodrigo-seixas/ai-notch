@@ -60,7 +60,8 @@ O usuário muda o que quiser, vê o resultado no notch na hora e decide no fim: 
 - Algo muda por fora com a tela aberta (atualização encontrada, estado de um provedor, notch fechado pela bandeja): a tela mostra o valor novo, e Cancelar não desfaz o que o usuário não mudou nela.
 - Falha ao desfazer uma das mudanças: a tela não fecha, mostra o aviso de erro e deixa tentar de novo.
 - Atalho em edição quando o usuário clica em Cancelar: o atalho volta ao de antes (ou a nenhum).
-- "Iniciar com o Windows" mudado fora do app com a tela aberta: o valor de referência para Cancelar é o lido ao abrir.
+- "Iniciar com o Windows" ou "Mostrar o notch" mudados fora da tela com ela aberta, sem o usuário ter mexido neles na tela: o valor de fora vira a referência, e Cancelar não o desfaz.
+- O sistema recusa voltar uma preferência (atalho já usado por outro app): conta como falha ao desfazer.
 - O app é fechado com a tela aberta: as mudanças feitas ficam (já estavam aplicadas); Cancelar só vale enquanto a tela está aberta.
 
 ## Requisitos *(obrigatório)*
@@ -74,7 +75,7 @@ O usuário muda o que quiser, vê o resultado no notch na hora e decide no fim: 
 - **FR-005**: Cada mudança DEVE valer na hora no notch (prévia), como hoje.
 - **FR-006**: Cancelar e o X DEVEM devolver todas as preferências mudadas na tela ao valor de quando ela abriu, e então fechar.
 - **FR-007**: Salvar DEVE fechar a tela mantendo as mudanças; fica desabilitado enquanto nada mudou.
-- **FR-008**: Mudanças que não vieram da tela não DEVEM ser desfeitas por Cancelar.
+- **FR-008**: Mudanças que não vieram da tela não DEVEM ser desfeitas por Cancelar. Exceção desejada: o tamanho feito arrastando a borda do notch com a tela aberta é desfeito, porque é uma prévia de "Tamanho".
 - **FR-009**: Se desfazer falhar, a tela DEVE continuar aberta com o aviso de erro.
 - **FR-010**: A seção Sobre DEVE ter os links para a política de privacidade e para a política de assinatura, abertos no navegador padrão.
 - **FR-011**: A tela DEVE seguir o tema claro ou escuro do Windows, com contraste de pelo menos 4,5:1 no texto.

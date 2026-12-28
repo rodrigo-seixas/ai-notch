@@ -52,6 +52,9 @@ export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
   const [actionError, setActionError] = useState(false);
+  // Cancelar que não conseguiu voltar tudo: aviso próprio (FR-009).
+  const [undoError, setUndoError] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   // A idade nas linhas dos provedores ("lido há 3 min") anda a cada 30 s.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -69,6 +72,23 @@ export function Settings({ api }: { api: SettingsApi }) {
   // Configurações do Windows). Sem mexer neles na tela, o valor de fora vira
   // a referência, para o Cancelar não desfazer o que a tela não mudou (FR-008).
   const touched = useRef(new Set<"visible" | "autostart">());
+  const touch = (key: "visible" | "autostart", value: boolean) => {
+    // Voltou ao valor da abertura: deixa de contar como mudança da tela.
+    if (snapshot.current && snapshot.current[key] === value) touched.current.delete(key);
+    else touched.current.add(key);
+  };
+  // Ações em andamento: o Cancelar espera todas antes de calcular o que desfazer.
+  const pending = useRef(new Set<Promise<unknown>>());
+  const track = <T,>(p: Promise<T>): Promise<T> => {
+    pending.current.add(p);
+    const done = () => pending.current.delete(p);
+    p.then(done, done);
+    return p;
+  };
+  const show = (next: SettingsView) => {
+    latest.current = next;
+    setView(next);
+  };
 
   useEffect(() => {
     const apply = (next: SettingsView) => {
@@ -78,7 +98,7 @@ export function Settings({ api }: { api: SettingsApi }) {
         if (!touched.current.has("visible")) snapshot.current.visible = next.visible;
         if (!touched.current.has("autostart")) snapshot.current.autostart = next.autostart;
       }
-      setView(next);
+      show(next);
       setFailed(false);
     };
     const load = () => {
@@ -106,11 +126,11 @@ export function Settings({ api }: { api: SettingsApi }) {
   const changeOpacity = (percent: number) => {
     setOpacityDraft(percent);
     const seq = ++opacitySeq.current;
-    api.setRestOpacity(percent).then(
+    track(api.setRestOpacity(percent)).then(
       (next) => {
         if (seq !== opacitySeq.current) return;
         revision.current += 1;
-        setView(next);
+        show(next);
         setOpacityDraft(null);
         setActionError(false);
       },
@@ -121,8 +141,6 @@ export function Settings({ api }: { api: SettingsApi }) {
       },
     );
   };
-
-  latest.current = view;
 
   // Cancelar e X: volta cada preferência mudada ao valor da abertura e fecha.
   // Se algum passo falhar, a tela fica aberta com o aviso (FR-009).
@@ -148,32 +166,63 @@ export function Settings({ api }: { api: SettingsApi }) {
         return step.value === null ? api.clearShortcut() : api.setShortcut(step.value);
     }
   };
-  const cancel = async () => {
-    const current = latest.current;
-    if (snapshot.current && current) {
-      try {
-        for (const step of undoSteps(snapshot.current, takeSnapshot(current))) {
-          const next = await undo(step);
-          revision.current += 1;
-          setView(next);
-        }
-      } catch {
-        setActionError(true);
-        return;
-      }
+  const closing = useRef(false);
+  const close = async () => {
+    try {
+      await api.closeWindow();
+    } catch {
+      setActionError(true);
     }
-    await api.closeWindow();
+  };
+  const cancel = async () => {
+    if (closing.current) return;
+    closing.current = true;
+    setCancelling(true);
+    try {
+      await Promise.allSettled([...pending.current]);
+      const start = latest.current;
+      if (snapshot.current && start) {
+        let current = start;
+        for (const step of undoSteps(snapshot.current, takeSnapshot(current))) {
+          current = await undo(step);
+          revision.current += 1;
+          show(current);
+        }
+        // Os comandos não rejeitam quando o sistema recusa (atalho em uso,
+        // início com o Windows): confere se voltou mesmo (FR-009).
+        if (undoSteps(snapshot.current, takeSnapshot(current)).length > 0) throw new Error("undo");
+      }
+    } catch {
+      setUndoError(true);
+      setActionError(false);
+      closing.current = false;
+      setCancelling(false);
+      return;
+    }
+    await close();
+    closing.current = false;
+    setCancelling(false);
   };
   const cancelRef = useRef(cancel);
   cancelRef.current = cancel;
   useEffect(() => api.onCloseRequested(() => void cancelRef.current()), [api]);
+  // Esc faz o mesmo que Cancelar, fora da gravação do atalho (que usa o Esc).
+  useEffect(() => {
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      void cancelRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const run = (action: Promise<SettingsView>) => {
-    action.then(
+    track(action).then(
       (next) => {
         revision.current += 1;
-        setView(next);
+        show(next);
         setActionError(false);
+        setUndoError(false);
       },
       () => setActionError(true),
     );
@@ -209,11 +258,12 @@ export function Settings({ api }: { api: SettingsApi }) {
     setTab(tabs[next].id);
     tabRefs.current[next]?.focus();
   };
-  const dirty = snapshot.current !== null && undoSteps(snapshot.current, takeSnapshot(view)).length > 0;
+  const shown = opacityDraft === null ? view : { ...view, appearance: { ...view.appearance, restOpacityPercent: opacityDraft } };
+  const dirty = snapshot.current !== null && undoSteps(snapshot.current, takeSnapshot(shown)).length > 0;
 
   return (
     <main className="settings">
-      <nav className="settings__nav" aria-label="Seções">
+      <nav className="settings__nav">
         <h1>Configurações</h1>
         <div role="tablist" aria-orientation="vertical" aria-label="Seções das Configurações">
           {tabs.map(({ id, label, Icon }, index) => (
@@ -240,6 +290,12 @@ export function Settings({ api }: { api: SettingsApi }) {
       </nav>
 
       <div className="settings__body">
+        {undoError && (
+          <p role="alert" className="error">
+            Não foi possível desfazer todas as mudanças. Tente Cancelar de novo ou clique em Salvar para manter
+            como está.
+          </p>
+        )}
         {actionError && (
           <p role="alert" className="error">
             Não foi possível aplicar a mudança. Tente de novo.
@@ -253,7 +309,7 @@ export function Settings({ api }: { api: SettingsApi }) {
               type="checkbox"
               checked={view.visible}
               onChange={(e) => {
-                touched.current.add("visible");
+                touch("visible", e.target.checked);
                 run(api.setVisible(e.target.checked));
               }}
             />
@@ -264,7 +320,7 @@ export function Settings({ api }: { api: SettingsApi }) {
               type="checkbox"
               checked={view.autostart}
               onChange={(e) => {
-                touched.current.add("autostart");
+                touch("autostart", e.target.checked);
                 run(api.setAutostart(e.target.checked));
               }}
             />
@@ -275,7 +331,7 @@ export function Settings({ api }: { api: SettingsApi }) {
             api={api}
             onView={(next) => {
               revision.current += 1;
-              setView(next);
+              show(next);
               setActionError(false);
             }}
             onError={() => setActionError(true)}
@@ -387,7 +443,7 @@ export function Settings({ api }: { api: SettingsApi }) {
           )}
         </section>
 
-        <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" hidden={tab !== "providers"}>
+        <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" tabIndex={0} hidden={tab !== "providers"}>
           <h2>Provedores</h2>
           {view.providers.length === 0 && (
             <p className="row" role="status">
@@ -428,10 +484,10 @@ export function Settings({ api }: { api: SettingsApi }) {
             <p className="muted">Você está na versão mais recente.</p>
           )}
           <p className="row">
-            <button type="button" className="link" onClick={() => void api.openPolicyLink("privacy")}>
+            <button type="button" className="link" onClick={() => api.openPolicyLink("privacy").catch(() => setActionError(true))}>
               Política de privacidade
             </button>
-            <button type="button" className="link" onClick={() => void api.openPolicyLink("signing")}>
+            <button type="button" className="link" onClick={() => api.openPolicyLink("signing").catch(() => setActionError(true))}>
               Política de assinatura de código
             </button>
           </p>
@@ -439,10 +495,10 @@ export function Settings({ api }: { api: SettingsApi }) {
       </div>
 
       <footer className="settings__footer">
-        <button type="button" onClick={() => void cancel()}>
+        <button type="button" disabled={cancelling} onClick={() => void cancel()}>
           Cancelar
         </button>
-        <button type="button" className="primary" disabled={!dirty} onClick={() => void api.closeWindow()}>
+        <button type="button" className="primary" disabled={!dirty || cancelling} onClick={() => void close()}>
           Salvar
         </button>
       </footer>

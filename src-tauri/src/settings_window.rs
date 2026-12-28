@@ -259,6 +259,9 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
     tauri::async_runtime::spawn(async move { create(&app) });
 }
 
+/// Tamanho fixo da tela (spec 008, FR-001); a janela não redimensiona.
+pub const WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
+
 fn create<R: Runtime>(app: &AppHandle<R>) {
     // Dois cliques rápidos podem chegar aqui juntos.
     if app.get_webview_window(SETTINGS_LABEL).is_some() {
@@ -267,7 +270,7 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
     let built =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
             .title("Configurações do AI Notch")
-            .inner_size(720.0, 520.0)
+            .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
             .resizable(false)
             .maximizable(false)
             .minimizable(false)
@@ -327,13 +330,10 @@ pub fn set_scale_exact<R: Runtime>(app: AppHandle<R>, scale: f64) -> SettingsVie
     current_view(&app)
 }
 
-/// Escala dentro dos limites; valor que não é número vale o padrão.
+/// Escala dentro dos limites, com o mesmo arredondamento do arraste;
+/// valor que não é número vale o padrão.
 pub fn exact_scale(scale: f64) -> f64 {
-    if scale.is_finite() {
-        scale.clamp(MIN_SCALE, MAX_SCALE)
-    } else {
-        1.0
-    }
+    crate::placement::clamp_scale(scale)
 }
 
 /// Endereço fixo de cada link do Sobre. A tela só escolhe a chave, nunca
@@ -593,6 +593,7 @@ mod tests {
         assert_eq!(exact_scale(9.0), MAX_SCALE);
         assert_eq!(exact_scale(0.1), MIN_SCALE);
         assert_eq!(exact_scale(f64::NAN), 1.0);
+        assert_eq!(WINDOW_SIZE, (720.0, 520.0));
         assert_eq!(
             policy_url("privacy"),
             Some("https://github.com/rodrigo-seixas/ai-notch/blob/main/PRIVACY.md")

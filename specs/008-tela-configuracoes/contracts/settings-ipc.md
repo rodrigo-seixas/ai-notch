@@ -21,4 +21,4 @@ Campo novo: `scale: number` (escala exata, 0,5 a 2).
 ## Janela
 
 - Tamanho 720×520, `resizable(false)`.
-- Permissões novas na capacidade `settings`: `allow-set-scale-exact`, `allow-open-policy-link`, `core:window:allow-close`, `core:window:allow-destroy`.
+- Permissões novas na capacidade `settings`: `allow-set-scale-exact`, `allow-open-policy-link`, `core:window:allow-destroy`.

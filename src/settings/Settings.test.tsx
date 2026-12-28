@@ -527,7 +527,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const text = (id: string) => panel(el, id).textContent!;
     expect(text("general")).toMatch(/Mostrar o notch na tela/);
     expect(text("general")).toMatch(/Iniciar com o Windows/);
-    expect(panel(el, "general").querySelector(".shortcut, [class*=shortcut]") ?? text("general")).toBeTruthy();
+    expect(panel(el, "general").querySelector(".shortcut")).not.toBeNull();
     expect(text("appearance")).toMatch(/Forma:/);
     expect(text("appearance")).toMatch(/Modo/);
     expect(text("appearance")).toMatch(/Ao aparecer e sumir:/);
@@ -612,5 +612,145 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     await act(async () => button(el, "Cancelar").click());
     expect(api.setShape).not.toHaveBeenCalled();
     expect(api.setVisible).not.toHaveBeenCalled();
+  });
+
+  it("Cancelar volta as 9 preferências ao valor da abertura (SC-002)", async () => {
+    const { api, push } = fakeApi();
+    const el = await render(api);
+    const box = (label: string) =>
+      [...el.querySelectorAll("label")].find((l) => l.textContent!.includes(label))!.querySelector("input")!;
+    await act(async () => box("Mostrar o notch na tela").click());
+    await act(async () => box("Iniciar com o Windows").click());
+    // O resto chega já aplicado (prévia), como depois de mexer na tela ou arrastar a borda.
+    await act(async () =>
+      push({
+        ...base,
+        visible: false,
+        autostart: false,
+        scale: 1.37,
+        autoUpdate: false,
+        appearance: {
+          ...base.appearance,
+          mode: "hover",
+          shape: "card",
+          effect: "zoom",
+          restOpacityPercent: 50,
+          shortcut: "Ctrl+Alt+N",
+        },
+      }),
+    );
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.setVisible).toHaveBeenLastCalledWith(true);
+    expect(api.setVisibilityMode).toHaveBeenLastCalledWith("always");
+    expect(api.setShape).toHaveBeenLastCalledWith("pill");
+    expect(api.setEffect).toHaveBeenLastCalledWith("fade");
+    expect(api.setRestOpacity).toHaveBeenLastCalledWith(100);
+    expect(api.setScaleExact).toHaveBeenLastCalledWith(1);
+    expect(api.setAutostart).toHaveBeenLastCalledWith(true);
+    expect(api.setAutoUpdate).toHaveBeenLastCalledWith(true);
+    expect(api.clearShortcut).toHaveBeenCalledTimes(1);
+    expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("atalho de abertura volta pelo setShortcut", async () => {
+    const opened = { ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N" } };
+    const { api, push } = fakeApi(opened);
+    const el = await render(api);
+    await act(async () => push({ ...opened, appearance: { ...opened.appearance, shortcut: null } }));
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Alt+N");
+    expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("sistema recusa voltar o atalho: a tela fica aberta com aviso próprio (FR-009)", async () => {
+    const opened = { ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N" } };
+    const { api, push } = fakeApi(opened);
+    const changed = { ...opened, appearance: { ...opened.appearance, shortcut: null } };
+    api.setShortcut = vi.fn(async () => ({
+      ...changed,
+      appearance: { ...changed.appearance, shortcutError: "in_use" as const },
+    }));
+    const el = await render(api);
+    await act(async () => push(changed));
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.closeWindow).not.toHaveBeenCalled();
+    expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/desfazer todas as mudanças/);
+    expect(button(el, "Salvar").disabled).toBe(false);
+  });
+
+  it("um segundo Cancelar no meio do primeiro é ignorado", async () => {
+    const { api } = fakeApi();
+    let release!: () => void;
+    api.setShape = vi.fn(
+      (shape: "pill" | "card" | "drop") =>
+        new Promise<SettingsView>((ok) => {
+          release = () => ok({ ...base, appearance: { ...base.appearance, shape } });
+          if (shape === "card") release();
+        }),
+    );
+    const el = await render(api);
+    await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
+    await act(async () => button(el, "Cancelar").click());
+    expect(button(el, "Cancelar").disabled).toBe(true);
+    await act(async () => button(el, "Cancelar").click());
+    await act(async () => release());
+    expect(api.setShape).toHaveBeenCalledTimes(2);
+    expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancelar espera a mudança ainda em andamento antes de desfazer", async () => {
+    const { api } = fakeApi();
+    let release!: () => void;
+    api.setRestOpacity = vi.fn(
+      (percent: number) =>
+        new Promise<SettingsView>((ok) => {
+          const next = { ...base, appearance: { ...base.appearance, restOpacityPercent: percent } };
+          if (percent === 100) ok(next);
+          else release = () => ok(next);
+        }),
+    );
+    const el = await render(api);
+    await openTab(el, "Aparência");
+    const slider = el.querySelector<HTMLInputElement>('input[type="range"]')!;
+    await act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(slider, "50");
+      slider.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(button(el, "Salvar").disabled).toBe(false);
+    await act(async () => button(el, "Cancelar").click());
+    await act(async () => release());
+    expect(api.setRestOpacity).toHaveBeenLastCalledWith(100);
+    expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("Esc faz o mesmo que Cancelar", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
+    await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    expect(api.setShape).toHaveBeenLastCalledWith("pill");
+    expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("Atualizar não é desfeito pelo Cancelar (US2, cenário 6)", async () => {
+    const withUpdate = { ...base, update: { label: "Atualizar para v1.0.0", enabled: true } };
+    const { api } = fakeApi(withUpdate);
+    const el = await render(api);
+    await openTab(el, "Sobre");
+    await act(async () => button(el, "Atualizar para v1.0.0").click());
+    await act(async () => button(el, "Cancelar").click());
+    expect(api.installUpdate).toHaveBeenCalledTimes(1);
+    for (const fn of [api.setVisible, api.setShape, api.setAutoUpdate, api.setScaleExact, api.clearShortcut])
+      expect(fn).not.toHaveBeenCalled();
+    expect(api.closeWindow).toHaveBeenCalled();
+  });
+
+  it("falha ao abrir um link mostra o aviso", async () => {
+    const { api } = fakeApi();
+    api.openPolicyLink = vi.fn(async () => Promise.reject(new Error("x")));
+    const el = await render(api);
+    await act(async () => button(el, "Política de privacidade").click());
+    expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/Não foi possível/);
   });
 });

@@ -20,7 +20,6 @@
     "allow-set-auto-update",
     "allow-set-scale-exact",
     "allow-open-policy-link",
-    "core:window:allow-close",
     "core:window:allow-destroy",
     "allow-set-shortcut",
     "allow-clear-shortcut",
