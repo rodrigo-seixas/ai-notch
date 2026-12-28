@@ -152,10 +152,13 @@ pub fn describe(outcome: &Outcome, detail: &str) -> String {
 }
 
 /// Uma volta do laço: cada provedor que estiver na hora, um de cada vez.
-pub async fn run_round<F, Fut>(providers: &Providers, now: fn() -> i64, attempt: F)
+/// `done` roda logo depois de cada provedor, para um Codex lento não atrasar
+/// o aviso do Claude.
+pub async fn run_round<F, Fut, D>(providers: &Providers, now: fn() -> i64, attempt: F, mut done: D)
 where
     F: Fn(&'static str) -> Fut,
     Fut: Future<Output = (Outcome, String)>,
+    D: FnMut(),
 {
     for runtime in &providers.0 {
         let (due, id) = {
@@ -166,6 +169,7 @@ where
             let (outcome, detail) = attempt(id).await;
             runtime.lock().unwrap().record(now(), outcome, &detail);
         }
+        done();
     }
 }
 
@@ -199,24 +203,27 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
         let mut last_sent: HashMap<&'static str, ProviderSnapshot> = HashMap::new();
         loop {
             if let Some(providers) = app.try_state::<Providers>() {
-                run_round(&providers, now_ms, |id| attempt(id, &version)).await;
-                // Avisa quando muda, inclusive por envelhecimento (ok → stale).
-                let mut any = false;
-                for runtime in &providers.0 {
-                    let rt = runtime.lock().unwrap();
-                    if rt.machine.is_starting() {
-                        continue;
+                // Avisa quando muda, inclusive por envelhecimento (ok → stale),
+                // logo depois de cada provedor.
+                let announce = || {
+                    let mut any = false;
+                    for runtime in &providers.0 {
+                        let rt = runtime.lock().unwrap();
+                        if rt.machine.is_starting() {
+                            continue;
+                        }
+                        let snap = rt.snapshot(now_ms());
+                        if last_sent.get(rt.id).map(visible) != Some(visible(&snap)) {
+                            emit(&app, &snap);
+                            last_sent.insert(rt.id, snap);
+                            any = true;
+                        }
                     }
-                    let snap = rt.snapshot(now_ms());
-                    if last_sent.get(rt.id).map(visible) != Some(visible(&snap)) {
-                        emit(&app, &snap);
-                        last_sent.insert(rt.id, snap);
-                        any = true;
+                    if any {
+                        crate::settings_window::notify_changed(&app);
                     }
-                }
-                if any {
-                    crate::settings_window::notify_changed(&app);
-                }
+                };
+                run_round(&providers, now_ms, |id| attempt(id, &version), announce).await;
             }
             tokio::time::sleep(TICK).await;
         }
@@ -322,16 +329,58 @@ mod tests {
                 (Outcome::Failed, "motivo=tempo".to_string())
             }
         };
-        run_round(&providers, clock, attempt).await;
+        run_round(&providers, clock, attempt, || ()).await;
         assert_eq!(*calls.lock().unwrap(), ["claude", "codex"]);
         // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
         CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
-        run_round(&providers, clock, attempt).await;
+        run_round(&providers, clock, attempt, || ()).await;
         assert_eq!(calls.lock().unwrap().len(), 2);
         CLOCK.fetch_add(1, Ordering::SeqCst);
-        run_round(&providers, clock, attempt).await;
+        run_round(&providers, clock, attempt, || ()).await;
         assert_eq!(calls.lock().unwrap().len(), 4);
         assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
+    }
+
+    /// Um Codex lento não atrasa o aviso do Claude: o resultado do Claude é
+    /// anunciado antes de o Codex começar.
+    #[tokio::test]
+    async fn claude_is_announced_before_a_slow_codex_starts() {
+        let providers = Providers::in_dir(None);
+        let events = Mutex::new(Vec::new());
+        let attempt = |id: &'static str| {
+            let events = &events;
+            async move {
+                events.lock().unwrap().push(format!("tenta {id}"));
+                if id == "codex" {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                }
+                (Outcome::Failed, "motivo=tempo".to_string())
+            }
+        };
+        let done = || {
+            let ready: Vec<&str> = providers
+                .0
+                .iter()
+                .filter_map(|rt| {
+                    let rt = rt.lock().unwrap();
+                    (!rt.machine.is_starting()).then_some(rt.id)
+                })
+                .collect();
+            events
+                .lock()
+                .unwrap()
+                .push(format!("avisa {}", ready.join("+")));
+        };
+        run_round(&providers, clock, attempt, done).await;
+        assert_eq!(
+            *events.lock().unwrap(),
+            [
+                "tenta claude",
+                "avisa claude",
+                "tenta codex",
+                "avisa claude+codex"
+            ]
+        );
     }
 
     #[test]

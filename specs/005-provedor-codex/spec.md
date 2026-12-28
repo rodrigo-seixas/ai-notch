@@ -119,7 +119,7 @@ Ao passar o mouse sobre o notch, o card mostra uma seção por provedor (Claude 
 | `ok` | leitura com sucesso há até 15 min | anel com o percentual | janelas, reinício, "Lido há X" e plano |
 | `stale` | última leitura com mais de 15 min, ou falha depois de uma leitura | anel esmaecido | "Dado de X atrás: não consegui atualizar" |
 | `needsAuth` | o Codex informa que não há login | último percentual esmaecido com "!" ("—" depois do reinício); sem leitura, só "!" | "Lido há X. Entre no Codex para atualizar." ou, sem leitura, "Entre no Codex para ver seu consumo aqui." |
-| `backoff` | o Codex pediu para esperar | último percentual esmaecido ou ícone de espera | "O Codex pediu para esperar. Nova tentativa às HH:MM." |
+| `backoff` | o Codex pediu para esperar | último percentual esmaecido ou, sem leitura, "Codex aguardando" | "O Codex pediu para esperar. Nova tentativa às HH:MM." |
 | `error` | Codex não respondeu, saiu com erro ou respondeu algo ilegível, sem leitura anterior | sem anel | "Não consegui ler o consumo do Codex. Nova tentativa em X min." |
 | `none` | Codex CLI não instalado, ou nenhuma janela informada | sem anel | "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui." ou "O Codex não informou nenhum limite para esta conta." |
 

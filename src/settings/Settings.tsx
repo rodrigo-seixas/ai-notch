@@ -131,6 +131,11 @@ export function Settings({ api }: { api: SettingsApi }) {
 
       <section aria-labelledby="sec-providers">
         <h2 id="sec-providers">Provedores</h2>
+        {view.providers.length === 0 && (
+          <p className="row" role="status">
+            Claude: sem dados
+          </p>
+        )}
         {view.providers.map((s) => (
           <p key={s.provider} className="row" role="status">
             {settingsLine(s, now)}

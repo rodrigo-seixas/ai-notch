@@ -134,10 +134,8 @@ pub fn classify_error(message: &str, has_account: Option<bool>) -> Outcome {
         "401",
         "unauthorized",
         "authentication",
-        "refresh",
+        "refresh token",
         "sign in",
-        "log in",
-        "login",
     ];
     if auth.iter().any(|k| m.contains(k)) {
         return Outcome::AuthFailed;
@@ -278,6 +276,14 @@ mod tests {
         );
         assert_eq!(
             classify_error("Method not found", Some(true)),
+            Outcome::Failed
+        );
+        // Uma URL com "login" ou um "refresh" qualquer não viram login vencido.
+        assert_eq!(
+            classify_error(
+                "error sending request for https://x.invalid/login: refresh failed",
+                Some(true)
+            ),
             Outcome::Failed
         );
     }

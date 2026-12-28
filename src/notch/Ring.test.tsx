@@ -112,7 +112,7 @@ describe("login vencido (v0.3.1)", () => {
     // Sem faixa de cor para um dado que já não vale.
     expect(el.querySelector(".ring--expired")).not.toBeNull();
     expect(el.querySelector(".ring")!.getAttribute("aria-label")).toBe(
-      "Claude, Sessão atual (5 h): sem dado atual, a janela reiniciou",
+      "Sessão atual (5 h): sem dado atual, a janela reiniciou",
     );
   });
 });

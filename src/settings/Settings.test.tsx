@@ -154,6 +154,8 @@ describe("tela de Configurações", () => {
     // Codex abaixo do Claude (spec 005, FR-016).
     const lines = [...el.querySelectorAll("[role=status]")].map((l) => l.textContent);
     expect(lines).toEqual(["Claude: login expirado", "Codex: não instalado"]);
+    const empty = await render(fakeApi().api);
+    expect(empty.textContent).toContain("Claude: sem dados");
   });
 
   it("mostra erro se o Rust não responder", async () => {

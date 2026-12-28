@@ -52,10 +52,7 @@ pub fn from_rpc(rpc: RpcOutcome, now: i64) -> (Outcome, String) {
             };
             (outcome, reason)
         }
-        RpcOutcome::Error { message, account } => {
-            let has_account = account.as_ref().and_then(response::has_account);
-            (response::classify_error(&message, has_account), "rpc")
-        }
+        RpcOutcome::Rejected(outcome) => (outcome, "rpc"),
         RpcOutcome::Failed(reason) => (
             Outcome::Failed,
             match reason {
@@ -116,9 +113,24 @@ mod tests {
             ["Cred", "Read"].concat(),
             ["CODEX", "_HOME"].concat(),
         ];
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/codex");
-        for entry in std::fs::read_dir(dir).unwrap() {
-            let path = entry.unwrap().path();
+        fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    files(&path, out);
+                } else if path.extension().is_some_and(|e| e == "rs") {
+                    out.push(path);
+                }
+            }
+        }
+        let mut all = Vec::new();
+        files(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut all,
+        );
+        // A pasta de login do Codex, escrita como texto.
+        let forbidden = [forbidden.to_vec(), vec![["\".", "codex"].concat()]].concat();
+        for path in all {
             let text = std::fs::read_to_string(&path).unwrap();
             for word in &forbidden {
                 assert!(

@@ -60,8 +60,8 @@
 ## Fase 6: Integração real e polimento
 
 - [x] T017 (manutenção, sem teste próprio) Revisar comentários e `contracts/` com o que foi implementado; registrar decisões novas em research.md
-- [ ] T018 `/security-review` no diff (processo externo e dados de conta na resposta) e corrigir os achados reais (SC-006)
-- [ ] T019 Revisão do subagente `qa-engineer` e ajustes
+- [x] T018 `/security-review` no diff (processo externo e dados de conta na resposta) e corrigir os achados reais (SC-006)
+- [x] T019 Revisão do subagente `qa-engineer` e ajustes
 - [x] T020 (manutenção, sem teste próprio) Próxima versão menor (0.4.0) em `package.json`, `src-tauri/Cargo.toml` e lockfiles; `node scripts/check-version.mjs vX.Y.Z`
 - [ ] T021 PR com o instalador do CI; Rodrigo valida os Cenários A, B, C e E do `quickstart.md` e mede o Cenário D por 3 dias (SC-001, SC-003, SC-004)
 

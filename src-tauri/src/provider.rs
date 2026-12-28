@@ -212,8 +212,8 @@ impl ProviderMachine {
             Outcome::NotInstalled => {
                 // Guarda a leitura: um PATH passageiro não apaga o histórico
                 // (spec 005, data-model.md).
+                // Mantém também a espera de um 429 anterior.
                 self.base = Base::NotInstalled;
-                self.retry_at = None;
             }
             Outcome::AuthFailed => {
                 self.base = Base::NeedsAuth;

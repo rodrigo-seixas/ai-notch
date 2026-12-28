@@ -14,10 +14,16 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{Child, ChildStdin, Command};
 
+use super::response;
+use crate::provider::Outcome;
+
 /// Linha maior que isso é tratada como ilegível (research.md R7).
 const MAX_LINE: usize = 1024 * 1024;
 /// Espera para o Codex sair sozinho depois da resposta.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
+/// Espera pela resposta de `account/read`, para um Codex que não responde
+/// não transformar um login pendente em falha por tempo.
+const ACCOUNT_WAIT: Duration = Duration::from_secs(5);
 
 /// Como abrir o Codex. Em produção, `args` é sempre só `app-server`.
 #[derive(Debug, Clone, PartialEq)]
@@ -43,12 +49,10 @@ pub enum FailReason {
 pub enum RpcOutcome {
     /// `result` de `account/rateLimits/read`.
     Limits(Value),
-    /// Erro JSON-RPC na leitura; `account` é o `result` de `account/read`,
-    /// quando veio. A mensagem fica só em memória.
-    Error {
-        message: String,
-        account: Option<Value>,
-    },
+    /// Erro JSON-RPC na leitura, já classificado (research.md R4). A
+    /// mensagem do Codex e a resposta de `account/read` são descartadas aqui:
+    /// nada disso sai deste módulo.
+    Rejected(Outcome),
     Failed(FailReason),
 }
 
@@ -126,20 +130,18 @@ async fn converse(child: &mut Child, version: &str) -> RpcOutcome {
     if let Some(result) = limits.get("result") {
         return RpcOutcome::Limits(result.clone());
     }
-    let message = limits["error"]["message"]
-        .as_str()
-        .unwrap_or_default()
-        .to_string();
+    let message = limits["error"]["message"].as_str().unwrap_or_default();
     // Só depois de um erro JSON-RPC: há conta? Sem pedir renovação.
     let account_read = json!({"id": 3, "method": "account/read", "params": {}});
-    let account = match send(&mut stdin, &account_read).await {
-        Ok(()) => wait_response(&mut reader, 3)
+    let has_account = match send(&mut stdin, &account_read).await {
+        Ok(()) => tokio::time::timeout(ACCOUNT_WAIT, wait_response(&mut reader, 3))
             .await
             .ok()
-            .and_then(|r| r.get("result").cloned()),
+            .and_then(Result::ok)
+            .and_then(|r| r.get("result").and_then(response::has_account)),
         Err(_) => None,
     };
-    RpcOutcome::Error { message, account }
+    RpcOutcome::Rejected(response::classify_error(message, has_account))
 }
 
 async fn send(stdin: &mut ChildStdin, message: &Value) -> Result<(), FailReason> {
@@ -424,12 +426,10 @@ pub(crate) mod tests {
             &format!("fixture:{}", fixture_path("nao-logado.jsonl").display()),
             Some(&log),
         );
-        let RpcOutcome::Error { message, account } = read_limits(&launch, "1.0.0", LONG).await
-        else {
-            panic!("esperava erro");
-        };
-        assert!(message.contains("authentication required"));
-        assert_eq!(account.unwrap()["account"], Value::Null);
+        assert_eq!(
+            read_limits(&launch, "1.0.0", LONG).await,
+            RpcOutcome::Rejected(Outcome::AuthFailed)
+        );
         let text = std::fs::read_to_string(&log).unwrap();
         assert_eq!(text.matches("account/read\"").count(), 1);
         assert!(

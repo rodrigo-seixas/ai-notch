@@ -16,12 +16,14 @@ interface UsageCardProps {
 
 interface SectionProps {
   snapshot: ProviderSnapshot;
+  /** Mais de uma seção: as barras levam o nome do provedor. */
+  both: boolean;
   now: number;
   warningAt: number;
   criticalAt: number;
 }
 
-function ProviderSection({ snapshot, now, warningAt, criticalAt }: SectionProps) {
+function ProviderSection({ snapshot, both, now, warningAt, criticalAt }: SectionProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   const titleId = `usage-card-${snapshot.provider}`;
   const windows = cardWindows(snapshot);
@@ -46,7 +48,7 @@ function ProviderSection({ snapshot, now, warningAt, criticalAt }: SectionProps)
               <div
                 className={`usage-card__bar usage-card__bar--${w.expired ? "expired" : band(w.percent, warningAt, criticalAt)}`}
                 role="progressbar"
-                aria-label={`${name}, ${w.label}`}
+                aria-label={both ? `${name}, ${w.label}` : w.label}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={w.expired ? undefined : drawPercent(w.percent)}
@@ -80,17 +82,23 @@ export const UsageCard = forwardRef<HTMLElement, UsageCardProps>(function UsageC
   { snapshots, now, warningAt, criticalAt, hidden },
   ref,
 ) {
+  const sections = cardProviders(snapshots);
+  const both = sections.length > 1;
+  const label = both
+    ? "Consumo dos assistentes"
+    : `Consumo do ${PROVIDER_NAMES[sections[0]?.provider ?? "claude"]}`;
   return (
     <section
       ref={ref}
       className={`usage-card${hidden ? " usage-card--measuring" : ""}`}
-      aria-label="Consumo dos assistentes"
+      aria-label={label}
       aria-hidden={hidden}
     >
-      {cardProviders(snapshots).map((s) => (
+      {sections.map((s) => (
         <ProviderSection
           key={s.provider}
           snapshot={s}
+          both={both}
           now={now}
           warningAt={warningAt}
           criticalAt={criticalAt}

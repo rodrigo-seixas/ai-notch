@@ -22,6 +22,10 @@ npm test
 2. Comparar com o que o app do Codex mostra no limite mensal, em 5 momentos diferentes (SC-001).
 3. Nenhuma janela de terminal pisca durante as leituras.
 
+## Cenário A2: sem o Codex, igual à v0.3.1
+
+Com o Codex desinstalado (ou antes de instalar), o notch e o card do Claude ficam como na v0.3.1: sem símbolo no anel e sem seção do Codex no card.
+
 ## Cenário B: card com dois provedores (história 3)
 
 1. Parar o mouse sobre o notch. Esperado: seção "Claude" e seção "Codex", cada uma com janelas, reinício, idade e plano ("Plano Free", janela "Mês").
@@ -32,10 +36,11 @@ npm test
 1. Renomear temporariamente o `codex` do PATH (ou desinstalar). Esperado: sem anel do Codex; card e Configurações dizem "não instalado". Reinstalar e esperar até 5 min: o anel volta sem reabrir o app.
 2. **Atenção**: o login é o mesmo do app de desktop, então `codex logout` desloga os dois. `codex logout`. Esperado: em até 5 min, "!" com o último percentual esmaecido e "Entre no Codex...". `codex login` de novo (e entrar de novo no app de desktop, se ele pedir): volta ao normal na próxima leitura.
 3. Desligar a rede por mais de 15 min. Esperado: anel do Codex esmaecido, "Dado de ... atrás".
+4. Fechar o AI Notch pelo Gerenciador de Tarefas logo depois de abrir (durante a primeira leitura). Esperado: nenhum processo `codex` sobra no Gerenciador de Tarefas (FR-006).
 
 ## Cenário D: login se mantém (SC-003)
 
-Usar por 3 dias sem abrir o terminal e mandar o `codex-tentativas.log` (só horário, tipo e código). Meta: dado atual em pelo menos 95% do tempo com o computador ligado e com rede.
+Usar por 3 dias sem abrir o terminal e mandar o `codex-tentativas.log` (só horário, tipo e motivo). Meta: dado atual em pelo menos 95% do tempo com o computador ligado e com rede. O mesmo log confere o SC-005: nenhuma linha com menos de 5 min da anterior.
 
 ## Cenário E: memória (SC-004)
 

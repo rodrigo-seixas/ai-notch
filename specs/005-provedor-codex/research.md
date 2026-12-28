@@ -30,12 +30,12 @@ Os fatos do provedor estão em [`docs/pesquisa-provedor-codex.md`](../../docs/pe
 | `rateLimits` com pelo menos uma janela | `Read` | `ok` |
 | `rateLimits` sem `primary` nem `secondary` | `NothingMeasured` | `none` |
 | erro JSON-RPC na leitura e `account/read` com `account: null` | `AuthFailed` | `needsAuth` |
-| erro JSON-RPC com conta presente e mensagem com "401", "unauthorized", "authentication", "refresh" ou "sign in" (login vencido ou revogado) | `AuthFailed` | `needsAuth` |
+| erro JSON-RPC com conta presente e mensagem com "401", "unauthorized", "authentication", "refresh token" ou "sign in" (login vencido ou revogado) | `AuthFailed` | `needsAuth` |
 | erro JSON-RPC com conta presente e "429" ou "too many requests" na mensagem | `RateLimited(None)` | `backoff` (15 min) |
 | outro erro JSON-RPC (rede, servidor, `-32601` de Codex antigo), processo que sai antes, saída sem nenhuma resposta válida, 20 s sem resposta | `Failed` | `error` ou `stale` |
 | Codex CLI não encontrado | `NotInstalled` (novo) | `none` (`notInstalled`) |
 
-A ordem importa: primeiro a conta (`account/read`), depois as palavras de login, e só então o "429". A mensagem medida sem login, "codex account authentication required to read rate limits", contém "rate limits"; por isso o trecho "rate limit" sozinho não é usado. O `account/read` só é enviado depois de um erro JSON-RPC, nunca depois de tempo limite ou saída ilegível. No log, `Failed` guarda só um motivo curto e fixo (`tempo`, `saiu`, `ilegivel`, `rpc`), nunca a mensagem do Codex.
+A ordem importa: primeiro a conta (`account/read`), depois as palavras de login, e só então o "429". A mensagem medida sem login, "codex account authentication required to read rate limits", contém "rate limits"; por isso o trecho "rate limit" sozinho não é usado. O `account/read` só é enviado depois de um erro JSON-RPC, nunca depois de tempo limite ou saída ilegível. No log, cada tentativa guarda só um motivo curto e fixo (`-`, `abrir`, `tempo`, `saiu`, `ilegivel`, `formato`, `rpc`), nunca a mensagem do Codex. A mensagem e a resposta de `account/read` são classificadas e descartadas dentro de `codex/rpc.rs`. O `account/read` espera no máximo 5 s; sem resposta, o erro é classificado só pela mensagem.
 
 `rateLimitReachedType` (o usuário estourou a cota) não é erro de leitura: a janela vem com 100%, e o anel mostra isso.
 
@@ -61,6 +61,8 @@ O reconhecimento de "429" e de login vencido pela mensagem é uma hipótese: o p
 ## R7. Processo escondido e seguro
 
 - Aberto com `CREATE_NO_WINDOW`, sem herdar console, e com a saída de erro em `Stdio::null()` (pode ter dados da conta, e um pipe que ninguém lê trava o processo).
+- **Tempo total**: 20 s de leitura e até 2 s para o Codex sair sozinho antes de ser encerrado (no máximo 22 s por tentativa).
+- **Riscos aceitos**: o processo entra no job logo depois de aberto; um filho criado nesse instante escaparia (o `codex.cmd` leva milissegundos para abrir o Node). Se o Windows recusar o job, a leitura segue só com o encerramento direto do processo.
 - **Encerramento garantido**: o processo entra num Job Object do Windows com `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`. Fechar o job (tempo limite, fim da leitura ou o AI Notch saindo de qualquer jeito, até pelo Gerenciador de Tarefas) encerra o Codex e os filhos dele, incluindo o `node` do caminho pelo `codex.cmd`. Usa o `windows-sys` que já está no projeto, com os recursos `Win32_System_JobObjects` e `Win32_System_Threading`. `kill_on_drop` fica como reforço fora do Windows (testes). Argumentos fixos: só `app-server`. Ambiente herdado do usuário, para respeitar `CODEX_HOME`.
 - Linha da saída padrão com mais de 1 MB é tratada como ilegível. Nenhuma linha vai para o log.
 - O tipo que lê `account/read` só tem `account` (presente ou nulo) e `requiresOpenaiAuth`; e-mail, `userId` e `workspaceRouting` não são lidos.
@@ -68,8 +70,8 @@ O reconhecimento de "429" e de login vencido pela mensagem é uma hipótese: o p
 
 ## R8. Dois provedores no notch e no card
 
-- **Notch**: Claude primeiro, como na spec 003 (inclusive "Sem dados" e "Claude não conectado"). O Codex só aparece quando tem algo a mostrar (`ok`, `stale`, `backoff`, `needsAuth`); em `none` ou `error` sem leitura não ocupa espaço. Assim, sem Codex o notch fica igual ao de hoje.
-- **Símbolo**: o símbolo do provedor fica no centro do anel, desenhado com a cor do texto do tema: um balão de conversa para o Claude e chaves `{ }` para o Codex. São símbolos genéricos, sem logotipo, com `aria-hidden`; o nome do provedor vai no `aria-label` do anel e do "!" ("Login do Codex necessário").
+- **Notch**: Claude primeiro, como na spec 003 (inclusive "Sem dados" e "Claude não conectado"). O Codex só aparece quando tem algo a mostrar (`ok`, `stale`, `backoff`, `needsAuth`); em `none` ou `error` sem leitura não ocupa espaço. Sem leitura, `backoff` mostra o texto "Codex aguardando" e `needsAuth` mostra "!" com "Codex". Um resultado do Claude é anunciado assim que fica pronto, sem esperar o Codex.
+- **Símbolo**: só quando os dois provedores aparecem, o símbolo do provedor fica no centro do anel e o nome dele entra no rótulo acessível (sem o Codex, o notch e o card ficam iguais aos da v0.3.1). O símbolo desenhado com a cor do texto do tema: um balão de conversa para o Claude e chaves `{ }` para o Codex. São símbolos genéricos, sem logotipo, com `aria-hidden`; o nome do provedor vai no `aria-label` do anel e do "!" ("Login do Codex necessário").
 - **Princípio VII**: o símbolo é do provedor, não do tema, como o logotipo de um app. A cor e o tamanho vêm do tema. Registrado como exceção no plano; a spec 004 pode deixar o tema trocar o símbolo.
 - **Card**: uma seção por provedor, com título real (`h2`), `aria-labelledby` na seção e o nome do provedor no `aria-label` de cada barra ("Codex, Mês"). A medição de altura e o crescimento da janela continuam como na spec 003 (R11).
 - **Configurações**: uma linha por provedor; antes da primeira leitura, "Codex: lendo..." .
@@ -85,6 +87,9 @@ O reconhecimento de "429" e de login vencido pela mensagem é uma hipótese: o p
 - **Caminho confirmado no Windows (T001)**: `%APPDATA%\npm\codex.ps1` (com `codex.cmd` ao lado), codex-cli 0.180.0. O executável nativo fica em `node_modules\@openai\codex\node_modules\@openai\codex-win32-x64\vendor\x86_64-pc-windows-msvc\bin\codex.exe`; o app vai direto a ele, com as mesmas variáveis que o `codex.cmd` passaria (`CODEX_MANAGED_BY_NPM`, `CODEX_MANAGED_PACKAGE_ROOT`).
 - **Arquivo de estado e log**: mesmos nomes da spec 003 para o Claude (`claude.json`, `claude-tentativas.log`); o Codex ganha `codex.json` e `codex-tentativas.log`, com linhas como `1767000000000 ok motivo=-` ou `... falha motivo=tempo`.
 - **Antes da primeira leitura**: o retrato vem com `status: none` e `noneReason: null`. O notch mostra o nome do app só quando nenhum provedor tem algo a mostrar.
+
+- **Revisão de QA do código (27/12/2026)**: dois bloqueadores corrigidos. O aviso do Claude esperava o Codex terminar (agora sai logo depois de cada provedor, com teste), e o anel e o card do Claude mudavam mesmo sem Codex (agora só mudam com os dois). Também: palavras de login mais estritas, `account/read` com espera de 5 s, dados da conta descartados dentro do `rpc`, PATH do registro com nova tentativa quando o texto expandido cresce, `NotInstalled` mantém a espera de um 429 e o teste de FR-002 varre todo o código.
+- **Revisão de segurança (27/12/2026)**: nenhum achado com confiança alta.
 
 ## R10. Revisão de QA (27/12/2026)
 

@@ -25,10 +25,12 @@ interface ProviderPartProps {
   snapshot: ProviderSnapshot;
   warningAt: number;
   criticalAt: number;
+  /** Os dois provedores aparecem: anel com símbolo e nome do provedor. */
+  both: boolean;
 }
 
 /// Anel (ou texto curto) de um provedor.
-function ProviderPart({ snapshot, warningAt, criticalAt }: ProviderPartProps) {
+function ProviderPart({ snapshot, warningAt, criticalAt, both }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   const alert = snapshot.status === "needsAuth" && (
     <span
@@ -50,9 +52,9 @@ function ProviderPart({ snapshot, warningAt, criticalAt }: ProviderPartProps) {
           warningAt={warningAt}
           criticalAt={criticalAt}
           dimmed={isDimmed(snapshot)}
-          label={`${name}, ${snapshot.ring.label}`}
+          label={both ? `${name}, ${snapshot.ring.label}` : snapshot.ring.label}
           expired={snapshot.ring.expired}
-          provider={snapshot.provider}
+          provider={both ? snapshot.provider : undefined}
         />
       </>
     );
@@ -67,18 +69,22 @@ function ProviderPart({ snapshot, warningAt, criticalAt }: ProviderPartProps) {
 
 // Arrastar e redimensionar ficam no App, que conhece a margem (pointer.ts).
 // O Claude segue a spec 003; o Codex só aparece quando tem algo a mostrar
-// (spec 005, FR-014). Sem nada para mostrar, o nome do app.
+// (spec 005, FR-014). Só com os dois os anéis ganham símbolo e nome; sem o
+// Codex, o notch fica igual ao da v0.3.1. Sem nada para mostrar, o nome do app.
 export function Notch({ snapshots = [], warningAt = 70, criticalAt = 90 }: NotchProps) {
   const claude = find(snapshots, "claude");
   const codex = find(snapshots, "codex");
   const showCodex = codexInNotch(codex);
+  const both = claude !== null && showCodex;
   return (
     <main className="notch">
       <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
       {!claude && !showCodex && <span>AI Notch</span>}
-      {claude && <ProviderPart snapshot={claude} warningAt={warningAt} criticalAt={criticalAt} />}
+      {claude && (
+        <ProviderPart snapshot={claude} warningAt={warningAt} criticalAt={criticalAt} both={both} />
+      )}
       {codex && showCodex && (
-        <ProviderPart snapshot={codex} warningAt={warningAt} criticalAt={criticalAt} />
+        <ProviderPart snapshot={codex} warningAt={warningAt} criticalAt={criticalAt} both={both} />
       )}
     </main>
   );

@@ -101,7 +101,7 @@ mod registry {
     use std::ffi::OsString;
     use std::os::windows::ffi::{OsStrExt, OsStringExt};
 
-    use windows_sys::Win32::Foundation::ERROR_SUCCESS;
+    use windows_sys::Win32::Foundation::{ERROR_MORE_DATA, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
         HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW,
     };
@@ -132,21 +132,30 @@ mod registry {
             if status != ERROR_SUCCESS || size == 0 {
                 return None;
             }
-            let mut buf = vec![0u16; (size as usize).div_ceil(2)];
-            let status = RegGetValueW(
-                root,
-                key.as_ptr(),
-                name.as_ptr(),
-                RRF_RT_REG_SZ,
-                std::ptr::null_mut(),
-                buf.as_mut_ptr().cast(),
-                &mut size,
-            );
-            if status != ERROR_SUCCESS {
-                return None;
+            // O texto expandido pode ser maior que o tamanho pedido antes:
+            // tenta de novo com o tamanho novo.
+            for _ in 0..3 {
+                let mut buf = vec![0u16; (size as usize).div_ceil(2) + 1];
+                size = (buf.len() * 2) as u32;
+                let status = RegGetValueW(
+                    root,
+                    key.as_ptr(),
+                    name.as_ptr(),
+                    RRF_RT_REG_SZ,
+                    std::ptr::null_mut(),
+                    buf.as_mut_ptr().cast(),
+                    &mut size,
+                );
+                if status == ERROR_MORE_DATA {
+                    continue;
+                }
+                if status != ERROR_SUCCESS {
+                    return None;
+                }
+                let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
+                return Some(OsString::from_wide(&buf[..len]));
             }
-            let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-            Some(OsString::from_wide(&buf[..len]))
+            None
         }
     }
 

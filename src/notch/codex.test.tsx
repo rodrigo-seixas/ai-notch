@@ -57,12 +57,24 @@ describe("segundo anel (história 1)", () => {
     }
   });
 
-  it("sem Codex, o notch do Claude fica igual ao da spec 003", () => {
+  it("sem Codex, o notch do Claude fica igual ao da v0.3.1", () => {
     const only = render(<Notch snapshots={[okSnapshot]} />);
+    // Como na v0.3.1: sem símbolo no anel e rótulo sem o nome do provedor.
+    expect(only.querySelector(".ring__glyph")).toBeNull();
+    expect(only.querySelector(".ring")!.getAttribute("aria-label")).toBe(
+      "Sessão atual (5 h): 37% usado",
+    );
     const withCodexMissing = render(
       <Notch snapshots={[okSnapshot, codex({ status: "none", noneReason: "notInstalled", ring: null })]} />,
     );
     expect(withCodexMissing.innerHTML).toBe(only.innerHTML);
+  });
+
+  it("Codex a 75% usa a faixa de atenção do tema", () => {
+    const el = render(
+      <Notch snapshots={[okSnapshot, codex({ ring: { label: "Mês", percent: 75, expired: false } })]} />,
+    );
+    expect(el.querySelectorAll(".ring")[1].classList.contains("ring--warning")).toBe(true);
   });
 
   it("só o Codex lido: mostra o anel dele, sem o nome do app", () => {
@@ -107,6 +119,21 @@ describe("card com Claude e Codex (história 3)", () => {
     expect(codexBar.getAttribute("aria-label")).toBe("Codex, Mês");
     expect(sections[1].textContent).toContain("51%");
     expect(sections[1].textContent).toContain("Plano Free");
+  });
+
+  it("Claude com erro não esconde o Codex no card", () => {
+    const el = card([{ ...okSnapshot, status: "error", ring: null, windows: [] }, codexSnapshot]);
+    const sections = el.querySelectorAll(".usage-card__provider");
+    expect(sections[0].textContent).toContain("Não consegui ler o consumo do Claude");
+    expect(sections[1].textContent).toContain("51%");
+  });
+
+  it("só o Claude: card igual ao da v0.3.1 (sem nome nas barras)", () => {
+    const el = card([okSnapshot]);
+    expect(el.querySelector(".usage-card")!.getAttribute("aria-label")).toBe("Consumo do Claude");
+    expect(el.querySelector("[role=progressbar]")!.getAttribute("aria-label")).toBe(
+      "Sessão atual (5 h)",
+    );
   });
 
   it("Codex não instalado vira uma linha, sem janelas", () => {
