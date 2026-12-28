@@ -55,6 +55,59 @@ body,
   padding: var(--notch-card-padding);
 }
 
+/* Gota (spec 006, história 3; research.md R3): o desenho é um SVG atrás do
+   conteúdo, com o fundo, a borda e a sombra do tema. O conteúdo fica no
+   corpo, entre os ombros. */
+.notch--drop {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 var(--notch-drop-shoulder);
+}
+
+.notch__drop {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  filter: var(--notch-drop-shadow);
+  /* Sem sombra do lado da tela (research.md R3): o recorte vem depois do
+     filtro e corta só o que passa da borda. */
+  clip-path: inset(0 -100vw -100vw -100vw);
+  pointer-events: none;
+}
+
+.notch-frame--bottom .notch__drop {
+  clip-path: inset(-100vw -100vw 0 -100vw);
+}
+
+.notch__drop-fill {
+  fill: var(--notch-bg);
+}
+
+.notch__drop-stroke {
+  fill: none;
+  stroke: var(--notch-border-color);
+  stroke-width: var(--notch-border-width);
+}
+
+/* O desenho fica atrás do conteúdo. As partes de cada IA usam
+   `display: contents` (não geram caixa), então `position` nelas não adianta:
+   o SVG vai para baixo de tudo dentro do contexto da própria Gota. */
+.notch--drop {
+  isolation: isolate;
+}
+
+.notch__drop {
+  z-index: -1;
+}
+
+.notch__more {
+  color: var(--notch-fg);
+  white-space: nowrap;
+}
+
 .notch__row {
   display: flex;
   align-items: center;

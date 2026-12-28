@@ -37,7 +37,7 @@ Nada a preparar: sem dependência nova (plan.md).
 - [x] T008 [US2] `src/notch/Notch.tsx`, `notch.css`, `themeToCss.ts` e `src/App.tsx`: classe `notch-frame--shape-*`, variáveis do Cartão ([theme-shapes.md](./contracts/theme-shapes.md)), desenho a partir de `NotchState.rows`, card de detalhes aberto pela linha sob o mouse. Testes em `src/App.test.tsx` e `src/notch/themeToCss.test.ts`, inclusive: chega um estado com outra forma com o card aberto, `cardOpen` zera, e o card reabre na passada seguinte do mouse
 - [x] T009 [US4] Região arredondada com o notch visível em `src-tauri/src/placement.rs` e `src-tauri/src/window_region.rs` (research.md R2): `RegionShape::RoundRect` para Pílula e Cartão, ampliada pela margem, guardando o diâmetro `2 × (r + m) × escala`; o card aberto continua com a janela inteira; o escondido continua com o traço; com o card fechado e o notch visível, `region_for` nunca devolve `None`, também no topo; `sync_region` depois de cada `set_size`. Testes: região de cada forma em 100%, 125%, 150% e 200%; um ponto a mais de `margin` do canto transparente fica fora; conferir a chamada Win32 com `cargo check --target x86_64-pc-windows-msvc`
 - [x] T010 [US1] Subir a versão para 0.8.0 e rodar todas as checagens (`cargo fmt --check`, `clippy`, `cargo test`, `npm test`, `tsc`, `npm run build`, `npm run test:node`, `check-version v0.8.0`)
-- [ ] T011 [US1] Validação do Rodrigo no Windows: Cenário A e medição
+- [x] T011 [US1] Validação do Rodrigo no Windows: Cenário A e medição. *Validado pelo Rodrigo em 28/12/2026: todos os passos ok.*
 
 **Notas da implementação (28/12/2026)**:
 - A lista de formas das Configurações mostra só Pílula e Cartão no PR 1. A Gota entra no PR 2, com o desenho pronto. Um tema que já peça `drop` funciona no Rust (tamanho e borda), mas é desenhado como um retângulo até o PR 2.
@@ -50,7 +50,7 @@ Nada a preparar: sem dependência nova (plan.md).
 - O reinício nas linhas do Cartão usa a cor do texto do notch, que já tem o contraste conferido.
 - A região passou a valer com o notch visível também no topo. A sobra transparente em volta da forma não segura cliques, exceto a faixa da margem.
 
-**Checkpoint**: PR 1 mesclado depois do Cenário A.
+**Checkpoint**: PR 1 mesclado em 28/12/2026 (PR 25), depois do Cenário A.
 
 ---
 
@@ -60,12 +60,14 @@ Nada a preparar: sem dependência nova (plan.md).
 
 **Teste independente**: Cenário B do [quickstart](./quickstart.md).
 
-- [ ] T012 [P] [US3] Tabela comum `tests/fixtures/shape-drop-cases.json` (research.md R3): largura na borda, largura do corpo, altura, raio de baixo e ponto mais baixo, para 1 e 2 IAs, no topo e na base, nas escalas 1, 1,25, 1,5 e 2, com os padrões e os casos-limite `f = 0` e `w = 2(h − f)`
-- [ ] T013 [US3] `src/notch/shapePath.ts` (novo) com o caminho SVG da Gota, e `src/notch/DropShape.tsx` (novo) atrás do conteúdo, sem borda nem sombra no lado da tela; testes em `src/notch/shapePath.test.ts` contra a tabela de T012
-- [ ] T014 [US3] Gota com 3 ou mais IAs em `src/notch/Notch.tsx`: a de maior percentual entre as que têm anel, mais "+N" com `aria-label` (research.md R5); testes em `src/notch/Notch.test.tsx` com 0 a 4 IAs ("AI Notch" cabendo na largura de 1 IA), inclusive a maior sem anel; o "+N" com contraste de pelo menos 4,5:1 no tema padrão
-- [ ] T015 [US3] Polígono da Gota em `src-tauri/src/placement.rs` e `window_region.rs` (`RegionShape::Polygon`, research.md R2), conferido contra a tabela de T012; contorno ampliado com `raio + m` nas curvas convexas e `max(f − m, 0)` nos ombros, e o lado da tela até a borda da janela; testes: um ponto a mais de `margin` ao lado da ponta fica fora, nos casos `f > m` e `f ≤ m`
-- [ ] T016 [US4] Testes da história 4 em `src/App.test.tsx`: as três formas no modo escondido (o traço continua centrado), com os quatro efeitos e com o card aberto; trocar de forma no modo escondido mantém o notch escondido
-- [ ] T017 [US3] Subir a versão para 0.8.1 e rodar todas as checagens de T010 com `v0.8.1`
+- [x] T012 [P] [US3] Tabela comum `tests/fixtures/shape-drop-cases.json` (research.md R3): largura na borda, largura do corpo, altura, raio de baixo e ponto mais baixo, para 1 e 2 IAs, no topo e na base, nas escalas 1, 1,25, 1,5 e 2, com os padrões e os casos-limite `f = 0` e `w = 2(h − f)`
+- [x] T013 [US3] `src/notch/shapePath.ts` (novo) com o caminho SVG da Gota, e `src/notch/DropShape.tsx` (novo) atrás do conteúdo, sem borda nem sombra no lado da tela; testes em `src/notch/shapePath.test.ts` contra a tabela de T012
+- [x] T014 [US3] Gota com 3 ou mais IAs em `src/notch/Notch.tsx`: a de maior percentual entre as que têm anel, mais "+N" com `aria-label` (research.md R5); testes em `src/notch/Notch.test.tsx` com 0 a 4 IAs ("AI Notch" cabendo na largura de 1 IA), inclusive a maior sem anel; o "+N" com contraste de pelo menos 4,5:1 no tema padrão
+  - Revisão de QA (28/12/2026): o "+N" desenhado, o `aria-label` e a cor do texto do tema (o par texto/fundo já passa pela conferência de contraste do tema, FR-017) ficam testados com IAs sintéticas. O cenário 5 da história 3 (o card mostra todas as IAs a partir do "+N") fica para a spec da 3ª IA: hoje só existem Claude e Codex e o caso não acontece. A largura de "AI Notch" vai para o Cenário B.
+  - Também pendente para quando o tema tiver ombro maior que a margem: a alça de redimensionar da Gota abaixo do ombro (no tema padrão, ombro = margem).
+- [x] T015 [US3] Polígono da Gota em `src-tauri/src/placement.rs` e `window_region.rs` (`RegionShape::Polygon`, research.md R2), conferido contra a tabela de T012; contorno ampliado com `raio + m` nas curvas convexas e `max(f − m, 0)` nos ombros, e o lado da tela até a borda da janela; testes: um ponto a mais de `margin` ao lado da ponta fica fora, nos casos `f > m` e `f ≤ m`
+- [x] T016 [US4] Testes da história 4 em `src/App.test.tsx`: as três formas no modo escondido (o traço continua centrado), com os quatro efeitos e com o card aberto; trocar de forma no modo escondido mantém o notch escondido
+- [x] T017 [US3] Subir a versão para 0.8.1 e rodar todas as checagens de T010 com `v0.8.1`
 - [ ] T018 [US3] Validação do Rodrigo no Windows: Cenário B e medição
 
 **Checkpoint**: PR 2 mesclado depois do Cenário B.
@@ -84,7 +86,7 @@ O número de IAs passou a ser contado pelo Rust (R4) em vez de vir de um comando
 
 ## Fase 5: Acabamento
 
-- [ ] T019 Documentar `shape` e `shapes` em `specs/002-notch-base/contracts/theme-format.md` (link para [theme-shapes.md](./contracts/theme-shapes.md)) e marcar a primeira leva de P08 como entregue em `docs/personalizacao.md`
+- [x] T019 Documentar `shape` e `shapes` em `specs/002-notch-base/contracts/theme-format.md` (link para [theme-shapes.md](./contracts/theme-shapes.md)) e marcar a primeira leva de P08 como entregue em `docs/personalizacao.md`
 
 ## Dependências e paralelismo
 

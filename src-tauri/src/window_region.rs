@@ -26,7 +26,10 @@ pub fn set_hotkey_handler(handler: impl Fn() + Send + Sync + 'static) {
 /// fica inteiro, como no modo sempre visível.
 #[cfg(windows)]
 pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
-    use windows_sys::Win32::Graphics::Gdi::{CreateRectRgn, CreateRoundRectRgn, SetWindowRgn};
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        CreatePolygonRgn, CreateRectRgn, CreateRoundRectRgn, SetWindowRgn, WINDING,
+    };
 
     let Ok(hwnd) = window.hwnd() else {
         return;
@@ -37,7 +40,7 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
     // SAFETY: `hwnd` é a janela viva do notch. Depois de `SetWindowRgn`
     // aceitar a região, ela passa a ser do sistema: não chamar `DeleteObject`.
     unsafe {
-        let handle = match region {
+        let handle = match &region {
             Some(Region::Rect(r)) => CreateRectRgn(r.x, r.y, r.x + r.width, r.y + r.height),
             // Somar 1: diferente do `CreateRectRgn`, o canto de baixo e o da
             // direita do retângulo arredondado ficam de fora da região.
@@ -46,9 +49,13 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
                 r.y,
                 r.x + r.width + 1,
                 r.y + r.height + 1,
-                diameter,
-                diameter,
+                *diameter,
+                *diameter,
             ),
+            Some(Region::Polygon(points)) => {
+                let points: Vec<POINT> = points.iter().map(|&(x, y)| POINT { x, y }).collect();
+                CreatePolygonRgn(points.as_ptr(), points.len() as i32, WINDING)
+            }
             None => std::ptr::null_mut(),
         };
         if region.is_some() && handle.is_null() {

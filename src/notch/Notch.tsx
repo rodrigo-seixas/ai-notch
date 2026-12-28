@@ -3,8 +3,9 @@ import icon from "../../src-tauri/icons/32x32.png";
 import { PROVIDER_NAMES, find } from "./provider";
 import type { ProviderId, ProviderSnapshot } from "./provider";
 import { CardRows } from "./CardRows";
+import { DropShape } from "./DropShape";
 import { Ring } from "./Ring";
-import type { Shape } from "./types";
+import type { Edge, Shape } from "./types";
 import { codexInNotch, notchText } from "./usageText";
 import "./notch.css";
 
@@ -16,6 +17,24 @@ interface NotchProps {
   shape?: Shape;
   /** "Agora" injetado, para o reinício das linhas do Cartão. */
   now?: number;
+  /** Medidas da Gota, em px lógicos já na escala. */
+  drop?: { width: number; height: number; shoulder: number; edge: Edge };
+}
+
+/// O que a Gota mostra (spec 006, FR-005): até 2 IAs, os anéis; com 3 ou
+/// mais, a IA de maior uso entre as que têm anel e "+N" para as outras.
+export function dropContent(
+  snapshots: ProviderSnapshot[],
+  ids: ProviderId[],
+): { shown: ProviderId[]; more: number } {
+  if (ids.length <= 2) return { shown: ids, more: 0 };
+  let best: ProviderSnapshot | null = null;
+  for (const id of ids) {
+    const s = snapshots.find((x) => x.provider === id);
+    if (s?.ring && (!best?.ring || s.ring.percent > best.ring.percent)) best = s;
+  }
+  const first = best ? best.provider : ids[0];
+  return { shown: [first], more: ids.length - 1 };
 }
 
 // Login vencido também esmaece: é a última leitura, não a atual (v0.3.1).
@@ -85,13 +104,62 @@ export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
   return out;
 }
 
+interface DropContentProps {
+  snapshots: ProviderSnapshot[];
+  /** IAs no notch, na ordem; separado para dar para testar com 3 ou mais. */
+  ids: ProviderId[];
+  warningAt: number;
+  criticalAt: number;
+  drop?: NotchProps["drop"];
+}
+
+/// Conteúdo da Gota (spec 006, história 3).
+export function DropContent({ snapshots, ids, warningAt, criticalAt, drop }: DropContentProps) {
+  const { shown, more } = dropContent(snapshots, ids);
+  const both = shown.length + more > 1;
+  return (
+    <main className="notch notch--drop">
+      {drop && <DropShape {...drop} />}
+      {ids.length === 0 && <span className="notch__drop-name">AI Notch</span>}
+      {shown.map((id) => (
+        <span key={id} className="notch__provider" data-provider={id}>
+          <ProviderPart
+            snapshot={snapshots.find((x) => x.provider === id)!}
+            warningAt={warningAt}
+            criticalAt={criticalAt}
+            both={both}
+          />
+        </span>
+      ))}
+      {more > 0 && (
+        // role="img": um nome num <span> genérico é ignorado pelo leitor de tela.
+        <span className="notch__more" role="img" aria-label={`e mais ${more} IAs no card`}>
+          +{more}
+        </span>
+      )}
+    </main>
+  );
+}
+
 export function Notch({
   snapshots = [],
   warningAt = 70,
   criticalAt = 90,
   shape = "pill",
   now = Date.now(),
+  drop,
 }: NotchProps) {
+  if (shape === "drop") {
+    return (
+      <DropContent
+        snapshots={snapshots}
+        ids={notchProviders(snapshots)}
+        warningAt={warningAt}
+        criticalAt={criticalAt}
+        drop={drop}
+      />
+    );
+  }
   if (shape === "card") {
     return (
       <main className="notch notch--card">

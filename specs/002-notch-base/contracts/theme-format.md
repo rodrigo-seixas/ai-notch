@@ -25,6 +25,10 @@ Os valores acima são proposta para o visual inicial; mudá-los é só editar es
 
 **Mudança na v0.5.1 (28/12/2026)**: a pedido do Rodrigo, o 120% de antes virou o 100% novo. O tema padrão ficou 20% maior em tudo o que é medida (pílula 240×43,2, raio 21,6, fonte 15,6, `usage.ringWidth` 3,6, `usage.card.width` 336, `usage.card.cornerRadius` 14,4). As preferências salvas passam da versão 1 para a 2: com o tema padrão, a escala é dividida por 1,2, para o notch continuar do mesmo tamanho na tela de quem já usava.
 
+## Campo `shape` e seção `shapes` (spec 006)
+
+Opcionais. `shape` é `pill` (padrão), `card` ou `drop`; um valor desconhecido invalida o tema. A seção `shapes` traz as medidas do Cartão e da Gota. Campos, faixas, padrões e regras entre campos em [specs/006-formas-notch/contracts/theme-shapes.md](../../006-formas-notch/contracts/theme-shapes.md).
+
 ## Seção `visibility` (spec 004)
 
 Opcional; traço, tempos e efeito do modo escondido. Campos, faixas e padrões em [specs/004-visibilidade-notch/contracts/theme-visibility.md](../../004-visibilidade-notch/contracts/theme-visibility.md). O `opacity` do tema passa a ser o padrão da opacidade em repouso, arredondado a 10% e limitado a 30%–100%.

@@ -1,0 +1,383 @@
+{
+ "_comment": "Medidas da Gota (spec 006, research.md R3). Conferidas pelo Rust (placement::shape_layout e drop_geometry) e pelo frontend (shapePath.ts). Medidas em px lógicos, já na escala.",
+ "cases": [
+  {
+   "name": "padrão, 1 IA(s), 1x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 116,
+    "height": 40,
+    "shoulder": 10,
+    "bodyWidth": 96,
+    "radius": 30,
+    "tipY": 40
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 1x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 116,
+    "height": 40,
+    "shoulder": 10,
+    "bodyWidth": 96,
+    "radius": 30,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 1.25x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1.25,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 145,
+    "height": 50,
+    "shoulder": 12.5,
+    "bodyWidth": 120.0,
+    "radius": 37.5,
+    "tipY": 50
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 1.25x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1.25,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 145,
+    "height": 50,
+    "shoulder": 12.5,
+    "bodyWidth": 120.0,
+    "radius": 37.5,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 1.5x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1.5,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 174,
+    "height": 60,
+    "shoulder": 15.0,
+    "bodyWidth": 144.0,
+    "radius": 45.0,
+    "tipY": 60
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 1.5x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1.5,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 174,
+    "height": 60,
+    "shoulder": 15.0,
+    "bodyWidth": 144.0,
+    "radius": 45.0,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 2x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 2,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 232,
+    "height": 80,
+    "shoulder": 20,
+    "bodyWidth": 192,
+    "radius": 60,
+    "tipY": 80
+   }
+  },
+  {
+   "name": "padrão, 1 IA(s), 2x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 2,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 232,
+    "height": 80,
+    "shoulder": 20,
+    "bodyWidth": 192,
+    "radius": 60,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 172,
+    "height": 40,
+    "shoulder": 10,
+    "bodyWidth": 152,
+    "radius": 30,
+    "tipY": 40
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 172,
+    "height": 40,
+    "shoulder": 10,
+    "bodyWidth": 152,
+    "radius": 30,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1.25x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1.25,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 215,
+    "height": 50,
+    "shoulder": 12.5,
+    "bodyWidth": 190.0,
+    "radius": 37.5,
+    "tipY": 50
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1.25x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1.25,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 215,
+    "height": 50,
+    "shoulder": 12.5,
+    "bodyWidth": 190.0,
+    "radius": 37.5,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1.5x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1.5,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 258,
+    "height": 60,
+    "shoulder": 15.0,
+    "bodyWidth": 228.0,
+    "radius": 45.0,
+    "tipY": 60
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 1.5x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 1.5,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 258,
+    "height": 60,
+    "shoulder": 15.0,
+    "bodyWidth": 228.0,
+    "radius": 45.0,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 2x, top",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 2,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 344,
+    "height": 80,
+    "shoulder": 20,
+    "bodyWidth": 304,
+    "radius": 60,
+    "tipY": 80
+   }
+  },
+  {
+   "name": "padrão, 2 IA(s), 2x, bottom",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 15.6,
+   "rows": 2,
+   "scale": 2,
+   "edge": "bottom",
+   "expected": {
+    "edgeWidth": 344,
+    "height": 80,
+    "shoulder": 20,
+    "bodyWidth": 304,
+    "radius": 60,
+    "tipY": 0
+   }
+  },
+  {
+   "name": "sem ombro",
+   "drop": {
+    "width": 96,
+    "widthTwo": 152,
+    "height": 40,
+    "shoulderRadius": 0
+   },
+   "fontSize": 15.6,
+   "rows": 1,
+   "scale": 1,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 96,
+    "height": 40,
+    "shoulder": 0,
+    "bodyWidth": 96,
+    "radius": 40,
+    "tipY": 40
+   }
+  },
+  {
+   "name": "corpo = 2(h − f): fundo em semicírculo",
+   "drop": {
+    "width": 60,
+    "widthTwo": 100,
+    "height": 40,
+    "shoulderRadius": 10
+   },
+   "fontSize": 12,
+   "rows": 1,
+   "scale": 1.5,
+   "edge": "top",
+   "expected": {
+    "edgeWidth": 120,
+    "height": 60,
+    "shoulder": 15.0,
+    "bodyWidth": 90.0,
+    "radius": 45.0,
+    "tipY": 60
+   }
+  }
+ ]
+}

@@ -19,7 +19,7 @@
 | `--notch-card-padding` | `shapes.card.padding × escala` |
 | `--notch-card-radius` | `shapes.card.cornerRadius × escala` |
 
-A Gota não usa variável de medida: o caminho do SVG já sai em px (`shapePath.ts`).
+A Gota não usa variável para o desenho: o caminho do SVG já sai em px (`shapePath.ts`). Ela usa duas variáveis de CSS: `--notch-drop-shoulder` (o raio dos ombros na escala, para afastar o conteúdo dos ombros) e `--notch-drop-shadow` (a sombra do tema como `drop-shadow(...)`, porque o SVG não tem `box-shadow`).
 
 ## Classes
 

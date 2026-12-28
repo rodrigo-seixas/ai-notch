@@ -82,6 +82,9 @@ export function themeToCss(
     "--notch-card-row-height": px(Math.round(theme.shapes.card.rowHeight * scale)),
     "--notch-card-padding": px(Math.round(theme.shapes.card.padding * scale)),
     "--notch-card-radius": px(theme.shapes.card.cornerRadius * scale),
+    // Gota: ombros e sombra do desenho (o SVG não tem box-shadow).
+    "--notch-drop-shoulder": px(state.shape === "drop" ? theme.shapes.drop.shoulderRadius * scale : 0),
+    "--notch-drop-shadow": shadow === "none" ? "none" : `drop-shadow(${shadow})`,
     "--card-bg": usage.card.background,
     "--card-fg": usage.card.text,
     "--card-muted": usage.card.muted,

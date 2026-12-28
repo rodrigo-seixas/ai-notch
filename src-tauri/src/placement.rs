@@ -50,6 +50,8 @@ pub struct WindowSize {
 pub struct Layout {
     /// Forma efetiva desenhada (spec 006, research.md R1).
     pub shape: Shape,
+    /// Raio dos ombros da Gota, já escalado; 0 nas outras formas.
+    pub shoulder: f64,
     pub window_size: WindowSize,
     pub pill: Pill,
     pub margin: f64,
@@ -129,6 +131,7 @@ pub fn layout(theme: &Theme, scale: f64) -> Layout {
 pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout {
     let margin = margin(theme);
     let rows = rows.clamp(1, MAX_ROWS);
+    let mut shoulder = 0.0;
     let (width, height, radius) = match shape {
         Shape::Pill => {
             let height = (theme.size.height * scale).round();
@@ -150,6 +153,7 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
         Shape::Drop => {
             let d = &theme.shapes.drop;
             let body = if rows == 2 { d.width_two } else { d.width };
+            shoulder = d.shoulder_radius * scale;
             (
                 ((body + 2.0 * d.shoulder_radius) * scale).round(),
                 (d.height * scale).round(),
@@ -160,6 +164,7 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
     let inner = width.max((CARD_MIN_WIDTH * scale).round());
     Layout {
         shape,
+        shoulder,
         window_size: WindowSize {
             width: inner + 2.0 * margin,
             height: height + 2.0 * margin,
@@ -498,7 +503,7 @@ pub fn strip_region(layout: &Layout, monitor_scale: f64, edge: Edge, length: f64
 }
 
 /// Região da janela (spec 004, research.md R1; spec 006, research.md R2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Region {
     Rect(RegionRect),
     /// Retângulo de cantos arredondados. `diameter` é o da elipse do canto,
@@ -507,15 +512,80 @@ pub enum Region {
         rect: RegionRect,
         diameter: i32,
     },
+    /// Contorno amostrado da Gota, em px físicos (spec 006, research.md R2).
+    Polygon(Vec<(i32, i32)>),
+}
+
+/// Corpo e raio dos cantos de baixo da Gota (spec 006, research.md R3), a
+/// partir do retângulo inteiro (largura na borda, com os ombros), da altura
+/// e do raio dos ombros. A mesma conta de `dropGeometry` no frontend
+/// (tests/fixtures/shape-drop-cases.json).
+pub fn drop_geometry(width: f64, height: f64, shoulder: f64) -> (f64, f64) {
+    let body = width - 2.0 * shoulder;
+    (body, (body / 2.0).min(height - shoulder).max(0.0))
+}
+
+/// Pontos de um arco, de `from` a `to` graus (y para baixo), sem o primeiro.
+fn arc(out: &mut Vec<(f64, f64)>, center: (f64, f64), radius: f64, from: f64, to: f64) {
+    const STEPS: usize = 8;
+    for i in 1..=STEPS {
+        let a = (from + (to - from) * i as f64 / STEPS as f64).to_radians();
+        out.push((center.0 + radius * a.cos(), center.1 + radius * a.sin()));
+    }
+}
+
+/// Contorno da Gota encostada no topo, ampliado por `m`, em px lógicos
+/// relativos ao canto do retângulo da forma: raio `+ m` nas curvas
+/// convexas, `f − m` nos ombros côncavos (some se `f ≤ m`), e o lado da
+/// tela passando da borda.
+pub fn drop_outline(width: f64, height: f64, f: f64, m: f64) -> Vec<(f64, f64)> {
+    let (_, r) = drop_geometry(width, height, f);
+    let (w, h) = (width, height);
+    let mut p = vec![(-m, -m), (w + m, -m), (w + m, 0.0)];
+    if f > m {
+        // Volta pela ponta do ombro até o arco côncavo.
+        arc(&mut p, (w, 0.0), m, 0.0, 90.0);
+        arc(&mut p, (w, f), f - m, 270.0, 180.0);
+    } else {
+        p.push((w - f + m, 0.0));
+    }
+    p.push((w - f + m, h - r));
+    arc(&mut p, (w - f - r, h - r), r + m, 0.0, 90.0);
+    p.push((f + r, h + m));
+    arc(&mut p, (f + r, h - r), r + m, 90.0, 180.0);
+    if f > m {
+        p.push((f - m, f));
+        arc(&mut p, (0.0, f), f - m, 0.0, -90.0);
+        arc(&mut p, (0.0, 0.0), m, 90.0, 180.0);
+    } else {
+        p.push((f - m, 0.0));
+        // Igual ao lado direito: a faixa do lado da tela fica inteira.
+        p.push((-m, 0.0));
+    }
+    p
 }
 
 /// Contorno da forma ampliado pela margem, para a sombra continuar
 /// aparecendo; fora dele, os cliques vão para o que está atrás (FR-007). A
 /// reserva acima da forma, na base, também fica de fora.
-pub fn shape_region(layout: &Layout, monitor_scale: f64) -> Region {
+pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
     let s = monitor_scale;
     let m = layout.margin;
     let p = &layout.pill;
+    if layout.shape == Shape::Drop {
+        let flip = edge == Edge::Bottom;
+        let points = drop_outline(p.width, p.height, layout.shoulder, m)
+            .into_iter()
+            .map(|(x, y)| {
+                let y = if flip { p.height - y } else { y };
+                (
+                    ((p.x + x) * s).round() as i32,
+                    ((p.y + y) * s).round() as i32,
+                )
+            })
+            .collect();
+        return Region::Polygon(points);
+    }
     let x = ((p.x - m) * s).round() as i32;
     let y = ((p.y - m) * s).round() as i32;
     let right = ((p.x + p.width + m) * s).round() as i32;
@@ -553,7 +623,7 @@ pub fn region_for(
             strip_length,
         )))
     } else {
-        Some(shape_region(layout, monitor_scale))
+        Some(shape_region(layout, monitor_scale, edge))
     }
 }
 
@@ -1140,7 +1210,8 @@ mod tests {
                 // Visível e sem card, nunca a janela inteira (também no topo).
                 assert!(region_for(&l, 1.0, false, true, false, edge, 0.5).is_some());
                 for s in [1.0, 1.25, 1.5, 2.0] {
-                    let Region::RoundRect { rect, diameter } = shape_region(&l, s) else {
+                    let Region::RoundRect { rect, diameter } = shape_region(&l, s, Edge::Top)
+                    else {
                         panic!("forma arredondada")
                     };
                     let m = l.margin;
@@ -1170,7 +1241,7 @@ mod tests {
         assert_eq!(l.window_size.width, CARD_MIN_WIDTH + 2.0 * l.margin);
         assert_eq!(l.pill.x, l.margin + 60.0);
         // A região não pega as sobras dos lados.
-        let Region::RoundRect { rect, .. } = shape_region(&l, 1.0) else {
+        let Region::RoundRect { rect, .. } = shape_region(&l, 1.0, Edge::Top) else {
             panic!()
         };
         assert_eq!(rect.x, 60);
@@ -1181,12 +1252,131 @@ mod tests {
     }
 
     #[test]
+    fn drop_measures_follow_the_shared_table_with_the_frontend() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/shape-drop-cases.json");
+        let table: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for case in table["cases"].as_array().unwrap() {
+            let mut theme = default_theme();
+            theme.font.size = case["fontSize"].as_f64().unwrap();
+            theme.shapes.drop = serde_json::from_value(case["drop"].clone()).unwrap();
+            let scale = case["scale"].as_f64().unwrap();
+            let rows = case["rows"].as_u64().unwrap() as u8;
+            let edge = if case["edge"] == "bottom" {
+                Edge::Bottom
+            } else {
+                Edge::Top
+            };
+            let l = layout_for(
+                &theme,
+                scale,
+                edge,
+                Form {
+                    chosen: Shape::Drop,
+                    rows,
+                },
+            );
+            let e = &case["expected"];
+            let name = case["name"].as_str().unwrap();
+            assert_eq!(l.shape, Shape::Drop, "{name}");
+            assert_eq!(l.pill.width, e["edgeWidth"].as_f64().unwrap(), "{name}");
+            assert_eq!(l.pill.height, e["height"].as_f64().unwrap(), "{name}");
+            assert!(
+                (l.shoulder - e["shoulder"].as_f64().unwrap()).abs() < 1e-6,
+                "{name}"
+            );
+            let (body, r) = drop_geometry(l.pill.width, l.pill.height, l.shoulder);
+            assert!(
+                (body - e["bodyWidth"].as_f64().unwrap()).abs() < 1e-6,
+                "{name}"
+            );
+            assert!((r - e["radius"].as_f64().unwrap()).abs() < 1e-6, "{name}");
+        }
+    }
+
+    /// Ponto dentro do polígono (raio para a direita).
+    fn inside_polygon(points: &[(i32, i32)], x: f64, y: f64) -> bool {
+        let mut inside = false;
+        let n = points.len();
+        for i in 0..n {
+            let (xi, yi) = (points[i].0 as f64, points[i].1 as f64);
+            let (xj, yj) = (
+                points[(i + n - 1) % n].0 as f64,
+                points[(i + n - 1) % n].1 as f64,
+            );
+            if (yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi {
+                inside = !inside;
+            }
+        }
+        inside
+    }
+
+    #[test]
+    fn drop_region_follows_the_drop_and_lets_clicks_beside_the_tip_through() {
+        for shoulder in [16.0, 10.0, 4.0] {
+            // Ombro maior, igual e menor que a margem (10 px no tema padrão).
+            let mut theme = default_theme();
+            theme.shapes.drop.shoulder_radius = shoulder;
+            for edge in [Edge::Top, Edge::Bottom] {
+                for s in [1.0, 1.5, 2.0] {
+                    let l = layout_for(
+                        &theme,
+                        1.0,
+                        edge,
+                        Form {
+                            chosen: Shape::Drop,
+                            rows: 1,
+                        },
+                    );
+                    let Some(Region::Polygon(points)) =
+                        region_for(&l, s, false, true, false, edge, 0.5)
+                    else {
+                        panic!("polígono")
+                    };
+                    let p = &l.pill;
+                    let m = l.margin;
+                    let flip = |y: f64| {
+                        if edge == Edge::Bottom {
+                            p.y + p.height - (y - p.y)
+                        } else {
+                            y
+                        }
+                    };
+                    let at = |x: f64, y: f64| inside_polygon(&points, x * s, flip(y) * s);
+                    let name = format!("ombro {shoulder}, {edge:?}, {s}");
+                    // A forma inteira fica dentro: centro, ombros junto da
+                    // borda e o meio da ponta.
+                    assert!(at(p.x + p.width / 2.0, p.y + p.height / 2.0), "{name}");
+                    assert!(at(p.x + 1.0, p.y + 0.5), "{name}");
+                    assert!(at(p.x + p.width - 1.0, p.y + 0.5), "{name}");
+                    assert!(at(p.x + p.width / 2.0, p.y + p.height + m - 2.0), "{name}");
+                    // Ao lado da ponta, a mais da margem do contorno: fora.
+                    let (_, r) = drop_geometry(p.width, p.height, l.shoulder);
+                    let corner = (p.x + l.shoulder + r, p.y + p.height - r);
+                    let d = (r + m + 2.0) / std::f64::consts::SQRT_2;
+                    assert!(!at(corner.0 - d, corner.1 + d), "{name}");
+                    // Ao lado do corpo, abaixo do ombro: fora.
+                    if l.shoulder > m {
+                        assert!(!at(p.x + 1.0, p.y + l.shoulder + 1.0), "{name}");
+                    }
+                    // A faixa do lado da tela fica inteira, dos dois lados.
+                    assert!(at(p.x - m * 0.5, p.y - m * 0.25), "{name}");
+                    assert!(at(p.x + p.width + m * 0.5, p.y - m * 0.25), "{name}");
+                    // A sobra da janela, dos lados da forma, também fica fora.
+                    assert!(!at(p.x - m - 2.0, p.y + p.height / 2.0), "{name}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn transparent_corner_is_outside_the_region() {
         // Um ponto além da margem, na diagonal do canto do Cartão, cai fora
         // da elipse do canto da região.
         let theme = default_theme();
         let l = layout_for(&theme, 1.0, Edge::Top, form(Shape::Card, 2));
-        let Region::RoundRect { rect, diameter } = shape_region(&l, 1.0) else {
+        let Region::RoundRect { rect, diameter } = shape_region(&l, 1.0, Edge::Top) else {
             panic!()
         };
         let r = diameter as f64 / 2.0;
@@ -1203,7 +1393,7 @@ mod tests {
         // Em outras escalas: um ponto na diagonal do canto da forma, a mais
         // de `margin` do contorno, fica fora; a forma fica dentro.
         for s in [1.25, 1.5, 2.0] {
-            let Region::RoundRect { rect, diameter } = shape_region(&l, s) else {
+            let Region::RoundRect { rect, diameter } = shape_region(&l, s, Edge::Top) else {
                 panic!()
             };
             let r = diameter as f64 / 2.0;
@@ -1441,12 +1631,12 @@ mod tests {
         // À mostra, a forma; com o card aberto, a janela inteira.
         assert_eq!(
             region_for(&l, 1.0, true, true, false, Edge::Top, 1.0),
-            Some(shape_region(&l, 1.0))
+            Some(shape_region(&l, 1.0, Edge::Top))
         );
         assert_eq!(region_for(&l, 1.0, true, false, true, Edge::Top, 1.0), None);
         assert_eq!(
             region_for(&l, 1.0, false, false, false, Edge::Top, 1.0),
-            Some(shape_region(&l, 1.0))
+            Some(shape_region(&l, 1.0, Edge::Top))
         );
         // DPI mudado com o mesmo layout: x e largura em px físicos.
         let Some(Region::Rect(at2)) = region_for(&l, 2.0, true, false, false, Edge::Top, 1.0)
