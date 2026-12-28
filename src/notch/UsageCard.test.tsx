@@ -14,7 +14,7 @@ function card(patch: Partial<ProviderSnapshot> = {}) {
   act(() =>
     createRoot(container).render(
       <UsageCard
-        snapshots={[{ ...okSnapshot, ...patch }]}
+        snapshot={{ ...okSnapshot, ...patch }}
         now={NOW}
         warningAt={70}
         criticalAt={90}

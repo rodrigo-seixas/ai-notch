@@ -5,9 +5,15 @@ import type { PointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { Notch } from "./notch/Notch";
-import { UsageCard, cardProviders } from "./notch/UsageCard";
-import { PROVIDER_CHANGED, mergeSnapshot, type ProviderSnapshot } from "./notch/provider";
+import { Notch, notchProviders } from "./notch/Notch";
+import { UsageCard } from "./notch/UsageCard";
+import {
+  PROVIDER_CHANGED,
+  find,
+  mergeSnapshot,
+  type ProviderId,
+  type ProviderSnapshot,
+} from "./notch/provider";
 import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, themeToCss } from "./notch/themeToCss";
 import type { NotchState } from "./notch/types";
@@ -27,6 +33,8 @@ function App() {
   const [overEdge, setOverEdge] = useState(false);
   const resize = useRef<ResizeSession | null>(null);
   const [snapshots, setSnapshots] = useState<ProviderSnapshot[]>([]);
+  // Provedor do card: o do último anel sob o mouse (spec 005, FR-015).
+  const [hovered, setHovered] = useState<ProviderId | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const cardRef = useRef<HTMLElement | null>(null);
   const cardTimer = useRef<number | null>(null);
@@ -67,7 +75,7 @@ function App() {
   cardOpenRef.current = cardOpen;
   useEffect(() => {
     if (cardOpenRef.current) void setCardRef.current(true);
-  }, [snapshots]);
+  }, [snapshots, hovered]);
 
   // Com o card aberto, os textos relativos ("há 3 min") andam a cada 30 s.
   // Fechado, não há timer nenhum (princípio IV).
@@ -80,6 +88,17 @@ function App() {
   if (!state) {
     return null;
   }
+
+  const shown = notchProviders(snapshots);
+  const cardProvider = hovered && shown.includes(hovered) ? hovered : shown[0];
+  const cardSnapshot = cardProvider ? find(snapshots, cardProvider) : null;
+
+  // Qual anel está sob o mouse: o card troca de provedor sem fechar.
+  const onPillOver = (event: PointerEvent<HTMLDivElement>) => {
+    const part = (event.target as Element).closest?.("[data-provider]");
+    const id = part?.getAttribute("data-provider") as ProviderId | null | undefined;
+    if (id && id !== hovered) setHovered(id);
+  };
 
   const setScale = (scale: number, commit: boolean) =>
     void invoke("set_scale", { scale, commit });
@@ -200,17 +219,17 @@ function App() {
       onLostPointerCapture={finish}
       onPointerLeave={onFrameLeave}
     >
-      <div className="notch-hover" onPointerEnter={onPillEnter}>
+      <div className="notch-hover" onPointerEnter={onPillEnter} onPointerOver={onPillOver}>
         <Notch
           snapshots={snapshots}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}
         />
       </div>
-      {cardProviders(snapshots).length > 0 && (
+      {cardSnapshot && (
         <UsageCard
           ref={cardRef}
-          snapshots={snapshots}
+          snapshot={cardSnapshot}
           now={now}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}

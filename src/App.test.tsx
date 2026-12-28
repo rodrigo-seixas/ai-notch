@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultState, okSnapshot } from "./notch/fixtures";
+import { codexSnapshot, defaultState, okSnapshot } from "./notch/fixtures";
 
 const invoke = vi.fn();
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => invoke(...args) }));
@@ -78,5 +78,28 @@ describe("abrir e fechar o card (spec 003, história 2)", () => {
     await act(async () => pointer("pointerdown", el.querySelector(".notch")!));
     await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS * 2));
     expect(cardCalls()).toHaveLength(0);
+  });
+});
+
+describe("um card por IA (spec 005, FR-015)", () => {
+  it("o card mostra o provedor do anel sob o mouse e troca sem fechar", async () => {
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(defaultState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      if (cmd === "set_card_open") return Promise.resolve(args?.open ? openState : defaultState);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const title = () => el.querySelector(".usage-card__title")?.textContent;
+    const codexPart = el.querySelector("[data-provider=codex] .ring")!;
+    await act(async () => pointer("pointerover", codexPart));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(title()).toBe("Codex");
+    expect(el.querySelectorAll(".usage-card__provider")).toHaveLength(1);
+    const opened = cardCalls().length;
+    await act(async () => pointer("pointerover", el.querySelector("[data-provider=claude] .ring")!));
+    expect(title()).toBe("Claude");
+    // Trocar de provedor não fecha o card: só mede de novo.
+    expect(cardCalls().slice(opened).every(([, a]) => (a as { open: boolean }).open)).toBe(true);
   });
 });
