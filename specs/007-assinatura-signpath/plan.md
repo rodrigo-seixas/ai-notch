@@ -12,7 +12,7 @@ A spec 007 prepara o AI Notch para a assinatura gratuita da SignPath Foundation 
   - `PRIVACY.md` e seção "Política de assinatura de código" no README, com os papéis e a frase exigida pela SignPath.
   - Texto da release com a descrição do app e os links, gerado pelo fluxo de release.
   - Resumo da privacidade numa tela do instalador (página de licença do NSIS, com a licença MIT e o resumo; research.md R4).
-  - Opção "Procurar atualizações automaticamente" nas Configurações, ligada por padrão. O laço de verificação lê a preferência antes de cada consulta; a verificação manual pelo botão continua (é pedida pelo usuário).
+  - Opção "Procurar atualizações automaticamente" nas Configurações, ligada por padrão. O laço de verificação lê a preferência antes de cada consulta. O app não tem botão de verificação manual; desligada a opção, a atualização é pelo download na página de releases.
 - **Entrega 2 (depois da adesão aceita): história 3.**
   - O `release.yml` ganha um caminho assinado, ligado pela variável de repositório `SIGNPATH_ENABLED`. Sem ela, o fluxo continua igual ao de hoje (FR-009).
   - Caminho assinado: gerar o instalador no Windows do GitHub, enviar como artefato, pedir a assinatura pela ação oficial da SignPath, esperar a aprovação do Rodrigo, baixar o instalador assinado, gerar de novo a assinatura do updater sobre ele, montar o `latest.json` e só então publicar (research.md R1 a R3).

@@ -13,4 +13,4 @@ Campo novo em `update`: `autoUpdate: boolean` (sempre presente; `true` quando a 
 
 ## Tela
 
-Caixa de seleção "Procurar atualizações automaticamente" na seção de atualização, com o texto de ajuda: "Desligada, o AI Notch não consulta o GitHub. Você ainda pode procurar pelo botão."
+Caixa de seleção "Procurar atualizações automaticamente" na seção de atualização, com o texto de ajuda: "Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases."
