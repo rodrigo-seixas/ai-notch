@@ -31,6 +31,16 @@ function duration(ms: number): string {
   return m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
+/// Reinício curto, na linha do Cartão (spec 006): "reinicia 14:00".
+export function shortResetText(resetsAt: number | null, now: number, expired = false): string {
+  if (resetsAt === null) return "";
+  if (expired) return `reiniciou ${clock(resetsAt)}`;
+  const diff = resetsAt - now;
+  if (diff <= 0) return "reiniciando";
+  if (diff > 24 * HOUR) return `reinicia ${weekday(resetsAt).split("-")[0]} ${clock(resetsAt)}`;
+  return `reinicia ${clock(resetsAt)}`;
+}
+
 /// Texto de reinício de uma janela.
 export function resetText(resetsAt: number | null, now: number, expired = false): string {
   if (resetsAt === null) return "reinício não informado";

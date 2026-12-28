@@ -45,6 +45,39 @@ body,
   cursor: default;
 }
 
+/* Cartão (spec 006, história 2): uma linha por IA, com o anel, o nome e o
+   reinício. Os cantos vêm do Rust em --notch-radius, como na pílula. */
+.notch--card {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 0;
+  padding: var(--notch-card-padding);
+}
+
+.notch__row {
+  display: flex;
+  align-items: center;
+  gap: var(--notch-gap);
+  height: var(--notch-card-row-height);
+  min-width: 0;
+}
+
+.notch__row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Mesma cor do texto do notch, que já tem o contraste conferido (FR-017). */
+.notch__row-reset {
+  color: var(--notch-fg);
+  font-size: var(--card-font-size);
+  white-space: nowrap;
+}
+
 .notch__icon {
   display: var(--notch-icon-display);
   width: var(--notch-icon-size);
@@ -333,4 +366,10 @@ body,
 /* Cada provedor no notch: só marca qual card abrir; não muda o layout. */
 .notch__provider {
   display: contents;
+}
+
+/* No Cartão, a linha é a área do provedor e continua sendo uma linha
+   (revisão de QA da spec 006): duas classes vencem o display: contents. */
+.notch__row.notch__provider {
+  display: flex;
 }

@@ -1,7 +1,7 @@
 // Espelho de `SettingsView` em src-tauri/src/settings_window.rs
 // (specs/002-notch-base/contracts/settings.md).
 import type { ProviderSnapshot } from "../notch/provider";
-import type { Edge, Effect, VisibilityMode } from "../notch/types";
+import type { Edge, Effect, Shape, VisibilityMode } from "../notch/types";
 
 export interface UpdateView {
   label: string;
@@ -33,6 +33,12 @@ export interface SettingsView {
     /** invalid: fora das regras; refused: a combinação nova está em uso (o
      * anterior continua); in_use: o atalho salvo não está funcionando. */
     shortcutError: "in_use" | "refused" | "invalid" | null;
+    /** Forma escolhida, ou a do tema (spec 006, contracts/shape-ipc.md). */
+    shape: Shape;
+    /** Formas oferecidas, na ordem. */
+    shapes: { id: Shape; name: string }[];
+    /** Gota escolhida com o notch solto: mostrar o aviso. */
+    shapeHint: boolean;
   };
 }
 

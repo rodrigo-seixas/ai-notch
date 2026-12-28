@@ -18,7 +18,7 @@ Só as mudanças sobre as specs [002](../002-notch-base/contracts/theme-format.m
 | `shapes.card.width` | número (px) | 280 | 160–600 | Largura do Cartão |
 | `shapes.card.rowHeight` | número (px) | 32 | 20–64 | Altura de cada linha |
 | `shapes.card.padding` | número (px) | 8 | 0–24 | Acima da primeira linha e abaixo da última |
-| `shapes.card.cornerRadius` | número (px) | 12 | 0–24, até metade da altura de 1 linha | Cantos pouco arredondados |
+| `shapes.card.cornerRadius` | número (px) | 12 | 0–24, até metade da altura do Cartão com 1 linha | Cantos pouco arredondados |
 | `shapes.drop.width` | número (px) | 96 | 48–300 | Corpo com 1 IA (ou 3 ou mais) |
 | `shapes.drop.widthTwo` | número (px) | 152 | `width`–400 | Corpo com 2 IAs |
 | `shapes.drop.height` | número (px) | 40 | 24–120 | Altura total, da borda até a ponta |

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
-import type { Effect, VisibilityMode } from "../notch/types";
+import type { Effect, Shape, VisibilityMode } from "../notch/types";
 import { settingsLine } from "../notch/usageText";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
@@ -18,6 +18,7 @@ export interface SettingsApi extends ShortcutApi {
   setVisibilityMode(mode: VisibilityMode): Promise<SettingsView>;
   setEffect(effect: Effect): Promise<SettingsView>;
   setRestOpacity(percent: number): Promise<SettingsView>;
+  setShape(shape: Shape): Promise<SettingsView>;
   onChanged(apply: (view: SettingsView) => void): () => void;
 }
 
@@ -187,6 +188,24 @@ export function Settings({ api }: { api: SettingsApi }) {
               {text}
             </label>
           ))}
+        </fieldset>
+        <fieldset className="choices">
+          <legend>Forma:</legend>
+          {view.appearance.shapes.map(({ id, name }) => (
+            <label key={id} className="row">
+              <input
+                type="radio"
+                name="notch-shape"
+                value={id}
+                checked={view.appearance.shape === id}
+                onChange={() => run(api.setShape(id))}
+              />
+              {name}
+            </label>
+          ))}
+          <p id="shape-hint" className="warning-text" role="status">
+            {view.appearance.shapeHint ? "A gota aparece quando o notch encosta no topo ou na base." : ""}
+          </p>
         </fieldset>
         <fieldset className="choices">
           <legend>Ao aparecer e sumir:</legend>

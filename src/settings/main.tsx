@@ -19,6 +19,7 @@ const api: SettingsApi = {
   setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),
   setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
+  setShape: (shape) => invoke<SettingsView>("set_shape", { shape }),
   setShortcut: (shortcut) => invoke<SettingsView>("set_shortcut", { shortcut }),
   clearShortcut: () => invoke<SettingsView>("clear_shortcut"),
   pauseShortcut: () => invoke<void>("pause_shortcut"),

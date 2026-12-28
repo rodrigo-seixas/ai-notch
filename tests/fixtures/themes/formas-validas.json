@@ -1,0 +1,32 @@
+{
+  "formatVersion": 1,
+  "id": "formas-validas",
+  "name": "Formas validas",
+  "shape": "card",
+  "size": {
+    "width": 240,
+    "height": 40
+  },
+  "colors": {
+    "background": "#0B2A5BE6",
+    "text": "#FFFFFF"
+  },
+  "font": {
+    "family": "Segoe UI Variable",
+    "size": 14
+  },
+  "shapes": {
+    "card": {
+      "width": 300,
+      "rowHeight": 28,
+      "padding": 6,
+      "cornerRadius": 10
+    },
+    "drop": {
+      "width": 100,
+      "widthTwo": 160,
+      "height": 44,
+      "shoulderRadius": 8
+    }
+  }
+}

@@ -9,7 +9,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::theme::{DEFAULT_THEME_ID, Effect};
+use crate::theme::{DEFAULT_THEME_ID, Effect, Shape};
 
 pub const FILE_NAME: &str = "preferences.json";
 pub const MIN_SCALE: f64 = 0.5;
@@ -39,6 +39,13 @@ pub struct Preferences {
         skip_serializing_if = "Option::is_none"
     )]
     pub shortcut: Option<String>,
+    /// Forma escolhida pelo usuário (spec 006, data-model.md). Valor
+    /// desconhecido vale como sem escolha: fica a forma do tema.
+    #[serde(
+        deserialize_with = "lenient_shape",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub shape: Option<Shape>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -113,6 +120,14 @@ where
         .map(|s| s.to_string()))
 }
 
+fn lenient_shape<'de, D>(deserializer: D) -> Result<Option<Shape>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_str().and_then(Shape::from_id))
+}
+
 fn lenient_visibility<'de, D>(deserializer: D) -> Result<Visibility, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -141,6 +156,7 @@ impl Default for Preferences {
             autostart_initialized: false,
             visibility: Visibility::default(),
             shortcut: None,
+            shape: None,
             extra: serde_json::Map::new(),
         }
     }
@@ -363,6 +379,34 @@ mod tests {
         assert_eq!(prefs.visibility.edge, Edge::Free);
         assert_eq!(prefs.visibility.effect, None);
         assert_eq!(prefs.visibility.rest_opacity, None);
+    }
+
+    #[test]
+    fn shape_is_read_leniently_and_written_back_the_same() {
+        let text = r#"{ "activeTheme": "azul", "scale": 1.5, "shape": "star" }"#;
+        let prefs: Preferences = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            prefs.shape, None,
+            "forma desconhecida vale como sem escolha"
+        );
+        assert_eq!((prefs.active_theme.as_str(), prefs.scale), ("azul", 1.5));
+        for (text, shape) in [
+            ("card", Shape::Card),
+            ("drop", Shape::Drop),
+            ("pill", Shape::Pill),
+        ] {
+            let json = format!(r#"{{ "shape": "{text}" }}"#);
+            let prefs: Preferences = serde_json::from_str(&json).unwrap();
+            assert_eq!(prefs.shape, Some(shape));
+            let again: Preferences =
+                serde_json::from_str(&serde_json::to_string(&prefs).unwrap()).unwrap();
+            assert_eq!(again.shape, Some(shape));
+        }
+        let none = serde_json::to_string(&Preferences::default()).unwrap();
+        assert!(
+            !none.contains("\"shape\""),
+            "sem escolha, o campo não é gravado"
+        );
     }
 
     #[test]

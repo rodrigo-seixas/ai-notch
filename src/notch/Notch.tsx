@@ -2,7 +2,9 @@
 import icon from "../../src-tauri/icons/32x32.png";
 import { PROVIDER_NAMES, find } from "./provider";
 import type { ProviderId, ProviderSnapshot } from "./provider";
+import { CardRows } from "./CardRows";
 import { Ring } from "./Ring";
+import type { Shape } from "./types";
 import { codexInNotch, notchText } from "./usageText";
 import "./notch.css";
 
@@ -10,6 +12,10 @@ interface NotchProps {
   snapshots?: ProviderSnapshot[];
   warningAt?: number;
   criticalAt?: number;
+  /** Forma efetiva (spec 006); o Cartão mostra uma linha por IA. */
+  shape?: Shape;
+  /** "Agora" injetado, para o reinício das linhas do Cartão. */
+  now?: number;
 }
 
 // Login vencido também esmaece: é a última leitura, não a atual (v0.3.1).
@@ -30,7 +36,7 @@ interface ProviderPartProps {
 }
 
 /// Anel (ou texto curto) de um provedor.
-function ProviderPart({ snapshot, warningAt, criticalAt, both }: ProviderPartProps) {
+export function ProviderPart({ snapshot, warningAt, criticalAt, both }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   const alert = snapshot.status === "needsAuth" && (
     <span
@@ -79,7 +85,20 @@ export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
   return out;
 }
 
-export function Notch({ snapshots = [], warningAt = 70, criticalAt = 90 }: NotchProps) {
+export function Notch({
+  snapshots = [],
+  warningAt = 70,
+  criticalAt = 90,
+  shape = "pill",
+  now = Date.now(),
+}: NotchProps) {
+  if (shape === "card") {
+    return (
+      <main className="notch notch--card">
+        <CardRows snapshots={snapshots} warningAt={warningAt} criticalAt={criticalAt} now={now} />
+      </main>
+    );
+  }
   const claude = find(snapshots, "claude");
   const codex = find(snapshots, "codex");
   const showCodex = codexInNotch(codex);

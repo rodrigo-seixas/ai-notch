@@ -117,6 +117,27 @@ pub struct ProviderSnapshot {
     pub next_attempt_at: Option<i64>,
 }
 
+/// Quantas IAs o notch mostra (spec 006, research.md R4), com a mesma regra
+/// do frontend (`notchProviders`, spec 005): o Claude depois da primeira
+/// tentativa; o Codex só quando tem algo a mostrar. No mínimo 1, para o
+/// aviso "AI Notch"; no máximo 4.
+pub fn notch_rows(snapshots: &[ProviderSnapshot]) -> u8 {
+    let shown = snapshots
+        .iter()
+        .filter(|s| match s.provider {
+            "codex" => matches!(
+                s.status,
+                ProviderStatus::Ok
+                    | ProviderStatus::Stale
+                    | ProviderStatus::Backoff
+                    | ProviderStatus::NeedsAuth
+            ),
+            _ => !(s.status == ProviderStatus::None && s.none_reason.is_none()),
+        })
+        .count();
+    shown.clamp(1, 4) as u8
+}
+
 /// Estado que muda com as tentativas (sem o "envelhecimento", calculado no
 /// retrato). É guardado em disco para reabrir no mesmo estado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -683,6 +704,54 @@ mod tests {
         assert_eq!(load_saved(&path), Saved::default());
         assert_eq!(load_saved(&dir.join("nao-existe.json")), Saved::default());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn notch_rows_follow_the_shared_table_with_the_frontend() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/notch-rows-cases.json");
+        let table: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for case in table["cases"].as_array().unwrap() {
+            let snapshots: Vec<ProviderSnapshot> = case["snapshots"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|s| ProviderSnapshot {
+                    provider: if s["provider"] == "codex" {
+                        "codex"
+                    } else {
+                        "claude"
+                    },
+                    status: match s["status"].as_str().unwrap() {
+                        "ok" => ProviderStatus::Ok,
+                        "stale" => ProviderStatus::Stale,
+                        "needsAuth" => ProviderStatus::NeedsAuth,
+                        "backoff" => ProviderStatus::Backoff,
+                        "error" => ProviderStatus::Error,
+                        _ => ProviderStatus::None,
+                    },
+                    none_reason: match s["noneReason"].as_str() {
+                        Some("notConnected") => Some(NoneReason::NotConnected),
+                        Some("nothingMeasured") => Some(NoneReason::NothingMeasured),
+                        Some("notInstalled") => Some(NoneReason::NotInstalled),
+                        _ => None,
+                    },
+                    ring: None,
+                    windows: vec![],
+                    plan: None,
+                    fetched_at: None,
+                    retry_at: None,
+                    next_attempt_at: None,
+                })
+                .collect();
+            assert_eq!(
+                u64::from(notch_rows(&snapshots)),
+                case["rows"].as_u64().unwrap(),
+                "{}",
+                case["name"]
+            );
+        }
     }
 
     #[test]

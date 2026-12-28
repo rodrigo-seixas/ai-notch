@@ -4,7 +4,7 @@
 use serde::Serialize;
 
 use crate::preferences::{Edge, MAX_SCALE, MIN_SCALE, MonitorRect, Position};
-use crate::theme::Theme;
+use crate::theme::{Shape, Theme};
 
 /// Margem mínima em volta da pílula: é a alça para redimensionar pela borda.
 pub const MIN_MARGIN: f64 = 6.0;
@@ -48,6 +48,8 @@ pub struct WindowSize {
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Layout {
+    /// Forma efetiva desenhada (spec 006, research.md R1).
+    pub shape: Shape,
     pub window_size: WindowSize,
     pub pill: Pill,
     pub margin: f64,
@@ -60,9 +62,41 @@ pub struct Layout {
 /// escala 1: o card mais alto do tema padrão (4 janelas) mais a folga.
 pub const CARD_RESERVE: f64 = 320.0;
 
-/// Como `layout`, com a reserva para o card quando o notch está na base.
-pub fn layout_for(theme: &Theme, scale: f64, edge: Edge) -> Layout {
-    let mut l = layout(theme, scale);
+/// Largura mínima do card de detalhes, em px lógicos na escala 1: a janela
+/// fechada nunca é mais estreita que isso mais as margens (spec 006, R8).
+pub const CARD_MIN_WIDTH: f64 = 200.0;
+/// IAs que o notch mostra no máximo (spec 006, FR-004).
+pub const MAX_ROWS: u8 = 4;
+
+/// Forma escolhida e quantas IAs o notch mostra (spec 006, data-model.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Form {
+    pub chosen: Shape,
+    pub rows: u8,
+}
+
+impl Default for Form {
+    fn default() -> Self {
+        Form {
+            chosen: Shape::Pill,
+            rows: 1,
+        }
+    }
+}
+
+/// Forma desenhada: a Gota só existe encostada numa borda; solta, vira
+/// Pílula (spec 006, research.md R1).
+pub fn effective_shape(chosen: Shape, edge: Edge) -> Shape {
+    match (chosen, edge) {
+        (Shape::Drop, Edge::Free) => Shape::Pill,
+        (shape, _) => shape,
+    }
+}
+
+/// Como `layout`, com a forma efetiva da borda e a reserva para o card
+/// quando o notch está na base.
+pub fn layout_for(theme: &Theme, scale: f64, edge: Edge, form: Form) -> Layout {
+    let mut l = shape_layout(theme, scale, effective_shape(form.chosen, edge), form.rows);
     if edge == Edge::Bottom {
         let reserve = (CARD_RESERVE * scale).ceil();
         l.reserve_above = reserve;
@@ -84,21 +118,58 @@ pub fn margin(theme: &Theme) -> f64 {
 }
 
 /// Pílula escalada no meio da janela, com a margem de cada lado.
+#[cfg(test)]
 pub fn layout(theme: &Theme, scale: f64) -> Layout {
+    shape_layout(theme, scale, Shape::Pill, 1)
+}
+
+/// Tamanho da forma, centralizada na janela, com a margem de cada lado
+/// (spec 006, research.md R3, R4, R5 e R8). `pill` é o retângulo da forma;
+/// na Gota, inclui os ombros.
+pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout {
     let margin = margin(theme);
-    let width = (theme.size.width * scale).round();
-    let height = (theme.size.height * scale).round();
+    let rows = rows.clamp(1, MAX_ROWS);
+    let (width, height, radius) = match shape {
+        Shape::Pill => {
+            let height = (theme.size.height * scale).round();
+            (
+                (theme.size.width * scale).round(),
+                height,
+                (theme.corner_radius * scale).min(height / 2.0),
+            )
+        }
+        Shape::Card => {
+            let c = &theme.shapes.card;
+            let height = ((2.0 * c.padding + f64::from(rows) * c.row_height) * scale).round();
+            (
+                (c.width * scale).round(),
+                height,
+                (c.corner_radius * scale).min(height / 2.0),
+            )
+        }
+        Shape::Drop => {
+            let d = &theme.shapes.drop;
+            let body = if rows == 2 { d.width_two } else { d.width };
+            (
+                ((body + 2.0 * d.shoulder_radius) * scale).round(),
+                (d.height * scale).round(),
+                0.0,
+            )
+        }
+    };
+    let inner = width.max((CARD_MIN_WIDTH * scale).round());
     Layout {
+        shape,
         window_size: WindowSize {
-            width: width + 2.0 * margin,
+            width: inner + 2.0 * margin,
             height: height + 2.0 * margin,
         },
         pill: Pill {
-            x: margin,
+            x: margin + ((inner - width) / 2.0).floor(),
             y: margin,
             width,
             height,
-            radius: (theme.corner_radius * scale).min(height / 2.0),
+            radius,
         },
         margin,
         reserve_above: 0.0,
@@ -426,21 +497,43 @@ pub fn strip_region(layout: &Layout, monitor_scale: f64, edge: Edge, length: f64
     }
 }
 
-/// Pílula com a margem (para a sombra), sem a reserva acima: com o notch à
-/// mostra na base, a reserva transparente não segura cliques.
-fn pill_with_margin(layout: &Layout, monitor_scale: f64) -> RegionRect {
+/// Região da janela (spec 004, research.md R1; spec 006, research.md R2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Region {
+    Rect(RegionRect),
+    /// Retângulo de cantos arredondados. `diameter` é o da elipse do canto,
+    /// como `CreateRoundRectRgn` recebe.
+    RoundRect {
+        rect: RegionRect,
+        diameter: i32,
+    },
+}
+
+/// Contorno da forma ampliado pela margem, para a sombra continuar
+/// aparecendo; fora dele, os cliques vão para o que está atrás (FR-007). A
+/// reserva acima da forma, na base, também fica de fora.
+pub fn shape_region(layout: &Layout, monitor_scale: f64) -> Region {
     let s = monitor_scale;
-    let y = ((layout.pill.y - layout.margin) * s).round() as i32;
-    RegionRect {
-        x: 0,
+    let m = layout.margin;
+    let p = &layout.pill;
+    let x = ((p.x - m) * s).round() as i32;
+    let y = ((p.y - m) * s).round() as i32;
+    let right = ((p.x + p.width + m) * s).round() as i32;
+    let bottom = ((p.y + p.height + m) * s).round() as i32;
+    let rect = RegionRect {
+        x,
         y,
-        width: (layout.window_size.width * s).ceil() as i32,
-        height: (layout.window_size.height * s).ceil() as i32 - y,
+        width: right - x,
+        height: bottom - y,
+    };
+    Region::RoundRect {
+        rect,
+        diameter: (2.0 * (p.radius + m) * s).round() as i32,
     }
 }
 
-/// Região da janela (spec 004, research.md R1): só o traço com o notch
-/// escondido; `None` (a janela inteira) no resto.
+/// Região da janela: só o traço com o notch escondido; a janela inteira
+/// (`None`) com o card de detalhes aberto; a forma no resto.
 pub fn region_for(
     layout: &Layout,
     monitor_scale: f64,
@@ -449,15 +542,18 @@ pub fn region_for(
     card_open: bool,
     edge: Edge,
     strip_length: f64,
-) -> Option<RegionRect> {
+) -> Option<Region> {
     if card_open {
         None
     } else if hover_mode && !revealed {
-        Some(strip_region(layout, monitor_scale, edge, strip_length))
-    } else if layout.reserve_above > 0.0 {
-        Some(pill_with_margin(layout, monitor_scale))
+        Some(Region::Rect(strip_region(
+            layout,
+            monitor_scale,
+            edge,
+            strip_length,
+        )))
     } else {
-        None
+        Some(shape_region(layout, monitor_scale))
     }
 }
 
@@ -763,7 +859,7 @@ mod tests {
         settle_with_edge(
             origin,
             current,
-            |e| layout_for(&test_theme(), 1.0, e),
+            |e| layout_for(&test_theme(), 1.0, e, Form::default()),
             ms,
             24.0,
             hover,
@@ -787,7 +883,7 @@ mod tests {
         // Metade de baixo: encosta na base da área útil, acima da barra.
         let down = settle((500, 700), &l, &ms, true);
         assert_eq!(down.edge, Edge::Bottom);
-        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         assert_eq!(down.origin.1 as f64 + bl.pill.y + bl.pill.height, 1032.0);
         assert_eq!(down.origin.0, 500);
         // No monitor a 150%, a margem conta em px físicos.
@@ -815,6 +911,313 @@ mod tests {
             settle((500, near_bottom - 10), &l, &ms, false).edge,
             Edge::Free
         );
+    }
+
+    fn form(chosen: Shape, rows: u8) -> Form {
+        Form { chosen, rows }
+    }
+
+    #[test]
+    fn drop_left_free_is_drawn_as_a_pill() {
+        assert_eq!(effective_shape(Shape::Drop, Edge::Free), Shape::Pill);
+        assert_eq!(effective_shape(Shape::Drop, Edge::Top), Shape::Drop);
+        assert_eq!(effective_shape(Shape::Drop, Edge::Bottom), Shape::Drop);
+        assert_eq!(effective_shape(Shape::Card, Edge::Free), Shape::Card);
+        let theme = default_theme();
+        let free = layout_for(&theme, 1.0, Edge::Free, form(Shape::Drop, 2));
+        assert_eq!(free, layout_for(&theme, 1.0, Edge::Free, Form::default()));
+        assert_eq!(free.shape, Shape::Pill);
+        let top = layout_for(&theme, 1.0, Edge::Top, form(Shape::Drop, 2));
+        assert_eq!(top.shape, Shape::Drop);
+    }
+
+    #[test]
+    fn shapes_scale_without_changing_their_proportions() {
+        let theme = default_theme();
+        let card = &theme.shapes.card;
+        let drop = &theme.shapes.drop;
+        for scale in [0.5, 0.75, 1.0, 1.25, 1.5, 2.0] {
+            let c = shape_layout(&theme, scale, Shape::Card, 2);
+            assert_eq!(c.pill.width, (card.width * scale).round(), "{scale}");
+            assert_eq!(
+                c.pill.height,
+                ((2.0 * card.padding + 2.0 * card.row_height) * scale).round()
+            );
+            assert_eq!(c.pill.radius, card.corner_radius * scale);
+            let d1 = shape_layout(&theme, scale, Shape::Drop, 1);
+            let d2 = shape_layout(&theme, scale, Shape::Drop, 2);
+            // Na Gota, o retângulo inclui os ombros (research.md R3).
+            assert_eq!(
+                d1.pill.width,
+                ((drop.width + 2.0 * drop.shoulder_radius) * scale).round()
+            );
+            assert_eq!(
+                d2.pill.width,
+                ((drop.width_two + 2.0 * drop.shoulder_radius) * scale).round()
+            );
+            assert_eq!(d1.pill.height, (drop.height * scale).round());
+            for l in [&c, &d1, &d2] {
+                // A forma fica no meio da janela, com a margem em volta.
+                let left = l.pill.x;
+                let right = l.window_size.width - l.pill.x - l.pill.width;
+                assert!((left - right).abs() <= 1.0, "{scale}");
+                assert_eq!(l.pill.y, l.margin);
+                assert_eq!(l.window_size.height, l.pill.height + 2.0 * l.margin);
+            }
+        }
+    }
+
+    #[test]
+    fn card_grows_with_the_rows_and_drop_with_two_ais() {
+        let theme = default_theme();
+        let card = |rows| shape_layout(&theme, 1.0, Shape::Card, rows).pill.height;
+        assert_eq!(card(1), 48.0);
+        assert_eq!(card(4), 144.0);
+        // Fora de 1 a 4, ajustado.
+        assert_eq!(card(0), card(1));
+        assert_eq!(card(9), card(4));
+        let drop = |rows| shape_layout(&theme, 1.0, Shape::Drop, rows).pill.width;
+        assert_eq!(drop(1), 116.0);
+        assert_eq!(drop(2), 172.0);
+        // Com 3 ou mais, volta à largura de 1 IA (research.md R5).
+        assert_eq!(drop(3), drop(1));
+        assert_eq!(drop(4), drop(1));
+    }
+
+    #[test]
+    fn closed_window_is_never_narrower_than_the_smallest_card() {
+        let theme = default_theme();
+        for scale in [0.5, 1.0, 1.5, 2.0] {
+            let l = shape_layout(&theme, scale, Shape::Drop, 1);
+            let min = (CARD_MIN_WIDTH * scale).round() + 2.0 * l.margin;
+            assert!(l.window_size.width >= min, "{scale}");
+            // O card abre com pelo menos 200 px, encostado na forma, sem cobri-la.
+            let p = card_placement((800, 0), &l, 1.0, 320.0 * scale, 160.0, &work_1080());
+            assert!(p.card.width >= (CARD_MIN_WIDTH * scale).round(), "{scale}");
+            assert!(p.card.y >= p.pill_y + l.pill.height);
+            assert!(p.card.y - (p.pill_y + l.pill.height) <= CARD_GAP * 1.0 + 1.0);
+            let card = shape_layout(&theme, scale, Shape::Card, 4);
+            let p = card_placement((800, 0), &card, 1.0, 320.0 * scale, 160.0, &work_1080());
+            assert!(p.card.width >= (CARD_MIN_WIDTH * scale).round());
+            assert!(p.card.y >= p.pill_y + card.pill.height);
+        }
+    }
+
+    #[test]
+    fn new_shapes_respect_a_taskbar_at_the_top_and_the_bottom_reserve() {
+        let mut ms = monitors();
+        ms[0].work = rect(0, 48, 1920, 1032);
+        let theme = default_theme();
+        for f in [form(Shape::Card, 4), form(Shape::Drop, 2)] {
+            let current = layout_for(&theme, 1.0, Edge::Top, f);
+            let s = settle_with_edge(
+                (500, 400),
+                &current,
+                |e| layout_for(&theme, 1.0, e, f),
+                &ms,
+                24.0,
+                true,
+            )
+            .unwrap();
+            assert_eq!(s.origin.1 + current.margin as i32, 48, "{f:?}");
+            let bottom = layout_for(&theme, 1.0, Edge::Bottom, f);
+            assert_eq!(bottom.reserve_above, CARD_RESERVE);
+            assert_eq!(bottom.shape, f.chosen);
+        }
+    }
+
+    /// O caminho de `notch_window::refit`: centro mantido e depois
+    /// reencostado na borda (spec 006, FR-003a).
+    fn refit_on(
+        origin: (i32, i32),
+        old: &Layout,
+        f: Form,
+        edge: Edge,
+        hover: bool,
+    ) -> (Settled, Layout) {
+        refit_at(origin, old, f, edge, hover, 1.0)
+    }
+
+    fn refit_at(
+        origin: (i32, i32),
+        old: &Layout,
+        f: Form,
+        edge: Edge,
+        hover: bool,
+        monitor_scale: f64,
+    ) -> (Settled, Layout) {
+        let theme = default_theme();
+        let ms = monitors();
+        let new = layout_for(&theme, 1.0, edge, f);
+        let target = keep_pill_center(origin, old, &new, monitor_scale);
+        let s = settle_with_edge(
+            (target.0.round() as i32, target.1.round() as i32),
+            &new,
+            |e| layout_for(&theme, 1.0, e, f),
+            &ms,
+            24.0,
+            hover,
+        )
+        .unwrap();
+        let after = layout_for(&theme, 1.0, s.edge, f);
+        (s, after)
+    }
+
+    #[test]
+    fn changing_shape_or_rows_keeps_the_notch_on_its_edge_and_on_screen() {
+        let theme = default_theme();
+        let ms = monitors();
+        let work = ms[0].work;
+        let forms = [
+            Form::default(),
+            form(Shape::Card, 1),
+            form(Shape::Card, 4),
+            form(Shape::Drop, 1),
+            form(Shape::Drop, 2),
+        ];
+        for edge in [Edge::Top, Edge::Bottom] {
+            for from in forms {
+                for to in forms {
+                    // Começa encostado na borda.
+                    let old_free = layout_for(&theme, 1.0, edge, from);
+                    let start = settle_with_edge(
+                        (800, if edge == Edge::Top { 0 } else { 900 }),
+                        &old_free,
+                        |e| layout_for(&theme, 1.0, e, from),
+                        &ms,
+                        24.0,
+                        true,
+                    )
+                    .unwrap();
+                    assert_eq!(start.edge, edge);
+                    let (s, after) = refit_on(start.origin, &old_free, to, edge, true);
+                    assert_eq!(s.edge, edge, "{from:?} → {to:?} em {edge:?}");
+                    let top = s.origin.1 as f64 + after.pill.y;
+                    let bottom = top + after.pill.height;
+                    match edge {
+                        Edge::Top => assert_eq!(top, work.y as f64),
+                        _ => assert_eq!(bottom, (work.y + work.height as i32) as f64),
+                    }
+                }
+            }
+        }
+        // No monitor de 150%: Pílula → Cartão de 4 linhas continua na base.
+        let old = layout_for(&theme, 1.0, Edge::Bottom, Form::default());
+        let start = settle_with_edge(
+            (2500, 1300),
+            &old,
+            |e| layout_for(&theme, 1.0, e, Form::default()),
+            &ms,
+            24.0,
+            true,
+        )
+        .unwrap();
+        assert_eq!(start.edge, Edge::Bottom);
+        let (s2, after) = refit_at(
+            start.origin,
+            &old,
+            form(Shape::Card, 4),
+            Edge::Bottom,
+            true,
+            1.5,
+        );
+        assert_eq!(s2.edge, Edge::Bottom);
+        let bottom = s2.origin.1 as f64 + (after.pill.y + after.pill.height) * 1.5;
+        assert!((bottom - 1392.0).abs() <= 1.0, "{bottom}");
+        // Solto, longe das bordas, continua solto e dentro da tela.
+        let old = layout_for(&theme, 1.0, Edge::Free, Form::default());
+        let (s, after) = refit_on((800, 400), &old, form(Shape::Card, 4), Edge::Free, false);
+        assert_eq!(s.edge, Edge::Free);
+        assert!(s.origin.1 as f64 + after.pill.y + after.pill.height <= 1032.0);
+    }
+
+    #[test]
+    fn visible_region_follows_the_shape_widened_by_the_margin() {
+        let theme = default_theme();
+        for f in [Form::default(), form(Shape::Card, 1), form(Shape::Card, 4)] {
+            for edge in [Edge::Top, Edge::Bottom, Edge::Free] {
+                let l = layout_for(&theme, 1.0, edge, f);
+                // Visível e sem card, nunca a janela inteira (também no topo).
+                assert!(region_for(&l, 1.0, false, true, false, edge, 0.5).is_some());
+                for s in [1.0, 1.25, 1.5, 2.0] {
+                    let Region::RoundRect { rect, diameter } = shape_region(&l, s) else {
+                        panic!("forma arredondada")
+                    };
+                    let m = l.margin;
+                    assert_eq!(rect.x, ((l.pill.x - m) * s).round() as i32, "{f:?} {s}");
+                    assert_eq!(
+                        rect.x + rect.width,
+                        ((l.pill.x + l.pill.width + m) * s).round() as i32
+                    );
+                    assert_eq!(rect.y, ((l.pill.y - m) * s).round() as i32);
+                    assert_eq!(diameter, (2.0 * (l.pill.radius + m) * s).round() as i32);
+                    // A janela fechada é mais larga que a forma estreita: a
+                    // sobra fica de fora da região (R8).
+                    assert!(rect.x >= 0);
+                    assert!(rect.x + rect.width <= (l.window_size.width * s).ceil() as i32);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn narrow_pill_sits_in_the_middle_of_the_wider_window() {
+        let mut theme = default_theme();
+        theme.size.width = 80.0;
+        theme.size.height = 24.0;
+        theme.corner_radius = 12.0;
+        let l = shape_layout(&theme, 1.0, Shape::Pill, 1);
+        assert_eq!(l.window_size.width, CARD_MIN_WIDTH + 2.0 * l.margin);
+        assert_eq!(l.pill.x, l.margin + 60.0);
+        // A região não pega as sobras dos lados.
+        let Region::RoundRect { rect, .. } = shape_region(&l, 1.0) else {
+            panic!()
+        };
+        assert_eq!(rect.x, 60);
+        assert_eq!(rect.width, 80 + 2 * l.margin as i32);
+        // O traço fica centrado na pílula, não na janela.
+        let strip = strip_region(&l, 1.0, Edge::Top, 0.5);
+        assert_eq!(strip.x, (l.pill.x + 20.0) as i32);
+    }
+
+    #[test]
+    fn transparent_corner_is_outside_the_region() {
+        // Um ponto além da margem, na diagonal do canto do Cartão, cai fora
+        // da elipse do canto da região.
+        let theme = default_theme();
+        let l = layout_for(&theme, 1.0, Edge::Top, form(Shape::Card, 2));
+        let Region::RoundRect { rect, diameter } = shape_region(&l, 1.0) else {
+            panic!()
+        };
+        let r = diameter as f64 / 2.0;
+        let (cx, cy) = (rect.x as f64 + r, rect.y as f64 + r);
+        let inside = |x: f64, y: f64| {
+            if x < cx && y < cy {
+                (x - cx).powi(2) + (y - cy).powi(2) <= r * r
+            } else {
+                x >= rect.x as f64 && y >= rect.y as f64
+            }
+        };
+        assert!(!inside(rect.x as f64 + 1.0, rect.y as f64 + 1.0));
+        assert!(inside(l.pill.x + l.pill.width / 2.0, l.pill.y + 1.0));
+        // Em outras escalas: um ponto na diagonal do canto da forma, a mais
+        // de `margin` do contorno, fica fora; a forma fica dentro.
+        for s in [1.25, 1.5, 2.0] {
+            let Region::RoundRect { rect, diameter } = shape_region(&l, s) else {
+                panic!()
+            };
+            let r = diameter as f64 / 2.0;
+            let (cx, cy) = (rect.x as f64 + r, rect.y as f64 + r);
+            let corner_radius = l.pill.radius * s;
+            let (fx, fy) = (l.pill.x * s + corner_radius, l.pill.y * s + corner_radius);
+            let d = (corner_radius + l.margin * s + 2.0) / std::f64::consts::SQRT_2;
+            assert!((fx - d - cx).powi(2) + (fy - d - cy).powi(2) > r * r, "{s}");
+            let inner = (corner_radius - 1.0) / std::f64::consts::SQRT_2;
+            assert!(
+                (fx - inner - cx).powi(2) + (fy - inner - cy).powi(2) <= r * r,
+                "{s}"
+            );
+        }
     }
 
     #[test]
@@ -859,7 +1262,7 @@ mod tests {
     fn switching_edges_changes_the_window_but_not_the_pill() {
         let ms = monitors();
         let top = base_layout();
-        let bottom = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let bottom = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         // Da base para o topo: a janela perde a reserva e a pílula fica onde
         // foi solta (encostada no topo).
         let from_bottom = (500, 300 - bottom.pill.y as i32);
@@ -882,7 +1285,7 @@ mod tests {
     #[test]
     fn saved_edge_wins_when_reopening() {
         let ms = monitors();
-        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         // Barra de tarefas mudou: a pílula volta encostada na base nova.
         let o = place_at_edge((500, 300), &bl, &ms, Edge::Bottom);
         assert_eq!(o.1 as f64 + bl.pill.y + bl.pill.height, 1032.0);
@@ -907,7 +1310,7 @@ mod tests {
     #[test]
     fn bottom_layout_reserves_room_for_the_card_above() {
         let top = base_layout();
-        let bottom = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let bottom = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         assert_eq!(bottom.reserve_above, CARD_RESERVE);
         assert_eq!(bottom.pill.y, top.pill.y + CARD_RESERVE);
         assert_eq!(
@@ -915,15 +1318,18 @@ mod tests {
             top.window_size.height + CARD_RESERVE
         );
         assert_eq!(
-            layout_for(&test_theme(), 1.5, Edge::Bottom).reserve_above,
+            layout_for(&test_theme(), 1.5, Edge::Bottom, Form::default()).reserve_above,
             480.0
         );
-        assert_eq!(layout_for(&test_theme(), 1.0, Edge::Top), top);
+        assert_eq!(
+            layout_for(&test_theme(), 1.0, Edge::Top, Form::default()),
+            top
+        );
     }
 
     #[test]
     fn bottom_region_is_the_strip_at_the_bottom_or_the_pill_without_the_reserve() {
-        let l = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let l = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         for s in [1.0, 1.25, 1.5, 2.0] {
             let strip = strip_region(&l, s, Edge::Bottom, 1.0);
             let pill_bottom = ((l.pill.y + l.pill.height) * s).round() as i32;
@@ -932,8 +1338,11 @@ mod tests {
         }
         // À mostra (ou no modo sempre visível), a reserva não segura cliques.
         let shown = region_for(&l, 1.0, false, true, false, Edge::Bottom, 1.0).unwrap();
-        assert_eq!(shown.y, (l.pill.y - l.margin) as i32);
-        assert_eq!(shown.y + shown.height, l.window_size.height as i32);
+        let Region::RoundRect { rect, .. } = shown else {
+            panic!("forma arredondada")
+        };
+        assert_eq!(rect.y, (l.pill.y - l.margin) as i32);
+        assert_eq!(rect.y + rect.height, l.window_size.height as i32);
         assert_eq!(
             region_for(&l, 1.0, true, true, false, Edge::Bottom, 1.0),
             Some(shown)
@@ -947,7 +1356,7 @@ mod tests {
 
     #[test]
     fn card_opens_above_inside_the_reserve_without_moving_the_window() {
-        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom);
+        let bl = layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default());
         let work = MonitorRect {
             x: 0,
             y: 0,
@@ -1027,25 +1436,31 @@ mod tests {
         let l = base_layout();
         assert_eq!(
             region_for(&l, 1.0, true, false, false, Edge::Top, 1.0),
-            Some(strip_region(&l, 1.0, Edge::Top, 1.0))
+            Some(Region::Rect(strip_region(&l, 1.0, Edge::Top, 1.0)))
         );
-        assert_eq!(region_for(&l, 1.0, true, true, false, Edge::Top, 1.0), None);
+        // À mostra, a forma; com o card aberto, a janela inteira.
+        assert_eq!(
+            region_for(&l, 1.0, true, true, false, Edge::Top, 1.0),
+            Some(shape_region(&l, 1.0))
+        );
         assert_eq!(region_for(&l, 1.0, true, false, true, Edge::Top, 1.0), None);
         assert_eq!(
             region_for(&l, 1.0, false, false, false, Edge::Top, 1.0),
-            None
+            Some(shape_region(&l, 1.0))
         );
         // DPI mudado com o mesmo layout: x e largura em px físicos.
-        let at2 = region_for(&l, 2.0, true, false, false, Edge::Top, 1.0).unwrap();
+        let Some(Region::Rect(at2)) = region_for(&l, 2.0, true, false, false, Edge::Top, 1.0)
+        else {
+            panic!("traço")
+        };
         assert_eq!((at2.x, at2.width, at2.height), (20, 400, STRIP_REGION_PX));
         // Escala mudada: a região acompanha o novo tamanho.
         let big = layout(&test_theme(), 1.5);
-        assert_eq!(
-            region_for(&big, 1.25, true, false, false, Edge::Top, 1.0)
-                .unwrap()
-                .width,
-            375
-        );
+        let Some(Region::Rect(strip)) = region_for(&big, 1.25, true, false, false, Edge::Top, 1.0)
+        else {
+            panic!("traço")
+        };
+        assert_eq!(strip.width, 375);
     }
 
     #[test]
@@ -1131,8 +1546,8 @@ mod tests {
         );
         // Na base, com a reserva, o centro da pílula também fica no lugar.
         let (a, b) = (
-            layout_for(&test_theme(), 1.0, Edge::Bottom),
-            layout_for(&test_theme(), 1.5, Edge::Bottom),
+            layout_for(&test_theme(), 1.0, Edge::Bottom, Form::default()),
+            layout_for(&test_theme(), 1.5, Edge::Bottom, Form::default()),
         );
         let o = keep_pill_center((100, 100), &a, &b, 1.25);
         let before = (

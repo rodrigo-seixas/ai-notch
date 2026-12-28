@@ -221,6 +221,7 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                     }
                     if any {
                         crate::settings_window::notify_changed(&app);
+                        crate::notch_window::sync_rows(&app);
                     }
                 };
                 run_round(&providers, now_ms, |id| attempt(id, &version), announce).await;

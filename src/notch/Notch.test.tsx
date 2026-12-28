@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { Notch } from "./Notch";
+import { Notch, notchProviders } from "./Notch";
+import type { ProviderSnapshot } from "./provider";
 
 // Guarda do princípio VII (FR-012): fora de themeToCss.ts, nenhum arquivo da
 // interface pode ter cor ou medida em px escrita à mão.
@@ -29,6 +30,27 @@ describe("guarda de aparência fixa", () => {
     expect(text).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(text).not.toMatch(/\b(rgb|rgba|hsl|hsla)\(/);
     expect(text).not.toMatch(/\d+(\.\d+)?px/);
+  });
+});
+
+// Mesma tabela que o Rust usa para o tamanho da janela (spec 006, R4).
+describe("IAs no notch", () => {
+  const table = JSON.parse(
+    readFileSync(join(root, "tests/fixtures/notch-rows-cases.json"), "utf8"),
+  ) as { cases: { name: string; snapshots: Partial<ProviderSnapshot>[]; shown: number; rows: number }[] };
+  it.each(table.cases)("$name", ({ snapshots, shown, rows }) => {
+    const full = snapshots.map((s) => ({
+      ring: null,
+      windows: [],
+      plan: null,
+      fetchedAt: null,
+      retryAt: null,
+      nextAttemptAt: null,
+      ...s,
+    })) as ProviderSnapshot[];
+    const ids = notchProviders(full);
+    expect(ids).toHaveLength(shown);
+    expect(Math.min(4, Math.max(1, ids.length))).toBe(rows);
   });
 });
 

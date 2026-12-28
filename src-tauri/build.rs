@@ -17,6 +17,7 @@ fn main() {
             "set_visibility_mode",
             "set_effect",
             "set_rest_opacity",
+            "set_shape",
             "set_shortcut",
             "clear_shortcut",
             "pause_shortcut",

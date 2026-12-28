@@ -484,3 +484,57 @@ describe("atalho de teclado no notch (spec 004b, história 2)", () => {
     expect(invoke).toHaveBeenCalledWith("set_card_open", expect.objectContaining({ open: false }));
   });
 });
+
+describe("formas (spec 006)", () => {
+  const cardState = { ...defaultState, shape: "card" as const, rows: 2 };
+
+  it("o quadro leva a classe da forma e o Cartão desenha uma linha por IA", async () => {
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "get_notch_state") return Promise.resolve(cardState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--shape-card")).toBe(true);
+    expect(el.querySelectorAll(".notch--card .notch__row")).toHaveLength(2);
+    expect(document.documentElement.style.getPropertyValue("--notch-card-row-height")).toBe("32px");
+  });
+
+  it("CSS do Cartão: a linha da IA continua em linha, e o reinício usa a cor do texto", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    expect(css).toMatch(/\.notch__row\.notch__provider \{\s*display: flex;/);
+    expect(css).toMatch(/\.notch--card \{[^}]*flex-direction: column;/);
+    expect(css).toMatch(/\.notch__row \{[^}]*height: var\(--notch-card-row-height\);/);
+    expect(css).toMatch(/\.notch__row-reset \{[^}]*color: var\(--notch-fg\);/);
+  });
+
+  it("estado novo com outra forma e o card aberto: o card fecha e reabre na próxima passada", async () => {
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(defaultState);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      if (cmd === "set_card_open")
+        return Promise.resolve(args?.open ? { ...openState } : defaultState);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    await act(async () => pointer("pointerover", el.querySelector(".notch-hover")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(el.querySelector(".usage-card:not(.usage-card--measuring)")).not.toBeNull();
+    // O Rust troca a forma e fecha o card (set_shape).
+    await act(async () => handlers.get("notch://state-changed")!({ payload: cardState }));
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--shape-card")).toBe(true);
+    expect(frame.classList.contains("notch-frame--shape-pill")).toBe(false);
+    expect(el.querySelector(".usage-card:not(.usage-card--measuring)")).toBeNull();
+    invoke.mockClear();
+    await act(async () => pointer("pointerout", frame));
+    await act(async () => pointer("pointerover", el.querySelector(".notch__row")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(cardCalls()).toEqual([["set_card_open", expect.objectContaining({ open: true })]]);
+  });
+});
+
