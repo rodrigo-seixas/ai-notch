@@ -8,7 +8,7 @@ _Levantamento feito pelo Rodrigo em 24/12/2026. Status em 28/12/2026: P01, P02, 
 - **P03 (atalho):** entregue na spec 004b, versão 0.7.0. O atalho mostra e esconde o notch. O Rodrigo testou e aprovou para manter por enquanto, mas disse que **não é nesse formato de funcionalidade que ele vai querer**. Vamos voltar nele mais para a frente, com uma spec própria, começando por entender o que ele espera do atalho.
 - **P04 (efeitos):** Fade e Deslizar entregues na spec 004; Zoom e Desfoque na 004b, versão 0.7.1. A dissolução fica para depois.
 - **P05 e P06:** entregues na spec 002.
-- **P08 (formas), primeira leva:** Pílula, Cartão (versão 0.8.0) e Gota (versão 0.8.1), na spec 006. A forma vem do tema e o usuário escolhe nas Configurações. Faltam pílula expandida, furo na tela, dividido e líquido, em specs próprias, todas antes do lançamento.
+- **P08 (formas), primeira leva:** Pílula, Cartão (versão 0.8.0) e Gota (versão 0.8.1), na spec 006. A forma vem do tema e o usuário escolhe nas Configurações. Faltam furo na tela, dividido e líquido, todas antes do lançamento. A pílula expandida saiu dos requisitos (decisão do Rodrigo em 28/12/2026).
 - **Próximas:** as outras formas de P08, o notch vertical nas laterais, depois ícones e fontes (P07, P09).
 
 A personalização é o principal diferencial do AI Notch em relação ao CodeNotch, que inspirou o projeto. Por isso ela virou o princípio VII da constituição: nenhum valor visual ou de comportamento do notch fica fixo no código, e o tema padrão é só um tema entre outros.
@@ -25,7 +25,7 @@ A personalização é o principal diferencial do AI Notch em relação ao CodeNo
 | P05 | Tamanho | Com o notch visível, o usuário aumenta ou diminui o tamanho. |
 | P06 | Posição | O usuário arrasta o notch para qualquer lugar da tela, e a posição fica salva. |
 | P07 | Ícones | O ícone de cada IA pode ser o ícone oficial ou uma imagem escolhida pelo usuário. |
-| P08 | Forma | Várias formas: pílula, pílula expandida, cartão expandido, gota (teardrop/waterdrop, que também cobre a "bolha d'água"), furo na tela (punch-hole), dividido (split/dual pill) e líquido (gooey/metaball). A primeira versão sai com menos formas, mas **todas precisam estar prontas antes do lançamento**. |
+| P08 | Forma | Várias formas: pílula, ~~pílula expandida~~ (removida em 28/12/2026), cartão expandido, gota (teardrop/waterdrop, que também cobre a "bolha d'água"), furo na tela (punch-hole), dividido (split/dual pill) e líquido (gooey/metaball). A primeira versão sai com menos formas, mas **todas precisam estar prontas antes do lançamento**. |
 | P09 | Fonte | A fonte do consumo pode ser escolhida entre algumas opções, e o usuário pode importar outras. |
 | P10 | Card de detalhes | Ao passar o mouse sobre uma IA, abre um card com informações detalhadas. |
 | P11 | Card de detalhes | O card também poderá ser personalizado no futuro. |
