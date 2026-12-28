@@ -226,3 +226,17 @@ describe("modo escondido com toque (spec 004, revisão de QA)", () => {
     expect(frame.getAttribute("data-phase")).toBe("hidden");
   });
 });
+
+describe("borda de baixo (spec 004, história 2)", () => {
+  it("o traço fica no pé da pílula", async () => {
+    const bottom = { ...hiddenState, visibility: { ...hiddenState.visibility, edge: "bottom" as const } };
+    invoke.mockImplementation((cmd: string) => {
+      if (cmd === "get_notch_state") return Promise.resolve(bottom);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot]);
+      return Promise.resolve(null);
+    });
+    const el = await render();
+    expect(el.querySelector(".notch-frame")!.classList.contains("notch-frame--bottom")).toBe(true);
+    expect(el.querySelector(".notch-strip")).not.toBeNull();
+  });
+});

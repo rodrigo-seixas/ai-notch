@@ -6,10 +6,13 @@
 - **Por quê**: fora da região, a janela não existe para o Windows: o clique e o mouse vão para o app de baixo, e nada é desenhado (FR-003). Como nada se move, não há quadro com a pílula fora do lugar.
 - **Alternativas rejeitadas**: (a) encolher a janela até o traço: na borda de baixo a janela teria de subir para crescer (o quadro fantasma da spec 003); (b) `WS_EX_TRANSPARENT` ou ignorar o mouse na janela inteira: aí o traço também deixaria de perceber o mouse; (c) ler a posição do cursor a cada poucos ms: proibido pelo FR-007.
 - **A confirmar no Windows (gate, T014)**: a região corta também a entrada do WebView2 filho; a transparência continua certa dentro da região; não há quadro fantasma ao mostrar e esconder.
+- **Resultado do gate (Rodrigo, 28/12/2026, v0.5.0)**: aprovado. O clique logo abaixo do traço chega ao app de baixo, o notch não pisca nem aparece fora do lugar, e as leituras dos dois provedores seguiram normais. Memória ficou em cerca de 70 MB por bastante tempo, sem baixar (acima dos 65 MB da v0.4.0; segue em acompanhamento, e a spec de memória continua pendente). O plano B não foi necessário.
 - **Plano B, se o gate falhar**: encolher a janela até o traço só na borda de cima (cresce para baixo, como o card) e deixar a borda de baixo para a 004b.
 
 - **Região sempre em dia (revisão de QA)**: a região é um retângulo fixo em px físicos e não acompanha `set_size`. Uma função única, `sync_region`, recalcula e aplica a região depois de todo `set_size` e `set_position` (`open_card`, `close_card`, `apply_scale`, `refit_to_monitor_scale`, `settle`, `apply_visibility`, `set_revealed`). Quando a região seria a janela inteira (notch revelado no topo, ou modo sempre visível no topo), ela é nula (`SetWindowRgn(hwnd, 0)`), que segue o tamanho da janela sozinha. Depois da chamada, a região é do sistema: não chamar `DeleteObject`.
 - **Ao mostrar pelo menu** (`apply_visibility(true)` e segunda instância) no modo escondido, a região volta ao traço antes do `show()`.
+
+- **Bug do teste da v0.5.1 (Rodrigo, 28/12/2026)**: com a região da pílula na base, o Windows passou a desenhar a moldura clássica (barra de título e botões) e ela não saía mais. Causa: o tao mantém os estilos de moldura (`WS_CAPTION`, `WS_THICKFRAME`) numa janela sem decoração e só os esconde; com uma região, o Windows volta a desenhá-los. Os mesmos estilos fazem o arraste do Windows puxar a janela para baixo quando ela passa do topo, o que, somado ao ajuste 300 ms depois, dava o "passo para cima". Correção: `window_region::apply` tira esses estilos a cada chamada (o tao os reaplica ao mostrar a janela), e o ajuste depois de soltar caiu para 100 ms.
 
 ## R2. Card acima na borda de baixo (FR-012)
 

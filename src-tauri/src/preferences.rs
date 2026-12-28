@@ -14,6 +14,10 @@ use crate::theme::{DEFAULT_THEME_ID, Effect};
 pub const FILE_NAME: &str = "preferences.json";
 pub const MIN_SCALE: f64 = 0.5;
 pub const MAX_SCALE: f64 = 2.0;
+/// Versão atual do arquivo. A 2 veio com o tema padrão 20% maior (v0.5.1).
+pub const CURRENT_VERSION: u32 = 2;
+/// O tema padrão cresceu 20%: o 100% novo é o 120% antigo.
+const DEFAULT_THEME_GROWTH: f64 = 1.2;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -111,7 +115,7 @@ where
 impl Default for Preferences {
     fn default() -> Self {
         Preferences {
-            version: 1,
+            version: CURRENT_VERSION,
             active_theme: DEFAULT_THEME_ID.to_string(),
             visible: true,
             scale: 1.0,
@@ -150,11 +154,29 @@ fn read(config_dir: &Path) -> Option<Preferences> {
 /// corrompido (caso de borda "arquivo de preferências corrompido").
 pub fn load_or_repair(config_dir: &Path) -> Preferences {
     if let Some(prefs) = read(config_dir) {
-        return prefs;
+        let migrated = migrate(prefs.clone());
+        if migrated != prefs {
+            let _ = save(config_dir, &migrated);
+        }
+        return migrated;
     }
     let prefs = Preferences::default();
     if config_dir.join(FILE_NAME).exists() {
         let _ = save(config_dir, &prefs);
+    }
+    prefs
+}
+
+/// Atualiza preferências de versões antigas. Da 1 para a 2, quem usa o tema
+/// padrão mantém o mesmo tamanho na tela: a escala é dividida por 1,2 (o
+/// 120% antigo vira 100%). Temas do usuário não mudaram de tamanho.
+pub fn migrate(mut prefs: Preferences) -> Preferences {
+    if prefs.version < 2 {
+        if prefs.active_theme == DEFAULT_THEME_ID {
+            let scale = prefs.clamped_scale() / DEFAULT_THEME_GROWTH;
+            prefs.scale = ((scale * 100.0).round() / 100.0).clamp(MIN_SCALE, MAX_SCALE);
+        }
+        prefs.version = 2;
     }
     prefs
 }
@@ -358,6 +380,47 @@ mod tests {
         };
         save(&dir.0, &prefs).unwrap();
         assert_eq!(load(&dir.0), prefs);
+    }
+
+    #[test]
+    fn version_1_keeps_the_same_size_on_screen_with_the_bigger_default_theme() {
+        let old = |scale: f64, theme: &str| Preferences {
+            version: 1,
+            scale,
+            active_theme: theme.into(),
+            ..Default::default()
+        };
+        assert_eq!(migrate(old(1.2, "padrao")).scale, 1.0);
+        assert_eq!(migrate(old(1.0, "padrao")).scale, 0.83);
+        assert_eq!(migrate(old(0.5, "padrao")).scale, MIN_SCALE);
+        assert_eq!(migrate(old(2.0, "padrao")).scale, 1.67);
+        // Tema do usuário: o tamanho não mudou, a escala também não.
+        assert_eq!(migrate(old(1.2, "azul")).scale, 1.2);
+        assert_eq!(migrate(old(1.2, "azul")).version, 2);
+        // Já migrado: não divide de novo.
+        let done = migrate(old(1.2, "padrao"));
+        assert_eq!(migrate(done.clone()), done);
+    }
+
+    #[test]
+    fn migration_is_saved_once() {
+        let dir = TempDir::new("migracao");
+        std::fs::write(
+            dir.0.join(FILE_NAME),
+            r#"{ "version": 1, "activeTheme": "padrao", "scale": 1.2 }"#,
+        )
+        .unwrap();
+        let prefs = load_or_repair(&dir.0);
+        assert_eq!((prefs.version, prefs.scale), (2, 1.0));
+        assert_eq!(load(&dir.0).scale, 1.0);
+        assert_eq!(load_or_repair(&dir.0).scale, 1.0);
+    }
+
+    #[test]
+    fn new_installs_start_at_version_2() {
+        assert_eq!(Preferences::default().version, CURRENT_VERSION);
+        let prefs: Preferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(migrate(prefs).scale, 1.0);
     }
 
     #[test]

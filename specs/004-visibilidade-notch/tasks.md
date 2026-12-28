@@ -44,7 +44,7 @@
 - [x] T011 [US1] Traço e estados de entrada e saída em `src/App.tsx` e `src/notch/notch.css` (efeito Fade fixo nesta fase; `prefers-reduced-motion` zera as transições, R5)
 - [x] T012 [US1] Comando `set_revealed` em `src-tauri/src/notch_window.rs` aplicando a região (T004, T005); no modo `hover`, a janela nasce com a região do traço, e mostrar pelo menu ou pela segunda instância volta ao traço (R1); a página não é suspensa no modo escondido (R6); registrar em `src-tauri/build.rs` e `src-tauri/capabilities/default.json`
 - [x] T013 [US1] Comando `set_visibility_mode` e o controle "Modo" na seção "Aparência" de `src/settings/Settings.tsx` (textos do contrato [appearance-ipc.md](./contracts/appearance-ipc.md)); salvar (FR-018); nesta fase, ligar `hover` encosta no topo; testes em `src/settings/Settings.test.tsx` e em `src-tauri/src/settings_window.rs`
-- [ ] T014 [US1] **Gate no Windows**: gerar o instalador no CI e o Rodrigo roda o "Gate" de [quickstart.md](./quickstart.md#gate-t008-antes-das-histórias-2-e-3); registrar o resultado em `research.md` (R1, R5, R6). Se a região não cortar a entrada do WebView2, aplicar o plano B de R1 antes de seguir
+- [x] T014 [US1] **Gate no Windows**: gerar o instalador no CI e o Rodrigo roda o "Gate" de [quickstart.md](./quickstart.md#gate-t008-antes-das-histórias-2-e-3); registrar o resultado em `research.md` (R1, R5, R6). Se a região não cortar a entrada do WebView2, aplicar o plano B de R1 antes de seguir
 
 **Checkpoint**: modo escondido no topo funcionando e validado no Windows.
 
@@ -67,13 +67,20 @@
 
 ### Testes
 
-- [ ] T015 [P] [US2] Testes em `src-tauri/src/placement.rs`: `snap_edge` encosta a até `snapDistance` × escala da área de trabalho; longe das bordas no modo `always` fica `free` (FR-009); no modo `hover` vai à borda mais próxima (FR-010); barra de tarefas no topo e na base (FR-011); borda compartilhada entre monitores gruda no monitor onde foi solto; monitor desconectado vai ao topo do principal; reabrir com a barra mudada continua encostado (R7)
-- [ ] T016 [P] [US2] Testes com a reserva na base (`Layout.reserve_above`, [data-model.md](./data-model.md#layout-spec-002-ganha), R2): `card_placement` não muda a origem ao abrir e fechar; card maior que a reserva cresce como antes; `settle_after_move`, `decide_origin`, `clamp_origin`, `monitor_for_point` e `keep_center` contam com a pílula (o `fy` salvo é igual com e sem reserva; mudar a escala não desloca a pílula); trocar de base para topo no `settle` encolhe a janela sem mover a pílula
+- [x] T015 [P] [US2] Testes em `src-tauri/src/placement.rs`: `snap_edge` encosta a até `snapDistance` × escala da área de trabalho; longe das bordas no modo `always` fica `free` (FR-009); no modo `hover` vai à borda mais próxima (FR-010); barra de tarefas no topo e na base (FR-011); borda compartilhada entre monitores gruda no monitor onde foi solto; monitor desconectado vai ao topo do principal; reabrir com a barra mudada continua encostado (R7)
+- [x] T016 [P] [US2] Testes com a reserva na base (`Layout.reserve_above`, [data-model.md](./data-model.md#layout-spec-002-ganha), R2): `card_placement` não muda a origem ao abrir e fechar; card maior que a reserva cresce como antes; `settle_after_move`, `decide_origin`, `clamp_origin`, `monitor_for_point` e `keep_center` contam com a pílula (o `fy` salvo é igual com e sem reserva; mudar a escala não desloca a pílula); trocar de base para topo no `settle` encolhe a janela sem mover a pílula
 
 ### Implementação
 
-- [ ] T017 [US2] `snap_edge` e a borda salva em `settle` (`src-tauri/src/notch_window.rs`, `src-tauri/src/placement.rs`), conforme Preferências.visibility.edge em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility); `set_visibility_mode("hover")` passa a usar a borda mais próxima
-- [ ] T018 [US2] Janela reservada na base e card abrindo só pela região, sem mover a janela (FR-012, R2), em `src-tauri/src/notch_window.rs` e `src-tauri/src/placement.rs`; no modo sempre visível na base, região = pílula com a margem (a reserva não segura cliques); traço e deslizar a partir da borda de baixo em `src/App.tsx` e `src/notch/notch.css`
+- [x] T017 [US2] `snap_edge` e a borda salva em `settle` (`src-tauri/src/notch_window.rs`, `src-tauri/src/placement.rs`), conforme Preferências.visibility.edge em [data-model.md](./data-model.md#preferências-de-visibilidade-preferencesjson--visibility); `set_visibility_mode("hover")` passa a usar a borda mais próxima
+- [x] T018 [US2] Janela reservada na base e card abrindo só pela região, sem mover a janela (FR-012, R2), em `src-tauri/src/notch_window.rs` e `src-tauri/src/placement.rs`; no modo sempre visível na base, região = pílula com a margem (a reserva não segura cliques); traço e deslizar a partir da borda de baixo em `src/App.tsx` e `src/notch/notch.css`
+
+**Notas da implementação (28/12/2026)**:
+- A reserva acima da pílula na base é `CARD_RESERVE` = 320 px lógicos × escala (`placement.rs`). Card mais alto que isso faz a janela crescer para cima, como antes.
+- No modo sempre visível, soltar a até 24 px do topo também encosta (FR-008). A posição padrão (8 px abaixo do topo) vale até o primeiro ajuste (arraste, tamanho ou troca de DPI), que encosta a pílula no topo.
+- Risco para o Cenário B: ao trocar de borda no modo sempre visível, a janela muda de tamanho e de lugar antes de a página receber o layout novo; pode haver um quadro com a pílula fora do lugar. No modo escondido não aparece (a região é só o traço).
+- Ao ligar o modo escondido, a borda fica solta (vale como topo) até o `settle`, que escolhe a mais próxima.
+- O efeito "Deslizar" a partir da base chega com a História 3 (T022).
 
 **Checkpoint**: Cenário B de [quickstart.md](./quickstart.md#cenário-b-grudar-na-borda-história-2).
 

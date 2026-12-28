@@ -26,7 +26,9 @@ pub const NOTCH_LABEL: &str = "notch";
 pub const STATE_CHANGED_EVENT: &str = "notch://state-changed";
 const THEMES_DIR: &str = "themes";
 /// Espera depois do último movimento antes de ajustar e salvar (FR-008).
-const MOVE_SETTLE_DELAY: Duration = Duration::from_millis(300);
+/// Curta para o ajuste (e o grudar na borda) vir logo depois de soltar, num
+/// passo só (v0.5.1: com 300 ms a pílula parava e depois "pulava").
+const MOVE_SETTLE_DELAY: Duration = Duration::from_millis(100);
 
 /// Conta os movimentos da janela; só o último dispara o ajuste.
 static MOVE_GENERATION: AtomicU64 = AtomicU64::new(0);
@@ -64,7 +66,12 @@ impl NotchRuntime {
     }
 
     pub fn layout(&self) -> Layout {
-        placement::layout(&self.loaded.theme, self.scale())
+        self.layout_at(self.scale(), self.visibility().edge)
+    }
+
+    /// Layout numa escala e borda dadas (a base tem a reserva para o card).
+    pub fn layout_at(&self, scale: f64, edge: Edge) -> Layout {
+        placement::layout_for(&self.loaded.theme, scale, edge)
     }
 
     pub fn hover_mode(&self) -> bool {
@@ -77,8 +84,8 @@ impl NotchRuntime {
         let prefs = &self.prefs.visibility;
         VisibilityState {
             mode: prefs.mode,
-            // `hover` com `free` (arquivo editado à mão) vai para o topo, a única
-            // borda do MVP (research.md R7).
+            // `hover` com `free` (arquivo editado à mão, ou antes do primeiro
+            // `settle`) vale como topo até o notch encostar (research.md R7).
             edge: match (prefs.mode, prefs.edge) {
                 (Mode::Hover, Edge::Free) => Edge::Top,
                 (_, edge) => edge,
@@ -241,17 +248,16 @@ fn monitors<R: Runtime>(window: &WebviewWindow<R>) -> (Vec<MonitorInfo>, usize) 
 /// Cria a janela na posição salva (ou na padrão) e a mostra se a preferência
 /// `visible` estiver ligada (FR-001, FR-004, FR-008, FR-009).
 pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
-    let (layout, saved, visible, hover) = {
+    let (layout_before, saved, visible) = {
         let runtime = app.state::<Mutex<NotchRuntime>>();
         let runtime = runtime.lock().unwrap();
         (
             runtime.layout(),
             runtime.prefs.position.clone(),
             runtime.prefs.visible,
-            runtime.hover_mode(),
         )
     };
-    let size = layout.window_size;
+    let size = layout_before.window_size;
     let window = WebviewWindowBuilder::new(app, NOTCH_LABEL, WebviewUrl::App("index.html".into()))
         .title("AI Notch")
         .inner_size(size.width, size.height)
@@ -267,15 +273,28 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
         .build()?;
 
     let (list, primary) = monitors(&window);
-    if let Some((x, y)) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) {
-        // No modo escondido o notch fica sempre encostado no topo (FR-010).
-        let (x, y) = if hover {
-            placement::settle_at_top((x, y), &layout, &list)
-                .map(|(o, _)| o)
-                .unwrap_or((x, y))
-        } else {
-            (x, y)
-        };
+    // Monitor salvo desconectado: o notch vai para o topo do principal, como
+    // na spec 002 (caso de borda da spec 004).
+    let layout = {
+        let runtime = app.state::<Mutex<NotchRuntime>>();
+        let mut rt = runtime.lock().unwrap();
+        let edge = placement::edge_after_reopen(saved.as_ref(), &list, rt.prefs.visibility.edge);
+        if edge != rt.prefs.visibility.edge {
+            let mut prefs = rt.prefs.clone();
+            prefs.visibility.edge = edge;
+            rt.update_prefs(prefs);
+        }
+        rt.layout()
+    };
+    if layout != layout_before {
+        window.set_size(LogicalSize::new(
+            layout.window_size.width,
+            layout.window_size.height,
+        ))?;
+    }
+    if let Some(origin) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) {
+        // Com a borda salva, a pílula volta encostada nela (research.md R7).
+        let (x, y) = placement::place_at_edge(origin, &layout, &list, edge_of(app));
         window.set_position(PhysicalPosition::new(x, y))?;
     }
     sync_region(app);
@@ -291,6 +310,8 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     request_low_memory(&window);
     if visible {
         window.show()?;
+        // Mostrar reaplica os estilos de moldura do tao (window_region.rs).
+        sync_region(app);
     } else {
         suspend(&window);
     }
@@ -319,6 +340,8 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
         resume(&window);
         // A janela não é focável: mostrar não tira o foco do app em uso.
         let _ = window.show();
+        // Mostrar reaplica os estilos de moldura do tao (window_region.rs).
+        sync_region(app);
         // Reenvia o estado: um tamanho mudado com o notch escondido pode ter
         // chegado à página enquanto ela estava suspensa.
         if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
@@ -428,37 +451,66 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let (layout, hover) = {
+    let (layout, scale, hover, edge, snap, theme) = {
         let runtime = runtime.lock().unwrap();
         // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
         // card aberto, a janela ampliada não é a posição do notch.
         if runtime.live_scale.is_some() || runtime.card.is_some() {
             return;
         }
-        (runtime.layout(), runtime.hover_mode())
+        (
+            runtime.layout(),
+            runtime.scale(),
+            runtime.hover_mode(),
+            runtime.visibility().edge,
+            runtime.loaded.theme.visibility.snap_distance,
+            runtime.loaded.theme.clone(),
+        )
     };
     let Ok(origin) = window.outer_position() else {
         return;
     };
     let (list, _) = monitors(&window);
-    let settled = if hover {
-        placement::settle_at_top((origin.x, origin.y), &layout, &list)
-    } else {
-        placement::settle_after_move((origin.x, origin.y), &layout, &list)
-    };
-    let Some((clamped, position)) = settled else {
+    let Some(settled) = placement::settle_with_edge(
+        (origin.x, origin.y),
+        &layout,
+        |e| placement::layout_for(&theme, scale, e),
+        &list,
+        snap,
+        hover,
+    ) else {
         return;
     };
-    if clamped != (origin.x, origin.y) {
-        let _ = window.set_position(PhysicalPosition::new(clamped.0, clamped.1));
-        sync_region(app);
+    {
+        let mut runtime = runtime.lock().unwrap();
+        let mut prefs = runtime.prefs.clone();
+        prefs.position = Some(settled.position.clone());
+        prefs.visibility.edge = settled.edge;
+        runtime.update_prefs(prefs);
     }
-    let mut runtime = runtime.lock().unwrap();
-    let prefs = Preferences {
-        position: Some(position),
-        ..runtime.prefs.clone()
-    };
-    runtime.update_prefs(prefs);
+    let edge_changed = placement::layout_for(&theme, scale, settled.edge) != layout;
+    if edge_changed {
+        let next = placement::layout_for(&theme, scale, settled.edge);
+        let _ = window.set_size(LogicalSize::new(
+            next.window_size.width,
+            next.window_size.height,
+        ));
+    }
+    if edge_changed || settled.origin != (origin.x, origin.y) {
+        let _ = window.set_position(PhysicalPosition::new(settled.origin.0, settled.origin.1));
+    }
+    sync_region(app);
+    if edge_changed || settled.edge != edge {
+        let state = runtime.lock().unwrap().state();
+        let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+    }
+}
+
+/// Borda resolvida agora (topo no modo escondido com a borda solta).
+fn edge_of<R: Runtime>(app: &AppHandle<R>) -> Edge {
+    app.try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().visibility().edge)
+        .unwrap_or_default()
 }
 
 /// Resposta de `set_scale` (contracts/ipc.md).
@@ -491,29 +543,54 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         runtime.live_scale = Some(scale);
         (old, runtime.state())
     };
-    let new_layout = placement::layout(&state.theme, scale);
+    let (edge, hover, snap) = {
+        let rt = runtime.lock().unwrap();
+        (
+            rt.visibility().edge,
+            rt.hover_mode(),
+            rt.loaded.theme.visibility.snap_distance,
+        )
+    };
+    let mut new_layout = placement::layout_for(&state.theme, scale, edge);
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
-    let old_size = placement::physical_window_size(&old_layout, monitor_scale);
-    let new_size = placement::physical_window_size(&new_layout, monitor_scale);
     let origin = window
         .outer_position()
         .map(|p| (p.x, p.y))
         .unwrap_or_default();
-    let mut target = placement::keep_center(origin, old_size, new_size);
+    // O centro da pílula fica no lugar (research.md R2).
+    let mut target = placement::keep_pill_center(origin, &old_layout, &new_layout, monitor_scale);
     let mut position = None;
+    let mut new_edge = edge;
     if commit {
         let (list, _) = monitors(&window);
         let rounded = (target.0.round() as i32, target.1.round() as i32);
-        let hover = runtime.lock().unwrap().hover_mode();
-        let settled = if hover {
-            placement::settle_at_top(rounded, &new_layout, &list)
-        } else {
-            placement::settle_after_move(rounded, &new_layout, &list)
-        };
-        if let Some((clamped, pos)) = settled {
-            target = (clamped.0 as f64, clamped.1 as f64);
-            position = Some(pos);
+        let theme = state.theme.clone();
+        if let Some(settled) = placement::settle_with_edge(
+            rounded,
+            &new_layout,
+            |e| placement::layout_for(&theme, scale, e),
+            &list,
+            snap,
+            hover,
+        ) {
+            target = (settled.origin.0 as f64, settled.origin.1 as f64);
+            new_layout = placement::layout_for(&theme, scale, settled.edge);
+            new_edge = settled.edge;
+            position = Some(settled.position);
         }
+    }
+    // Salva antes de redimensionar: a região e o estado enviado à página
+    // precisam da borda nova (revisão de QA).
+    if commit {
+        let mut runtime = runtime.lock().unwrap();
+        runtime.live_scale = None;
+        let mut prefs = Preferences {
+            scale,
+            position: position.or_else(|| runtime.prefs.position.clone()),
+            ..runtime.prefs.clone()
+        };
+        prefs.visibility.edge = new_edge;
+        runtime.update_prefs(prefs);
     }
     let _ = window.set_size(LogicalSize::new(
         new_layout.window_size.width,
@@ -524,16 +601,11 @@ pub fn apply_scale<R: Runtime>(app: &AppHandle<R>, scale: f64, commit: bool) -> 
         target.1.round() as i32,
     ));
     sync_region(app);
-    if commit {
-        let mut runtime = runtime.lock().unwrap();
-        runtime.live_scale = None;
-        let prefs = Preferences {
-            scale,
-            position: position.or_else(|| runtime.prefs.position.clone()),
-            ..runtime.prefs.clone()
-        };
-        runtime.update_prefs(prefs);
-    }
+    let state = if commit {
+        runtime.lock().unwrap().state()
+    } else {
+        state
+    };
     let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
     if commit {
         tray::refresh(app);
@@ -558,6 +630,7 @@ fn sync_region<R: Runtime>(app: &AppHandle<R>) {
             rt.hover_mode(),
             rt.revealed,
             rt.card.is_some(),
+            rt.visibility().edge,
         )
     };
     window_region::apply(&window, region);
@@ -592,14 +665,11 @@ fn prefs_for_mode(current: &Preferences, mode: Mode) -> Option<Preferences> {
     }
     let mut prefs = current.clone();
     prefs.visibility.mode = mode;
-    if mode == Mode::Hover {
-        prefs.visibility.edge = Edge::Top;
-    }
     Some(prefs)
 }
 
 /// Troca o modo de visibilidade e salva (FR-001, FR-018). Ao ligar o modo
-/// escondido, o notch encosta no topo (FR-010) e vira traço.
+/// escondido, o notch vai para a borda mais próxima (FR-010) e vira traço.
 pub fn set_visibility_mode<R: Runtime>(app: &AppHandle<R>, mode: Mode) {
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
@@ -871,8 +941,8 @@ mod tests {
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
-        assert_eq!(state.pill.width, 300.0);
-        assert_eq!(state.window_size.width, 300.0 + 2.0 * state.margin);
+        assert_eq!(state.pill.width, 360.0);
+        assert_eq!(state.window_size.width, 360.0 + 2.0 * state.margin);
         assert_eq!(runtime.warnings(), vec![ThemeWarning::LowContrast]);
         // Nomes dos campos que o frontend lê (contracts/ipc.md).
         let json = serde_json::to_value(&state).unwrap();
@@ -880,7 +950,7 @@ mod tests {
             assert!(json.get(key).is_some(), "falta {key}");
         }
         assert_eq!(json["theme"]["showIcon"], true);
-        assert_eq!(json["theme"]["cornerRadius"], 18.0);
+        assert_eq!(json["theme"]["cornerRadius"], 21.6);
     }
 
     fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {
@@ -956,12 +1026,16 @@ mod tests {
         assert_eq!(prefs_for_mode(&runtime.prefs, Mode::Always), None);
         let hover = prefs_for_mode(&runtime.prefs, Mode::Hover).unwrap();
         assert_eq!(hover.visibility.mode, Mode::Hover);
-        assert_eq!(hover.visibility.edge, Edge::Top);
         runtime.update_prefs(hover.clone());
         assert_eq!(preferences::load(&dir).visibility, hover.visibility);
+        // Até o `settle` escolher a borda mais próxima, a solta vale como topo.
+        runtime.prefs = hover.clone();
+        assert_eq!(runtime.visibility().edge, Edge::Top);
         // Voltar a sempre visível mantém a borda onde o notch está.
-        let back = prefs_for_mode(&hover, Mode::Always).unwrap();
-        assert_eq!(back.visibility.edge, Edge::Top);
+        let mut at_bottom = hover.clone();
+        at_bottom.visibility.edge = Edge::Bottom;
+        let back = prefs_for_mode(&at_bottom, Mode::Always).unwrap();
+        assert_eq!(back.visibility.edge, Edge::Bottom);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

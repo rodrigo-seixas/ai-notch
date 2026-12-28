@@ -1,6 +1,6 @@
 [package]
 name = "ai-notch"
-version = "0.5.0"
+version = "0.5.1"
 description = "Notch para Windows que mostra o consumo de cota dos assistentes de IA"
 authors = ["Rodrigo Seixas"]
 license = "MIT"
@@ -55,6 +55,7 @@ windows-core = "0.62"
 windows-sys = { version = "0.61", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Graphics_Gdi",
+    "Win32_UI_WindowsAndMessaging",
     "Win32_Foundation",
     "Win32_Security",
     "Win32_System_JobObjects",

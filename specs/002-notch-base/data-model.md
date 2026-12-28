@@ -32,7 +32,7 @@ Arquivo `preferences.json` na pasta de configuração do app. Campos ausentes as
 
 | Campo | Tipo | Padrão | Regra |
 |---|---|---|---|
-| `version` | inteiro | `1` | Versão do formato do arquivo |
+| `version` | inteiro | `2` | Versão do formato do arquivo. A 2 (v0.5.1) veio com o tema padrão 20% maior: ao ler a 1 com o tema padrão, a escala é dividida por 1,2 e o arquivo é regravado |
 | `activeTheme` | texto | `"padrao"` | `id` de um tema; se não existir ou for inválido, usa o padrão |
 | `visible` | booleano | `true` | FR-004 |
 | `scale` | número | `1.0` | De 0,5 a 2,0, em passos de 0,1 pelo menu; o arraste de borda arredonda para 0,01 |

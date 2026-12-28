@@ -77,6 +77,11 @@ body,
   pointer-events: none;
 }
 
+/* Na borda de baixo, o traço fica no pé da pílula (spec 004, história 2). */
+.notch-frame--bottom .notch-strip {
+  top: calc(var(--notch-y) + var(--notch-height) - var(--notch-strip-thickness));
+}
+
 .notch-frame--concealed .notch {
   opacity: 0;
 }

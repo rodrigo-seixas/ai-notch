@@ -3,12 +3,12 @@
   "id": "padrao",
   "name": "Padrão",
   "shape": "pill",
-  "size": { "width": 200, "height": 36 },
-  "cornerRadius": 18,
+  "size": { "width": 240, "height": 43.2 },
+  "cornerRadius": 21.6,
   "colors": { "background": "#111111F2", "text": "#F5F5F5", "border": "#FFFFFF1A" },
   "borderWidth": 1,
   "shadow": { "x": 0, "y": 2, "blur": 8, "color": "#00000059" },
-  "font": { "family": "Segoe UI Variable", "size": 13, "weight": 600 },
+  "font": { "family": "Segoe UI Variable", "size": 15.6, "weight": 600 },
   "opacity": 1,
   "showIcon": true,
   "usage": {
@@ -16,8 +16,8 @@
     "staleOpacity": 0.45,
     "warningAt": 70,
     "criticalAt": 90,
-    "ringWidth": 3,
-    "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 280, "cornerRadius": 12 }
+    "ringWidth": 3.6,
+    "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 336, "cornerRadius": 14.4 }
   },
   "visibility": {
     "stripThickness": 3,

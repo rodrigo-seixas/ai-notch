@@ -10,18 +10,20 @@ Arquivo JSON em UTF-8. Temas do usuário ficam em `%APPDATA%\com.rodrigoseixas.a
   "id": "padrao",
   "name": "Padrão",
   "shape": "pill",
-  "size": { "width": 200, "height": 36 },
-  "cornerRadius": 18,
+  "size": { "width": 240, "height": 43.2 },
+  "cornerRadius": 21.6,
   "colors": { "background": "#111111F2", "text": "#F5F5F5", "border": "#FFFFFF1A" },
   "borderWidth": 1,
   "shadow": { "x": 0, "y": 2, "blur": 8, "color": "#00000059" },
-  "font": { "family": "Segoe UI Variable", "size": 13, "weight": 600 },
+  "font": { "family": "Segoe UI Variable", "size": 15.6, "weight": 600 },
   "opacity": 1,
   "showIcon": true
 }
 ```
 
 Os valores acima são proposta para o visual inicial; mudá-los é só editar este arquivo.
+
+**Mudança na v0.5.1 (28/12/2026)**: a pedido do Rodrigo, o 120% de antes virou o 100% novo. O tema padrão ficou 20% maior em tudo o que é medida (pílula 240×43,2, raio 21,6, fonte 15,6, `usage.ringWidth` 3,6, `usage.card.width` 336, `usage.card.cornerRadius` 14,4). As preferências salvas passam da versão 1 para a 2: com o tema padrão, a escala é dividida por 1,2, para o notch continuar do mesmo tamanho na tela de quem já usava.
 
 ## Validação
 

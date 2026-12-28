@@ -1,4 +1,4 @@
-// Estado de exemplo para os testes: o tema padrão de contracts/theme-format.md.
+// Estado de exemplo para os testes: o tema padrão até a v0.5.0 (200×36), medidas fixas dos testes.
 import type { NotchState } from "./types";
 import type { ProviderSnapshot } from "./provider";
 
