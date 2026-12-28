@@ -301,6 +301,7 @@ function App() {
     "notch-frame",
     overEdge && !concealed ? "notch-frame--edge" : "",
     concealed ? "notch-frame--concealed" : "",
+    state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
   ]
     .filter(Boolean)
     .join(" ");
