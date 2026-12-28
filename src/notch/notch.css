@@ -98,14 +98,21 @@ body,
   height: var(--notch-strip-thickness);
   box-sizing: border-box;
   background: var(--notch-strip-color);
-  box-shadow: inset 0 0 0 var(--notch-strip-border-width) var(--notch-strip-border);
-  border-radius: var(--notch-strip-radius);
+  /* Encostado na borda da tela, o lado de dentro fica reto e sem destaque;
+     só o lado que fica para a tela é arredondado e tem a borda clara
+     (teste do Rodrigo em 28/12/2026). */
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-top: none;
+  border-radius: 0 0 var(--notch-strip-radius) var(--notch-strip-radius);
   pointer-events: none;
 }
 
 /* Na borda de baixo, o traço fica no pé da pílula (spec 004, história 2). */
 .notch-frame--bottom .notch-strip {
   top: calc(var(--notch-y) + var(--notch-height) - var(--notch-strip-thickness));
+  border-top: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-bottom: none;
+  border-radius: var(--notch-strip-radius) var(--notch-strip-radius) 0 0;
 }
 
 .notch-frame--concealed .notch {

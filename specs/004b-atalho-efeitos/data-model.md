@@ -6,7 +6,7 @@ Só as mudanças sobre a [spec 004](../004-visibilidade-notch/data-model.md).
 
 | Campo | Tipo | Padrão | Faixa | Observação |
 |---|---|---|---|---|
-| `stripThickness` | número (px na escala do notch) | **5** (era 3) | 1–8 (era 1–6) | Desenho limitado a 8 px físicos |
+| `stripThickness` | número (px na escala do notch) | **6** (era 3; 5 no primeiro teste) | 1–8 (era 1–6) | Desenho limitado a 8 px físicos |
 | `stripLength` | número (fração da pílula) | 0,5 | 0,2–1,0 | Novo; centralizado |
 | `stripBorderColor` | cor `#RRGGBBAA` | `#FFFFFF66` | cor válida | Novo; borda interna de 1 px |
 | `effect` | `none` \| `fade` \| `slide` \| **`zoom`** \| **`blur`** | `fade` | — | Dois valores novos |

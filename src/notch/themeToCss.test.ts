@@ -9,9 +9,9 @@ describe("themeToCss", () => {
   it("traço e duração do modo escondido (spec 004)", () => {
     const vars = themeToCss(defaultState);
     expect(vars["--notch-strip-color"]).toBe("#000000B3");
-    expect(vars["--notch-strip-thickness"]).toBe("5px");
+    expect(vars["--notch-strip-thickness"]).toBe("6px");
     expect(vars["--notch-reveal-duration"]).toBe("180ms");
-    // A 200%, 5 px lógicos seriam 10 px físicos: limitado aos 8 da região.
+    // A 200%, 6 px lógicos seriam 12 px físicos: limitado aos 8 da região.
     expect(themeToCss(defaultState, 2)["--notch-strip-thickness"]).toBe("4px");
     // Reduzir movimento e efeito "Nenhum" zeram a duração (FR-014).
     expect(themeToCss(defaultState, 1, true)["--notch-reveal-duration"]).toBe("0ms");
@@ -25,6 +25,9 @@ describe("themeToCss", () => {
     expect(vars["--notch-strip-width"]).toBe("100px");
     expect(vars["--notch-strip-left"]).toBe("60px");
     expect(vars["--notch-strip-border"]).toBe("#FFFFFF66");
+    // Cantos do lado de fora com o raio da espessura (6 px), limitado a 200%.
+    expect(vars["--notch-strip-radius"]).toBe("6px");
+    expect(themeToCss(defaultState, 2)["--notch-strip-radius"]).toBe("4px");
   });
 
   it("largura do traço bate com a região do Rust (tabela compartilhada)", () => {

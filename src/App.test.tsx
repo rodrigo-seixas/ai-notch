@@ -354,6 +354,9 @@ describe("traço e Fade (spec 004b, história 1)", () => {
     // A folha não usa @keyframes no notch, que recomeçariam do zero.
     const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8");
     expect(css).not.toMatch(/@keyframes/);
+    // Lado encostado na borda da tela: reto e sem destaque (topo e base).
+    expect(css).toMatch(/\.notch-strip \{[^}]*border-top: none;[^}]*border-radius: 0 0 var/);
+    expect(css).toMatch(/\.notch-frame--bottom \.notch-strip \{[^}]*border-bottom: none;[^}]*border-radius: var\(--notch-strip-radius\) var\(--notch-strip-radius\) 0 0/);
     expect(css).toContain("--notch-reveal-curve: cubic-bezier(0.4, 0, 0.2, 1)");
   });
 });

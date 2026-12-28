@@ -88,7 +88,8 @@ export function themeToCss(
     "--notch-strip-border": visibility.stripBorderColor,
     // Borda de 1 px físico, para ficar fina em qualquer DPI.
     "--notch-strip-border-width": px(1 / (devicePixelRatio > 0 ? devicePixelRatio : 1)),
-    "--notch-strip-radius": px(Math.min(2, visibility.stripThickness * scale, stripMax) / 2),
+    // Cantos do lado de fora tão redondos quanto o traço é grosso.
+    "--notch-strip-radius": px(Math.min(visibility.stripThickness * scale, stripMax)),
     "--notch-reveal-duration": `${revealDuration(state, reducedMotion)}ms`,
     "--card-x": px(card ? card.x : 0),
     "--card-y": px(card ? card.y : 0),

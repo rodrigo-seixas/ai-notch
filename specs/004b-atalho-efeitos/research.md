@@ -6,7 +6,9 @@
 - O limite da região do traço sobe de 5 para 8 px físicos (`STRIP_REGION_PX`).
 - A espessura padrão do tema sobe de 3 para 5, com faixa de 1 a 8.
 - A largura passa a ser `stripLength × largura da pílula`, centralizada, com padrão de 0,5 e faixa de 0,2 a 1,0. A região do Windows usa a mesma largura, então fora do traço os cliques passam.
-- A borda de destaque é um `box-shadow` interno de 1 px na cor `stripBorderColor` (padrão `#FFFFFF66`). O miolo continua com `stripColor`.
+- A borda de destaque tem 1 px físico na cor `stripBorderColor` (padrão `#FFFFFF66`), só nos três lados que ficam para a tela. O lado encostado na borda da tela fica reto e sem destaque. O miolo continua com `stripColor`.
+- Os cantos do lado de fora são arredondados com raio igual à espessura desenhada.
+- **Ajuste do teste de 28/12/2026:** a primeira versão (5 px, `box-shadow` em volta toda e cantos de 1 px) ficou "muito retangular". A espessura padrão subiu 20%, para 6, e a borda e os cantos passaram para o lado de fora.
 
 **Por quê**:
 - O Rodrigo não achava o traço sobre o papel de parede escuro.

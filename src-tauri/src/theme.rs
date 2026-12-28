@@ -68,7 +68,7 @@ pub struct ThemeVisibility {
 impl Default for ThemeVisibility {
     fn default() -> Self {
         ThemeVisibility {
-            strip_thickness: 5.0,
+            strip_thickness: 6.0,
             strip_length: 0.5,
             strip_color: "#000000B3".to_string(),
             strip_border_color: "#FFFFFF66".to_string(),
@@ -619,7 +619,7 @@ mod tests {
         let d = ThemeVisibility::default();
         assert_eq!(
             (d.strip_thickness, d.strip_length, d.effect_ms),
-            (5.0, 0.5, 320)
+            (6.0, 0.5, 320)
         );
         assert_eq!(d.strip_border_color, "#FFFFFF66");
         // Tema real da v0.6.0, sem os campos novos.

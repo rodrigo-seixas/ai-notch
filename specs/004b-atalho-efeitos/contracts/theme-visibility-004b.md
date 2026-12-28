@@ -4,7 +4,7 @@ Base: [contracts/theme-visibility.md da spec 004](../../004-visibilidade-notch/c
 
 ```json
 "visibility": {
-  "stripThickness": 5,
+  "stripThickness": 6,
   "stripLength": 0.5,
   "stripColor": "#000000B3",
   "stripBorderColor": "#FFFFFF66",
