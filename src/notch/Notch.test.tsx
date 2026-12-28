@@ -153,6 +153,13 @@ describe("Gota com 3 ou mais IAs", () => {
     expect(css).toMatch(/\.notch__more \{[^}]*color: var\(--notch-fg\);/);
   });
 
+  it("o desenho da Gota fica atrás do conteúdo (as partes das IAs não geram caixa)", () => {
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(/\.notch__provider \{[^}]*display: contents;/);
+    expect(css).toMatch(/\.notch--drop \{\s*isolation: isolate;/);
+    expect(css).toMatch(/\.notch__drop \{\s*z-index: -1;/);
+  });
+
   it("a sombra da Gota é cortada do lado da tela, no topo e na base", () => {
     const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
     expect(css).toMatch(/\.notch__drop \{[^}]*clip-path: inset\(0 -100vw -100vw -100vw\);/);

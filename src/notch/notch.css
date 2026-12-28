@@ -92,8 +92,15 @@ body,
   stroke-width: var(--notch-border-width);
 }
 
-.notch--drop > :not(.notch__drop) {
-  position: relative;
+/* O desenho fica atrás do conteúdo. As partes de cada IA usam
+   `display: contents` (não geram caixa), então `position` nelas não adianta:
+   o SVG vai para baixo de tudo dentro do contexto da própria Gota. */
+.notch--drop {
+  isolation: isolate;
+}
+
+.notch__drop {
+  z-index: -1;
 }
 
 .notch__more {
