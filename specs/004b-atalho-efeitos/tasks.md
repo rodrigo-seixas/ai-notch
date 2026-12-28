@@ -89,7 +89,7 @@ Nada a preparar: sem dependência nova (research.md R3).
 - [x] T017 [US3] `src/notch/notch.css` e `src/App.tsx`: classes `notch-frame--zoom` (escala 0,6 com origem na borda, topo ou base) e `notch-frame--blur` (desfoque de 8 px só nas fases de transição; em `hidden`, `visibility: hidden` sem filtro, research.md R6); visível sem `transform` nem `filter` (FR-015); reduzir movimento sem animação (research.md R6); testes em `src/App.test.tsx`
 - [x] T018 [P] [US3] Opções "Zoom" e "Desfoque" em `src/settings/Settings.tsx`; teste em `src/settings/Settings.test.tsx`
 - [x] T019 [US3] Subir a versão para 0.7.1 e rodar todas as checagens de T006 com `v0.7.1`
-- [ ] T020 [US3] Validação do Rodrigo no Windows: Cenário C e medição
+- [x] T020 [US3] Validação do Rodrigo no Windows: Cenário C e medição. *Validado pelo Rodrigo em 28/12/2026: Cenário C ok; a medição de memória não bateu a meta e ele vai repetir com mais detalhes depois.*
 
 ---
 
