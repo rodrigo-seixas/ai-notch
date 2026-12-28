@@ -73,7 +73,9 @@ Nada a preparar: sem dependência nova (research.md R3).
 - A revisão de QA achou dois bloqueadores, os dois corrigidos: fechar a janela no meio da gravação deixava o atalho solto, e um texto inválido durante a pausa não religava o anterior. O aviso passou a separar "a combinação nova está em uso" (o anterior continua) de "o atalho salvo não está funcionando".
 - O stub fora do Windows aceita qualquer registro; o comportamento real só é verificado no Cenário B.
 
-**Checkpoint**: PR 2 mesclado depois do Cenário B.
+- **Validação do Rodrigo (28/12/2026):** o atalho funcionou no Windows, mas "não é neste formato de funcionalidade" que ele vai querer. Fica como está por enquanto. Vamos voltar nele mais para a frente, numa spec própria (registrado em `docs/personalizacao.md`).
+
+**Checkpoint**: PR 2 mesclado em 28/12/2026 (PR 23).
 
 ---
 
@@ -83,17 +85,22 @@ Nada a preparar: sem dependência nova (research.md R3).
 
 **Teste independente**: Cenário C do [quickstart](./quickstart.md).
 
-- [ ] T002 [P] [US3] `Effect::Zoom` e `Effect::Blur` (`"zoom"`, `"blur"`) em `src-tauri/src/theme.rs` e `src/notch/types.ts` (FR-012); `preferences.json` com `effect: "zoom"` passa a valer e volta igual na reabertura (US3, cenário 5); valor desconhecido (`"dissolve"`) continua sem zerar o resto (data-model.md → Preferências.visibility.effect)
-- [ ] T017 [US3] `src/notch/notch.css` e `src/App.tsx`: classes `notch-frame--zoom` (escala 0,6 com origem na borda, topo ou base) e `notch-frame--blur` (desfoque de 8 px só nas fases de transição; em `hidden`, `visibility: hidden` sem filtro, research.md R6); visível sem `transform` nem `filter` (FR-015); reduzir movimento sem animação (research.md R6); testes em `src/App.test.tsx`
-- [ ] T018 [P] [US3] Opções "Zoom" e "Desfoque" em `src/settings/Settings.tsx`; teste em `src/settings/Settings.test.tsx`
-- [ ] T019 [US3] Subir a versão para 0.7.1 e rodar todas as checagens de T006 com `v0.7.1`
+- [x] T002 [P] [US3] `Effect::Zoom` e `Effect::Blur` (`"zoom"`, `"blur"`) em `src-tauri/src/theme.rs` e `src/notch/types.ts` (FR-012); `preferences.json` com `effect: "zoom"` passa a valer e volta igual na reabertura (US3, cenário 5); valor desconhecido (`"dissolve"`) continua sem zerar o resto (data-model.md → Preferências.visibility.effect)
+- [x] T017 [US3] `src/notch/notch.css` e `src/App.tsx`: classes `notch-frame--zoom` (escala 0,6 com origem na borda, topo ou base) e `notch-frame--blur` (desfoque de 8 px só nas fases de transição; em `hidden`, `visibility: hidden` sem filtro, research.md R6); visível sem `transform` nem `filter` (FR-015); reduzir movimento sem animação (research.md R6); testes em `src/App.test.tsx`
+- [x] T018 [P] [US3] Opções "Zoom" e "Desfoque" em `src/settings/Settings.tsx`; teste em `src/settings/Settings.test.tsx`
+- [x] T019 [US3] Subir a versão para 0.7.1 e rodar todas as checagens de T006 com `v0.7.1`
 - [ ] T020 [US3] Validação do Rodrigo no Windows: Cenário C e medição
 
 ---
 
+**Notas da implementação (28/12/2026)**:
+- O Desfoque é uma transição contínua, como o Fade, e não uma animação com `@keyframes`, para voltar do ponto onde estava quando o mouse sai e entra no meio do efeito. Escondido, o notch fica com `visibility: hidden` e não é pintado (research.md R6, ajustado).
+- O desfoque de 8 px vem de `themeToCss.ts` (`--notch-blur`), por causa da guarda de px escrito à mão no CSS.
+- O valor desconhecido dos testes passou de `"zoom"` para `"dissolve"`.
+
 ## Fase 6: Acabamento
 
-- [ ] T021 Documentar os campos novos em `specs/002-notch-base/contracts/theme-format.md` (link para [theme-visibility-004b.md](./contracts/theme-visibility-004b.md)) e marcar P03 e parte de P04 como entregues em `docs/personalizacao.md`
+- [x] T021 Documentar os campos novos em `specs/002-notch-base/contracts/theme-format.md` (link para [theme-visibility-004b.md](./contracts/theme-visibility-004b.md)) e marcar P03 e parte de P04 como entregues em `docs/personalizacao.md`
 
 ## Dependências e paralelismo
 

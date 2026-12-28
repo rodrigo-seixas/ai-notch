@@ -17,6 +17,9 @@ function fontFamily(family: string): string {
 /// Altura da região do traço, em px físicos (spec 004b, research.md R1).
 export const STRIP_REGION_PX = 8;
 
+/** Desfoque do efeito Desfoque, em px lógicos (spec 004b, research.md R6). */
+export const BLUR_PX = 8;
+
 /// Traço centralizado com `stripLength` × a largura da pílula, a mesma conta
 /// do `strip_region` do Rust (tests/fixtures/strip-width-cases.json).
 export function stripBox(pillX: number, pillWidth: number, length: number) {
@@ -91,6 +94,7 @@ export function themeToCss(
     // Cantos do lado de fora tão redondos quanto o traço é grosso.
     "--notch-strip-radius": px(Math.min(visibility.stripThickness * scale, stripMax)),
     "--notch-reveal-duration": `${revealDuration(state, reducedMotion)}ms`,
+    "--notch-blur": `${BLUR_PX}px`,
     "--card-x": px(card ? card.x : 0),
     "--card-y": px(card ? card.y : 0),
   };

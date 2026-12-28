@@ -29,6 +29,8 @@ Os valores acima são proposta para o visual inicial; mudá-los é só editar es
 
 Opcional; traço, tempos e efeito do modo escondido. Campos, faixas e padrões em [specs/004-visibilidade-notch/contracts/theme-visibility.md](../../004-visibilidade-notch/contracts/theme-visibility.md). O `opacity` do tema passa a ser o padrão da opacidade em repouso, arredondado a 10% e limitado a 30%–100%.
 
+A spec 004b acrescenta `stripLength` e `stripBorderColor`, muda os padrões do traço e do Fade e aceita os efeitos `zoom` e `blur`: veja [specs/004b-atalho-efeitos/contracts/theme-visibility-004b.md](../../004b-atalho-efeitos/contracts/theme-visibility-004b.md).
+
 ## Validação
 
 - Campo obrigatório ausente, tipo errado ou valor fora da faixa: o tema é **inválido** e o app usa o padrão (FR-014).

@@ -84,6 +84,6 @@ Na máquina, `shortcutToggle()` usa uma flag própria, `shortcutHold`, separada 
 - Com reduzir movimento, a duração é 0, como na spec 004.
 
 **Risco**: o `filter: blur` num WebView2 com janela transparente pode custar GPU durante os 320 ms.
-- Para não manter uma camada ativa em repouso, o filtro só fica aplicado durante as transições de entrar e de sair.
-- Na fase `hidden`, o notch fica com `visibility: hidden` e sem filtro.
+- O filtro é uma transição contínua, como o Fade, para voltar do ponto onde estava quando o mouse sai e entra no meio do efeito. Uma animação com `@keyframes` recomeçaria do zero.
+- Na fase `hidden`, o notch fica com `visibility: hidden` e não é pintado, então o filtro não custa nada em repouso. *(Ajuste da implementação: o plano previa tirar o filtro em `hidden`, mas aí a entrada não teria de onde partir.)*
 - A medição do quickstart é feita com Desfoque escolhido e o notch escondido.

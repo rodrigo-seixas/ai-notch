@@ -31,6 +31,8 @@ const EFFECTS: [Effect, string][] = [
   ["none", "Nenhum"],
   ["fade", "Fade"],
   ["slide", "Deslizar"],
+  ["zoom", "Zoom"],
+  ["blur", "Desfoque"],
 ];
 
 export function Settings({ api }: { api: SettingsApi }) {

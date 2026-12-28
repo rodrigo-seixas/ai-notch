@@ -337,6 +337,8 @@ function App() {
     concealed ? "notch-frame--concealed" : "",
     state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
     state.visibility.effect === "slide" ? "notch-frame--slide" : "",
+    state.visibility.effect === "zoom" ? "notch-frame--zoom" : "",
+    state.visibility.effect === "blur" ? "notch-frame--blur" : "",
     (pointerInside || cardOpen) && !concealed ? "notch-frame--active" : "",
   ]
     .filter(Boolean)

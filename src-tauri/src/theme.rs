@@ -38,13 +38,16 @@ pub struct Theme {
     pub visibility: ThemeVisibility,
 }
 
-/// Efeito de entrada e saída do notch (spec 004, FR-013).
+/// Efeito de entrada e saída do notch (spec 004, FR-013; Zoom e Desfoque
+/// na spec 004b, FR-012).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Effect {
     None,
     Fade,
     Slide,
+    Zoom,
+    Blur,
 }
 
 /// Seção `visibility` do tema; todo campo ausente usa o padrão

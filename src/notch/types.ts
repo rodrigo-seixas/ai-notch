@@ -29,7 +29,7 @@ export interface Usage {
 // Spec 004 (specs/004-visibilidade-notch/contracts/appearance-ipc.md).
 export type VisibilityMode = "always" | "hover";
 export type Edge = "top" | "bottom" | "free";
-export type Effect = "none" | "fade" | "slide";
+export type Effect = "none" | "fade" | "slide" | "zoom" | "blur";
 
 export interface VisibilityState {
   mode: VisibilityMode;

@@ -316,6 +316,57 @@ describe("efeito e opacidade (spec 004, história 3)", () => {
     expect(frame.classList.contains("notch-frame--bottom")).toBe(false);
   });
 
+  it("Zoom liga só a classe dele, na base e no topo (004b FR-012)", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "bottom", effect: "zoom" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--zoom")).toBe(true);
+    expect(frame.classList.contains("notch-frame--slide")).toBe(false);
+    expect(frame.classList.contains("notch-frame--bottom")).toBe(true);
+  });
+
+  it("Desfoque: a fase vai de escondido a aparecendo e a mostrado, com a classe do efeito", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "blur" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--blur")).toBe(true);
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    expect(document.documentElement.style.getPropertyValue("--notch-blur")).toBe("8px");
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    expect(frame.getAttribute("data-phase")).toBe("showing");
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+  });
+
+  it("CSS do Zoom e do Desfoque: só escondido, a partir da borda e sem animar com reduzir movimento (004b FR-013 a FR-015)", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const [main, reduced] = css.split("@media (prefers-reduced-motion: reduce)");
+    // Origem do Zoom no centro da borda do traço.
+    expect(main).toMatch(/\.notch-frame--zoom \.notch \{\s*transform-origin: center top;/);
+    expect(main).toMatch(/\.notch-frame--zoom\.notch-frame--bottom \.notch \{\s*transform-origin: center bottom;/);
+    // Visível nítido e no lugar: escala e filtro só valem escondido (FR-015).
+    for (const rule of main.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const [, selector, body] = rule;
+      if (/\b(transform|filter):/.test(body) && /--zoom|--blur/.test(selector)) {
+        expect(selector).toMatch(/--concealed/);
+      }
+    }
+    expect(main).toMatch(/\.notch-frame--zoom\.notch-frame--concealed \.notch \{\s*transform: scale\(0\.6\);/);
+    expect(main).toMatch(/\.notch-frame--blur\.notch-frame--concealed \.notch \{\s*filter: blur\(var\(--notch-blur\)\);/);
+    // Escondido, o notch do Desfoque não é pintado (research.md R6).
+    expect(main).toMatch(
+      /\.notch-frame--blur\[data-phase="hidden"\] \.notch,\s*\.notch-frame--blur\[data-phase="arming"\] \.notch \{\s*visibility: hidden;/,
+    );
+    // Reduzir movimento: sem transição, sem escala e sem filtro (FR-014).
+    expect(reduced).toMatch(/\.notch \{\s*transition: none;/);
+    expect(reduced).toMatch(/\.notch-frame--zoom\.notch-frame--concealed \.notch \{\s*transform: none;/);
+    expect(reduced).toMatch(/\.notch-frame--blur\.notch-frame--concealed \.notch \{\s*filter: none;/);
+  });
+
   it("Nenhum: aparece sem duração de efeito", async () => {
     serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "none" }), revealed: false });
     const el = await render();
