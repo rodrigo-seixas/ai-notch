@@ -14,7 +14,12 @@ O AI Notch mostra o Claude (spec 003) e o Codex (spec 005). O Grok é o terceiro
 
 **Proposta, para o Rodrigo confirmar na revisão**: ler a cota pelo próprio CLI da xAI (Grok Build, `grok`), como o Codex faz pelo app-server. O AI Notch não lê nem envia o token do Grok, e o CLI cuida do login. A alternativa, que ler o token de `auth.json` e chamar o endereço interno da xAI, fica fora de escopo (é a mesma zona cinzenta do Claude, spec 003).
 
-**Pendente do Rodrigo**: confirmar que tem SuperGrok e o `grok` instalado no Windows. Sem isso, a leitura não tem como ser validada.
+## Esclarecimentos
+
+### Sessão 2026-12-29
+
+- P: O Rodrigo tem o Grok Build e uma assinatura com cota? → R: Sim. Ele instalou o Grok Build 1.0.122 no Windows pelo PowerShell e entrou com `grok login`. O `/usage` mostra "Weekly limit (SuperGrok)", 28%, "Resets: January 1, 17:42".
+- P: `grok usage --json` serve? → R: Não. No Windows, o comando responde "can't show your plan's usage here yet". Fica só o caminho pela conexão interna do CLI (`grok agent stdio`), a confirmar com a sonda `scripts/grok-billing-probe.ps1`.
 
 ## Cenários de Usuário e Testes *(obrigatório)*
 
@@ -84,8 +89,8 @@ A seção Provedores mostra o Grok com o ícone oficial, o nome, a última leitu
 
 ## Premissas
 
-- O Rodrigo tem SuperGrok e o `grok` instalado (a confirmar).
-- O método de cota do CLI (`_x.ai/billing`) e os nomes dos campos vêm de projetos abertos, não da documentação da xAI. Se o CLI instalado não tiver o método, o plano avalia `grok usage --json`.
+- O Rodrigo tem SuperGrok e o `grok` instalado (confirmado em 29/12/2026).
+- O método de cota do CLI (`_x.ai/billing`) e os nomes dos campos vêm de projetos abertos, não da documentação da xAI. A sonda no Windows do Rodrigo confirma o formato antes do código.
 
 ## Fora de Escopo
 
