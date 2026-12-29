@@ -28,4 +28,4 @@
 
 - [x] T009 Versão 0.10.0 em `package.json`, `src-tauri/Cargo.toml` e lockfiles; `docs/personalizacao.md`
 - [ ] T010 Revisão do QA; todas as checagens; imagens das formas com 1, 2 e 3 IAs para o Rodrigo
-- [ ] T011 Validação do Rodrigo no Windows: Cenário A
+- [x] T011 Validação do Rodrigo no Windows: Cenário A
