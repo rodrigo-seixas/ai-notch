@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import { takeSnapshot, undoSteps, type Snapshot } from "./snapshot";
+import type { SettingsView } from "./types";
+
+const start: Snapshot = {
+  visible: true,
+  mode: "always",
+  shape: "pill",
+  effect: "fade",
+  restOpacityPercent: 100,
+  scale: 1,
+  autostart: true,
+  autoUpdate: true,
+  shortcut: null,
+};
+
+describe("retrato e Cancelar (spec 008, research.md R1)", () => {
+  it("sem mudança, nenhum passo", () => {
+    expect(undoSteps(start, { ...start })).toEqual([]);
+  });
+
+  it.each([
+    ["visible", { visible: false }, { kind: "visible", value: true }],
+    ["mode", { mode: "hover" }, { kind: "mode", value: "always" }],
+    ["shape", { shape: "drop" }, { kind: "shape", value: "pill" }],
+    ["effect", { effect: "zoom" }, { kind: "effect", value: "fade" }],
+    ["opacity", { restOpacityPercent: 40 }, { kind: "opacity", value: 100 }],
+    ["scale", { scale: 1.37 }, { kind: "scale", value: 1 }],
+    ["autostart", { autostart: false }, { kind: "autostart", value: true }],
+    ["autoUpdate", { autoUpdate: false }, { kind: "autoUpdate", value: true }],
+    ["shortcut", { shortcut: "Ctrl+Alt+N" }, { kind: "shortcut", value: null }],
+  ] as const)("%s sozinho", (_, change, step) => {
+    expect(undoSteps(start, { ...start, ...change })).toEqual([step]);
+  });
+
+  it("todas juntas, na ordem: visível, modo, forma, efeito, opacidade, tamanho, Windows, atualização, atalho", () => {
+    const changed: Snapshot = {
+      visible: false,
+      mode: "hover",
+      shape: "card",
+      effect: "blur",
+      restOpacityPercent: 30,
+      scale: 0.5,
+      autostart: false,
+      autoUpdate: false,
+      shortcut: "Ctrl+Alt+K",
+    };
+    expect(undoSteps(start, changed).map((s) => s.kind)).toEqual([
+      "visible",
+      "mode",
+      "shape",
+      "effect",
+      "opacity",
+      "scale",
+      "autostart",
+      "autoUpdate",
+      "shortcut",
+    ]);
+  });
+
+  it("o que muda por fora (atualização, provedores, avisos) não entra no retrato", () => {
+    const view = {
+      version: "0.9.0",
+      visible: true,
+      scalePercent: 100,
+      scale: 1,
+      canGrow: true,
+      canShrink: true,
+      isDefaultSize: true,
+      autostart: true,
+      autoUpdate: true,
+      warnings: [],
+      update: null,
+      providers: [],
+      appearance: {
+        mode: "always",
+        edge: "free",
+        effect: "fade",
+        restOpacityPercent: 100,
+        lowContrast: false,
+        shortcut: null,
+        shortcutError: null,
+        shape: "pill",
+        shapes: [],
+        shapeHint: false,
+      },
+    } as SettingsView;
+    const later = {
+      ...view,
+      update: { label: "Atualizar para v1.0.0", enabled: true },
+      warnings: ["x"],
+      providers: [{ provider: "claude" }],
+    } as SettingsView;
+    expect(undoSteps(takeSnapshot(view), takeSnapshot(later))).toEqual([]);
+  });
+
+  it("diferença mínima de arredondamento no tamanho não conta", () => {
+    expect(undoSteps(start, { ...start, scale: 1 + 1e-9 })).toEqual([]);
+  });
+});

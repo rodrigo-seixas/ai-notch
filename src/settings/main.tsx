@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Settings, type SettingsApi } from "./Settings";
 import { SETTINGS_CHANGED, type SettingsView } from "./types";
 import "./settings.css";
@@ -21,6 +22,17 @@ const api: SettingsApi = {
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),
   setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
   setShape: (shape) => invoke<SettingsView>("set_shape", { shape }),
+  setScaleExact: (scale) => invoke<SettingsView>("set_scale_exact", { scale }),
+  openPolicyLink: (kind) => invoke<void>("open_policy_link", { kind }),
+  closeWindow: () => getCurrentWindow().destroy(),
+  onCloseRequested: (handler) => {
+    // O X vale como Cancelar: a tela desfaz e fecha (spec 008, FR-006).
+    const unlisten = getCurrentWindow().onCloseRequested((event) => {
+      event.preventDefault();
+      handler();
+    });
+    return () => void unlisten.then((stop) => stop());
+  },
   setShortcut: (shortcut) => invoke<SettingsView>("set_shortcut", { shortcut }),
   clearShortcut: () => invoke<SettingsView>("clear_shortcut"),
   pauseShortcut: () => invoke<void>("pause_shortcut"),

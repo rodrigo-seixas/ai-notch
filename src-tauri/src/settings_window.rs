@@ -36,6 +36,9 @@ pub struct SettingsView {
     pub version: String,
     pub visible: bool,
     pub scale_percent: u32,
+    /// Escala exata, para Cancelar devolver um tamanho feito arrastando a
+    /// borda (spec 008, research.md R2).
+    pub scale: f64,
     pub can_grow: bool,
     pub can_shrink: bool,
     pub is_default_size: bool,
@@ -183,6 +186,7 @@ pub fn build_view(
         version: version.to_string(),
         visible,
         scale_percent: (scale * 100.0).round() as u32,
+        scale,
         can_grow: scale < MAX_SCALE,
         can_shrink: scale > MIN_SCALE,
         is_default_size: (scale - 1.0).abs() < 1e-9,
@@ -255,6 +259,9 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
     tauri::async_runtime::spawn(async move { create(&app) });
 }
 
+/// Tamanho fixo da tela (spec 008, FR-001); a janela não redimensiona.
+pub const WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
+
 fn create<R: Runtime>(app: &AppHandle<R>) {
     // Dois cliques rápidos podem chegar aqui juntos.
     if app.get_webview_window(SETTINGS_LABEL).is_some() {
@@ -263,7 +270,7 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
     let built =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
             .title("Configurações do AI Notch")
-            .inner_size(420.0, 520.0)
+            .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
             .resizable(false)
             .maximizable(false)
             .minimizable(false)
@@ -314,6 +321,39 @@ pub fn change_size<R: Runtime>(app: AppHandle<R>, steps: i32) -> SettingsView {
     };
     notch_window::apply_scale(&app, scale, true);
     current_view(&app)
+}
+
+/// Tamanho exato, usado pelo Cancelar (spec 008, contracts/settings-ipc.md).
+#[tauri::command]
+pub fn set_scale_exact<R: Runtime>(app: AppHandle<R>, scale: f64) -> SettingsView {
+    notch_window::apply_scale(&app, exact_scale(scale), true);
+    current_view(&app)
+}
+
+/// Escala dentro dos limites, com o mesmo arredondamento do arraste;
+/// valor que não é número vale o padrão.
+pub fn exact_scale(scale: f64) -> f64 {
+    crate::placement::clamp_scale(scale)
+}
+
+/// Endereço fixo de cada link do Sobre. A tela só escolhe a chave, nunca
+/// passa uma URL (spec 008, research.md R4).
+pub fn policy_url(kind: &str) -> Option<&'static str> {
+    match kind {
+        "privacy" => Some("https://github.com/rodrigo-seixas/ai-notch/blob/main/PRIVACY.md"),
+        "signing" => {
+            Some("https://github.com/rodrigo-seixas/ai-notch#política-de-assinatura-de-código")
+        }
+        _ => None,
+    }
+}
+
+/// Abre a política de privacidade ou a de assinatura no navegador padrão.
+#[tauri::command]
+pub fn open_policy_link(kind: String) -> Result<(), String> {
+    let url = policy_url(&kind).ok_or_else(|| "link desconhecido".to_string())?;
+    tauri_plugin_opener::open_url(url, None::<&str>)
+        .map_err(|_| "não foi possível abrir o link".to_string())
 }
 
 #[tauri::command]
@@ -545,6 +585,26 @@ mod tests {
         assert!(!wake, "já ligada não pede outra consulta");
         let json = serde_json::to_value(build_view("0.9.0", true, 1.0, true, &[], None)).unwrap();
         assert_eq!(json["autoUpdate"], true);
+    }
+
+    #[test]
+    fn exact_scale_stays_in_range_and_links_are_fixed() {
+        assert_eq!(exact_scale(1.37), 1.37);
+        assert_eq!(exact_scale(9.0), MAX_SCALE);
+        assert_eq!(exact_scale(0.1), MIN_SCALE);
+        assert_eq!(exact_scale(f64::NAN), 1.0);
+        assert_eq!(WINDOW_SIZE, (720.0, 520.0));
+        assert_eq!(
+            policy_url("privacy"),
+            Some("https://github.com/rodrigo-seixas/ai-notch/blob/main/PRIVACY.md")
+        );
+        assert_eq!(
+            policy_url("signing"),
+            Some("https://github.com/rodrigo-seixas/ai-notch#política-de-assinatura-de-código")
+        );
+        assert_eq!(policy_url("https://exemplo.com"), None);
+        let json = serde_json::to_value(build_view("0.9.0", true, 1.37, true, &[], None)).unwrap();
+        assert_eq!(json["scale"], 1.37);
     }
 
     #[test]

@@ -12,6 +12,8 @@ export interface SettingsView {
   version: string;
   visible: boolean;
   scalePercent: number;
+  /** Escala exata, para o Cancelar (spec 008). */
+  scale: number;
   canGrow: boolean;
   canShrink: boolean;
   isDefaultSize: boolean;

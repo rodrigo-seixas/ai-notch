@@ -27,13 +27,15 @@ Nada a preparar: a entrega 1 não tem dependência nova.
 - [x] T008 [US2] Comando `set_auto_update` e `autoUpdate` na view em `src-tauri/src/settings_window.rs` ([contracts/preferencia-atualizacao.md](./contracts/preferencia-atualizacao.md)), permissão em `build.rs` e `capabilities/settings.json`; testes da view e da gravação
 - [x] T009 [US2] Caixa "Procurar atualizações automaticamente" com o texto de ajuda em `src/settings/Settings.tsx`, `types.ts` e `main.tsx`; teste em `src/settings/Settings.test.tsx`: ligada por padrão, desmarcar chama `setAutoUpdate(false)`, rótulo associado e uso pelo teclado
 - [x] T010 Subir a versão para 0.9.0 e rodar todas as checagens (`cargo fmt --check`, `clippy`, `cargo test`, `npm test`, `tsc`, `npm run build`, `npm run test:node`, `check-version v0.9.0`); conferir no artefato do CI que a tela do instalador aparece (R4). *A tela, os acentos e a primeira linha sem caractere estranho ficam para o Cenário A (T011), no instalador do CI.*
-- [ ] T011 Validação do Rodrigo no Windows: Cenário A, inclusive a desinstalação (FR-012)
+- [x] T011 Validação do Rodrigo no Windows: Cenário A, inclusive a desinstalação (FR-012). *Validado pelo Rodrigo em 28/12/2026.*
 
 **Checkpoint**: projeto pronto para o pedido de adesão; o Rodrigo pode pedir à SignPath.
 
 ---
 
 ## Fase 3: História 3 - Cada versão assinada (P2) 🔒 PR 2, depois da adesão aceita
+
+*Em espera (28/12/2026): o pedido à SignPath fica para depois do lançamento, porque o formulário exige reputação (docs/assinatura-instalador.md).*
 
 **Teste independente**: Cenário B do [quickstart](./quickstart.md).
 

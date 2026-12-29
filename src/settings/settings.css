@@ -10,18 +10,105 @@ body {
 }
 
 .settings {
+  /* Spec 008: menu à esquerda, opções à direita, rodapé com Cancelar e Salvar. */
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  grid-template-rows: 1fr auto;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.settings__nav {
+  grid-row: 1 / 3;
+  padding: 20px 12px;
+  border-right: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+}
+
+.settings__nav [role="tablist"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings__tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings__tab:hover {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+
+.settings__tab[aria-selected="true"] {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-weight: 600;
+}
+
+.settings__tab:focus-visible {
+  outline: 2px solid Highlight;
+  outline-offset: 1px;
+}
+
+.settings__icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.settings__body {
   padding: 20px 24px;
+  overflow-y: auto;
+}
+
+.settings__footer {
+  grid-column: 2;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px;
+  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+}
+
+.settings__footer button {
+  min-width: 96px;
+  padding: 6px 14px;
+}
+
+.settings__footer .primary:not(:disabled) {
+  background: Highlight;
+  color: HighlightText;
+  border: 1px solid Highlight;
+}
+
+.settings .link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: LinkText;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
 }
 
 .settings h1 {
-  font-size: 20px;
-  margin: 0 0 16px;
+  font-size: 18px;
+  margin: 0 0 16px 10px;
 }
 
 .settings h2 {
-  font-size: 14px;
-  margin: 20px 0 8px;
-  opacity: 0.8;
+  font-size: 16px;
+  margin: 0 0 12px;
 }
 
 .settings .row {

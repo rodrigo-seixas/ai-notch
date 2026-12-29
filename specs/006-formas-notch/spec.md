@@ -150,7 +150,7 @@ Qualquer forma funciona como a pílula funciona hoje: no modo sempre visível e 
 
 ## Fora de Escopo
 
-- As outras formas: pílula expandida, furo na tela, dividido e líquido. Elas vêm em specs seguintes, todas antes do lançamento.
+- As outras formas: furo na tela, dividido e líquido. Elas vêm em specs seguintes, todas antes do lançamento. A pílula expandida saiu dos requisitos em 28/12/2026.
 - O notch vertical nas bordas laterais.
 - Ícones e fontes personalizados (P07, P09).
 - Forma desenhada ou importada pelo usuário.
