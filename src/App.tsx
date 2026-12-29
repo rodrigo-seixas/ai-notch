@@ -1,6 +1,6 @@
 // Busca o estado do notch no Rust e aplica o tema como variáveis CSS. O tamanho
 // da janela e da pílula chega pronto: o frontend não recalcula medidas.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -171,8 +171,11 @@ function App() {
   const dissolveFunc = useRef<SVGFEFuncAElement | null>(null);
   const dissolver = useRef<DissolveAnimator | null>(null);
   const [dissolving, setDissolving] = useState(false);
-  useEffect(() => {
-    if (!state) return;
+  const hasState = state !== null;
+  // Antes da pintura: a classe nova e o filtro chegam no mesmo quadro, sem
+  // um quadro do notch inteiro ou apagado antes dos grãos.
+  useLayoutEffect(() => {
+    if (!hasState) return;
     const target = concealed ? 0 : 1;
     const anim = dissolver.current;
     if (!anim || !dissolveEffect) {
@@ -190,7 +193,7 @@ function App() {
       (p) => dissolveFunc.current?.setAttribute("intercept", String(dissolveIntercept(p))),
       () => setDissolving(false),
     );
-  }, [concealed, dissolveEffect, effectMs, state === null]);
+  }, [concealed, dissolveEffect, effectMs, hasState]);
   useEffect(() => () => dissolver.current?.stop(), []);
 
   if (!state) {

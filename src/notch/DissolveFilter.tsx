@@ -13,10 +13,12 @@ export function DissolveFilter({ funcRef }: { funcRef: Ref<SVGFEFuncAElement> })
     <svg className="notch-dissolve" width="0" height="0" aria-hidden="true" focusable="false">
       <filter
         id={DISSOLVE_FILTER_ID}
-        x="-20%"
-        y="-50%"
-        width="140%"
-        height="200%"
+        // Margem larga para a sombra do tema (até 36 px com a escala) não
+        // ficar cortada durante o efeito (FR-008).
+        x="-25%"
+        y="-150%"
+        width="150%"
+        height="400%"
         colorInterpolationFilters="sRGB"
       >
         <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves={2} seed={7} result="noise" />

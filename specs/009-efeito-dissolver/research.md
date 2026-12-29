@@ -12,7 +12,7 @@
 
 **Decisão**: o React troca o atributo `intercept` a cada quadro (`requestAnimationFrame`) só enquanto o efeito corre. A lógica fica numa classe pura (`DissolveAnimator` em `src/notch/dissolve.ts`) com relógio injetável, para os testes: guarda o progresso atual, e uma inversão no meio parte dele, com o tempo proporcional ao caminho que falta (FR-004). Com `p = 1` o filtro sai do notch; com `p = 0` o notch fica `visibility: hidden`, como no Desfoque (FR-006).
 
-**Por quê**: atributo de filtro SVG não tem transição em CSS. O laço só existe durante os 320 ms.
+**Por quê**: atributo de filtro SVG não tem transição em CSS. O laço só existe durante os 320 ms. O efeito roda em `useLayoutEffect`, para a classe nova e o filtro entrarem no mesmo quadro (revisão de QA). A região do filtro tem margem larga, para a sombra do tema não ser cortada.
 
 ## R3. Preferência e Rust
 
