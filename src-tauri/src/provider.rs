@@ -823,6 +823,17 @@ mod tests {
         assert!(!m.snapshot(t + 2 * MINUTE_MS).hidden);
         assert!(m.snapshot(t + 3 * MINUTE_MS).hidden);
 
+        // O CLI respondeu "sem conta" (Grok, spec 012; Codex, spec 013):
+        // mesma regra, e conta para os 5 minutos.
+        let mut cli = ProviderMachine::new("codex", Saved::default());
+        cli.set_hide_after(3 * MINUTE_MS);
+        cli.finish(T0, Outcome::SignedOut);
+        let s = cli.snapshot(T0);
+        assert_eq!(s.none_reason, Some(NoneReason::NotConnected));
+        assert!(!s.hidden);
+        assert!(cli.snapshot(T0 + 3 * MINUTE_MS).hidden);
+        assert!(!cli.should_attempt(T0 + MIN_INTERVAL_MS - 1));
+
         // Login vencido nunca some (FR-010).
         let mut v = fresh();
         v.finish(T0, Outcome::AuthFailed);

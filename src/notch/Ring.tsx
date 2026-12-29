@@ -74,14 +74,16 @@ export function Ring({
     (outer ? `; ${spokenText(outer.label, outer.percent, outer.expired, dimmed)}` : "");
   return (
     <span
-      className={`ring ring--${level}${dimmed ? " ring--dimmed" : ""}${inside ? " ring--inside" : ""}`}
+      className={`ring ring--${level}${dimmed ? " ring--dimmed" : ""}${inside ? " ring--inside" : ""}${outer ? " ring--outer" : ""}`}
       role="img"
       aria-label={spoken}
     >
       <svg className="ring__svg" viewBox="0 0 36 36" aria-hidden="true">
         {outer && (
           <g className={`ring__outer ring__outer--${outerLevel}`} data-ring="week">
-            <circle className="ring__outer-track" cx="18" cy="18" r={R_OUTER} />
+            {/* Trilho como caminho, do topo: no pontilhado, os pontos do arco
+                caem em cima dos do trilho. */}
+            <path className="ring__outer-track" d={arcPath(1, R_OUTER)} />
             {outerFilled > 0 && <path className="ring__outer-value" d={arcPath(outerFilled, R_OUTER)} />}
           </g>
         )}
@@ -97,7 +99,8 @@ export function Ring({
             className="ring__inside"
             x="18"
             y="18"
-            fontSize={percentFont(text)}
+            // Com o anel da semana, a sessão encolhe e o texto acompanha.
+            fontSize={percentFont(text) * (r / R)}
             textAnchor="middle"
             dominantBaseline="central"
           >

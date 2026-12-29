@@ -7,4 +7,5 @@
 - [x] T005 [US2] Pontilhado em `src/notch/notch.css` pela classe `notch-frame--week-dotted` de `src/App.tsx`; teste em `src/App.test.tsx`
 - [x] T006 [US2] Rádio "Anel da semana" em Aparência e passo do Cancelar em `src/settings/`; testes em `Settings.test.tsx` e `snapshot.test.ts`
 - [x] T007 Versão 0.13.0 (FR-008)
+- [x] T009 Ajustes da revisão de QA: texto do Furo encolhe com a sessão, teto de espessura com os dois anéis, trilho de fora começando no topo (pontilhado alinhado), teste do "sem conta" sumindo e do "dado antigo" na semana
 - [ ] T008 Validação do Rodrigo no Windows (SC-001, SC-002)

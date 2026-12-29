@@ -457,11 +457,23 @@ body,
   stroke: var(--ring-critical);
 }
 
+/* Com os dois anéis, a espessura tem teto pelo tamanho do anel: com um
+   ringWidth alto no tema, os anéis não se fundem nem cobrem o ícone. */
+.ring--outer .ring__track,
+.ring--outer .ring__value {
+  stroke-width: min(var(--ring-width), calc(var(--ring-size) * 0.14));
+}
+
+.ring--outer .ring__outer-track,
+.ring--outer .ring__outer-value {
+  stroke-width: calc(min(var(--ring-width), calc(var(--ring-size) * 0.14)) * 0.5);
+}
+
 /* Pontilhado, escolhido em Aparência: pontos redondos do tamanho do traço. */
 .notch-frame--week-dotted .ring__outer-track,
 .notch-frame--week-dotted .ring__outer-value {
   stroke-linecap: round;
-  stroke-dasharray: 0 calc(var(--ring-width) * 1.1);
+  stroke-dasharray: 0 calc(min(var(--ring-width), calc(var(--ring-size) * 0.14)) * 1.1);
 }
 
 /* Dado antigo: esmaece só o traço; o percentual em texto continua com o

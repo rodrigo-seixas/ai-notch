@@ -37,7 +37,9 @@ describe("anel duplo", () => {
       <Ring percent={1} warningAt={70} criticalAt={90} dimmed={false} label="Sessão atual (5 h)" outer={week(10)} />,
     );
     expect(el.querySelector(".ring__track")!.getAttribute("r")).toBe(String(R_INNER));
-    expect(el.querySelector(".ring__outer-track")!.getAttribute("r")).toBe(String(R_OUTER));
+    // Trilho e arco de fora começam no topo (pontilhado alinhado).
+    const track = el.querySelector(".ring__outer-track")!.getAttribute("d")!;
+    expect(track.startsWith(`M 18.000 ${(18 - R_OUTER).toFixed(3)}`)).toBe(true);
     expect(R_OUTER).toBeGreaterThan(R_INNER);
     expect(fraction(el.querySelector(".ring__value")!.getAttribute("d")!)).toBeCloseTo(0.01, 3);
     expect(fraction(el.querySelector(".ring__outer-value")!.getAttribute("d")!)).toBeCloseTo(0.1, 3);
@@ -87,7 +89,21 @@ describe("anel duplo", () => {
 
   it("o pontilhado é só estilo, ligado pela classe do quadro, e usa a espessura do tema", () => {
     const css = readFileSync(join(__dirname, "notch.css"), "utf8");
-    expect(css).toMatch(/\.notch-frame--week-dotted \.ring__outer-value[\s\S]*?stroke-dasharray: 0 calc\(var\(--ring-width\)/);
+    expect(css).toMatch(/\.notch-frame--week-dotted \.ring__outer-value[\s\S]*?stroke-dasharray: 0 calc\(min\(var\(--ring-width\)/);
     expect(css).toMatch(/\.ring__outer-value \{[\s\S]*?stroke-width: calc\(var\(--ring-width\) \* 0\.5\)/);
+    // Teto de espessura com os dois anéis (ringWidth alto no tema).
+    expect(css).toMatch(/\.ring--outer \.ring__value \{[\s\S]*?min\(var\(--ring-width\), calc\(var\(--ring-size\) \* 0\.14\)\)/);
+  });
+
+  it("no Furo, o texto dentro encolhe com a sessão e o aviso de dado antigo vale para a semana", () => {
+    const el = render(
+      <Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside outer={week(99)} />,
+    );
+    const size = Number(el.querySelector(".ring__inside")!.getAttribute("font-size"));
+    expect(size).toBeLessThan(9);
+    expect(el.querySelector("[role=img]")!.getAttribute("aria-label")).toBe(
+      "Sessão: 100% usado (dado antigo); Semana: 99% usado (dado antigo)",
+    );
+    expect(el.querySelector(".ring")!.classList.contains("ring--outer")).toBe(true);
   });
 });
