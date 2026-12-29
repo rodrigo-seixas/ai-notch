@@ -4,7 +4,9 @@
 // Nunca tem token, e-mail ou identificador de conta.
 export type ProviderStatus = "ok" | "stale" | "needsAuth" | "backoff" | "error" | "none";
 
-export type ProviderId = "claude" | "codex";
+// Copilot e Grok ainda não são lidos pelo Rust; entram aqui para as formas e
+// os ícones já aceitarem até 3 IAs (spec 010, FR-007).
+export type ProviderId = "claude" | "codex" | "copilot" | "grok";
 
 export interface UsageWindow {
   id: string;
@@ -36,6 +38,8 @@ export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex"];
 export const PROVIDER_NAMES: Record<ProviderId, string> = {
   claude: "Claude",
   codex: "Codex",
+  copilot: "Copilot",
+  grok: "Grok",
 };
 
 /** Ainda não houve a primeira tentativa de leitura. */

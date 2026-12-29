@@ -630,7 +630,7 @@ describe("formas (spec 006)", () => {
 
   // Nas três formas, no modo escondido (FR-008): o traço centrado na forma,
   // o efeito escolhido e o card abrindo por cima da forma revelada.
-  const shapes = ["pill", "card", "drop"] as const;
+  const shapes = ["pill", "card", "drop", "punch", "split", "liquid"] as const;
   const effects = ["fade", "slide", "zoom", "blur", "dissolve"] as const;
   const shapeCases = shapes.flatMap((shape) => effects.map((effect) => ({ shape, effect })));
 

@@ -33,15 +33,18 @@ const starting = (provider: "claude" | "codex"): ProviderSnapshot => ({
 });
 
 describe("segundo anel (história 1)", () => {
-  it("Claude e depois Codex, cada um com o próprio símbolo e nome", () => {
+  it("Claude e depois Codex, cada um com o próprio ícone oficial e nome (spec 010)", () => {
     const el = render(<Notch snapshots={[codexSnapshot, okSnapshot]} />);
     const rings = [...el.querySelectorAll(".ring")];
     expect(rings).toHaveLength(2);
     expect(rings[0].getAttribute("aria-label")).toBe("Claude, Sessão atual (5 h): 37% usado");
     expect(rings[1].getAttribute("aria-label")).toBe("Codex, Mês: 51% usado");
-    expect(rings[0].querySelector(".ring__glyph--claude")).not.toBeNull();
-    expect(rings[1].querySelector(".ring__glyph--codex")).not.toBeNull();
-    expect(rings[1].querySelector(".ring__glyph")!.getAttribute("aria-hidden")).toBe("true");
+    expect(rings[0].querySelector('[data-logo="claude"]')).not.toBeNull();
+    expect(rings[1].querySelector('[data-logo="codex"]')).not.toBeNull();
+    expect(rings[1].querySelector(".provider-logo")!.getAttribute("aria-hidden")).toBe("true");
+    // Degradê do Codex com id próprio, referenciado pelo desenho.
+    const grad = rings[1].querySelector("linearGradient")!.id;
+    expect(rings[1].querySelector(".provider-logo path")!.getAttribute("fill")).toBe(`url(#${grad})`);
   });
 
   it("Codex não instalado, sem medição ou com erro sem leitura não ocupa espaço", () => {
@@ -59,8 +62,9 @@ describe("segundo anel (história 1)", () => {
 
   it("sem Codex, o notch do Claude fica igual ao da v0.3.1", () => {
     const only = render(<Notch snapshots={[okSnapshot]} />);
-    // Como na v0.3.1: sem símbolo no anel e rótulo sem o nome do provedor.
-    expect(only.querySelector(".ring__glyph")).toBeNull();
+    // Rótulo sem o nome do provedor, como na v0.3.1; o ícone oficial agora
+    // aparece mesmo sozinho (spec 010, proposta validada pelo Rodrigo no teste).
+    expect(only.querySelector('[data-logo="claude"]')).not.toBeNull();
     expect(only.querySelector(".ring")!.getAttribute("aria-label")).toBe(
       "Sessão atual (5 h): 37% usado",
     );

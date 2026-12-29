@@ -5,15 +5,15 @@
 **Decisão**: o retângulo da forma (o `pill` do layout) cobre todas as partes. As partes têm a mesma largura e ficam lado a lado com um espaço (`gap`) fixo do tema: `largura = n × parte + (n − 1) × gap`, com `n = min(IAs, 3)` e pelo menos 1. A mesma conta existe no Rust (`parts_geometry`) e no frontend (`partsGeometry`), conferida pela fixture comum `tests/fixtures/shape-parts-cases.json`, como foi feito com a Gota.
 
 Medidas padrão do tema (`shapes`), em px lógicos na escala 1:
-- `punch`: `diameter` 44, `gap` 8 (círculo; o raio é a metade do diâmetro).
-- `split`: `width` 104, `gap` 8; altura e raio vêm de `size.height`.
-- `liquid`: `width` 96, `gap` 6; altura de `size.height`. O espaço pequeno deixa o filtro juntar as bolhas.
+- `punch`: `size` 44 (diâmetro), `gap` 12.
+- `split`: `size` 104 (largura de cada pílula), `gap` 12; altura e raio vêm de `size.height`.
+- `liquid`: `size` 96 (largura de cada bolha), `gap` 6; altura de `size.height`. O espaço pequeno deixa o filtro juntar as bolhas.
 
 **Alternativa**: o Rust mandar a lista de partes no estado. Descartada: o `Layout` é `Copy` e é usado em muitos lugares; a fixture comum já garante as duas contas iguais.
 
 ## R2. Região de clique com partes separadas
 
-**Decisão**: `Region::Union(Vec<Region>)`, juntada no Windows com `CombineRgn(RGN_OR)`. Furo: uma elipse arredondada (`RoundRect` com diâmetro igual ao lado) por círculo. Dividido: um `RoundRect` por pílula. Líquido: um `RoundRect` por bolha e um retângulo de ponte entre bolhas vizinhas (metade da altura, centrado), porque o filtro liga as bolhas. Cada parte é ampliada pela margem da sombra, como as outras formas; nos espaços, o clique passa (FR-006), desde que o espaço seja maior que duas margens. Com a margem do tema padrão (10 px) e espaços de 8 px, as regiões das partes se encostam: para o clique passar no espaço, a parte é ampliada só por `min(margem, gap/2 − 1)` nos lados que dão para outra parte.
+**Decisão**: `Region::Union(Vec<Region>)`, juntada no Windows com `CombineRgn(RGN_OR)`. Furo: uma elipse arredondada (`RoundRect` com diâmetro igual ao lado) por círculo. Dividido: um `RoundRect` por pílula. Líquido: um `RoundRect` por bolha e um retângulo de ponte entre bolhas vizinhas (metade da altura, centrado), porque o filtro liga as bolhas. Cada parte é ampliada pela margem da sombra, como as outras formas; nos espaços, o clique passa (FR-006), desde que o espaço seja maior que duas margens. Com a margem do tema padrão (10 px) e espaços de 12 px, as regiões das partes se encostam: para o clique passar no espaço, a parte é ampliada só por `min(margem, gap/2 − 1)` nos lados que dão para outra parte.
 
 ## R3. Líquido
 
@@ -25,11 +25,11 @@ Medidas padrão do tema (`shapes`), em px lógicos na escala 1:
 
 ## R4. Até 3 IAs
 
-**Decisão**: o tema ganha `size.widthThree` (Pílula, padrão 320) e `shapes.drop.widthThree` (Gota, padrão 208). As formas com partes crescem pela conta de R1. Com 4 IAs ou mais, fora o Cartão, aparecem as 2 de maior uso e uma parte "+N" (a mesma regra da Gota hoje, que passa a valer a partir de 4).
+**Decisão**: o tema ganha `size.widthThree` (Pílula, padrão 320) e `shapes.drop.widthThree` (Gota; ausente, `widthTwo` mais 1,7 vez o que a Gota cresce de 1 para 2 IAs, 247 no tema padrão). As formas com partes crescem pela conta de R1. Com 4 IAs ou mais, fora o Cartão, aparecem as 2 de maior uso e uma parte "+N" (a mesma regra da Gota hoje, que passa a valer a partir de 4).
 
 ## R5. Ícones oficiais
 
-**Decisão**: os desenhos do Claude e do Codex do pacote Lobe Icons (`@lobehub/icons-static-svg` 1.107.0, licença MIT), copiados como dados de caminho SVG para `src/notch/providerLogos.ts`, com a licença e a origem no topo do arquivo e no `THIRD-PARTY-NOTICES.md`. Sem o pacote inteiro (princípio IV). Cores: Claude laranja `#D97757`; Codex no degradê azul do desenho original. O README diz que as marcas são da Anthropic e da OpenAI e que o app só as usa para identificar o serviço.
+**Decisão**: os desenhos do Claude, do Codex, do GitHub Copilot e do Grok (os dois últimos já prontos para quando esses provedores chegarem) do pacote Lobe Icons (`@lobehub/icons-static-svg` 1.107.0, licença MIT), copiados como dados de caminho SVG para `src/notch/providerLogos.ts`, com a licença e a origem no topo do arquivo e no `THIRD-PARTY-NOTICES.md`. Sem o pacote inteiro (princípio IV). Cores: Claude laranja `#D97757`; Codex no degradê azul do desenho original; Copilot e Grok, monocromáticos, na cor do texto do tema. O README diz que as marcas são da Anthropic e da OpenAI e que o app só as usa para identificar o serviço.
 
 **Alternativas**: Simple Icons (CC0) tem o Claude, mas não tem o da OpenAI/Codex.
 

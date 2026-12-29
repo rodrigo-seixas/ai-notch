@@ -283,7 +283,10 @@ export function Settings({ api }: { api: SettingsApi }) {
               onClick={() => setTab(id)}
               onKeyDown={(e) => onTabKey(e, index)}
             >
-              <Icon aria-hidden="true" focusable="false" className="settings__icon" />
+              {/* Quadrado colorido com relevo (spec 010, research.md R6). */}
+              <span className={`settings__tile settings__tile--${id}`} aria-hidden="true">
+                <Icon aria-hidden="true" focusable="false" className="settings__icon" />
+              </span>
               <span>{label}</span>
             </button>
           ))}

@@ -8,8 +8,9 @@ _Levantamento feito pelo Rodrigo em 24/12/2026. Status em 28/12/2026: P01, P02, 
 - **P03 (atalho):** entregue na spec 004b, versão 0.7.0. O atalho mostra e esconde o notch. O Rodrigo testou e aprovou para manter por enquanto, mas disse que **não é nesse formato de funcionalidade que ele vai querer**. Vamos voltar nele mais para a frente, com uma spec própria, começando por entender o que ele espera do atalho.
 - **P04 (efeitos):** Fade e Deslizar entregues na spec 004; Zoom e Desfoque na 004b, versão 0.7.1. Dissolver na spec 009 (versão 0.10.0).
 - **P05 e P06:** entregues na spec 002.
-- **P08 (formas), primeira leva:** Pílula, Cartão (versão 0.8.0) e Gota (versão 0.8.1), na spec 006. A forma vem do tema e o usuário escolhe nas Configurações. Faltam furo na tela, dividido e líquido, todas antes do lançamento. A pílula expandida saiu dos requisitos (decisão do Rodrigo em 28/12/2026).
-- **Próximas:** as outras formas de P08, o notch vertical nas laterais, depois ícones e fontes (P07, P09).
+- **P08 (formas), primeira leva:** Pílula, Cartão (versão 0.8.0) e Gota (versão 0.8.1), na spec 006. A forma vem do tema e o usuário escolhe nas Configurações. Furo na tela, Dividido e Líquido na spec 010 (versão 0.10.0), com até 3 IAs em todas as formas. A pílula expandida saiu dos requisitos (decisão do Rodrigo em 28/12/2026).
+- **P07 (ícones), primeira parte:** ícones oficiais das IAs nos anéis e no card (spec 010). Falta a imagem escolhida pelo usuário.
+- **Próximas:** o notch vertical nas laterais, o resto de P07 (ícone escolhido pelo usuário) e as fontes (P09).
 
 A personalização é o principal diferencial do AI Notch em relação ao CodeNotch, que inspirou o projeto. Por isso ela virou o princípio VII da constituição: nenhum valor visual ou de comportamento do notch fica fixo no código, e o tema padrão é só um tema entre outros.
 

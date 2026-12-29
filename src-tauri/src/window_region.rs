@@ -26,10 +26,7 @@ pub fn set_hotkey_handler(handler: impl Fn() + Send + Sync + 'static) {
 /// fica inteiro, como no modo sempre visível.
 #[cfg(windows)]
 pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
-    use windows_sys::Win32::Foundation::POINT;
-    use windows_sys::Win32::Graphics::Gdi::{
-        CreatePolygonRgn, CreateRectRgn, CreateRoundRectRgn, SetWindowRgn, WINDING,
-    };
+    use windows_sys::Win32::Graphics::Gdi::SetWindowRgn;
 
     let Ok(hwnd) = window.hwnd() else {
         return;
@@ -41,21 +38,7 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
     // aceitar a região, ela passa a ser do sistema: não chamar `DeleteObject`.
     unsafe {
         let handle = match &region {
-            Some(Region::Rect(r)) => CreateRectRgn(r.x, r.y, r.x + r.width, r.y + r.height),
-            // Somar 1: diferente do `CreateRectRgn`, o canto de baixo e o da
-            // direita do retângulo arredondado ficam de fora da região.
-            Some(Region::RoundRect { rect: r, diameter }) => CreateRoundRectRgn(
-                r.x,
-                r.y,
-                r.x + r.width + 1,
-                r.y + r.height + 1,
-                *diameter,
-                *diameter,
-            ),
-            Some(Region::Polygon(points)) => {
-                let points: Vec<POINT> = points.iter().map(|&(x, y)| POINT { x, y }).collect();
-                CreatePolygonRgn(points.as_ptr(), points.len() as i32, WINDING)
-            }
+            Some(r) => create(r),
             None => std::ptr::null_mut(),
         };
         if region.is_some() && handle.is_null() {
@@ -63,6 +46,57 @@ pub fn apply<R: Runtime>(window: &WebviewWindow<R>, region: Option<Region>) {
         }
         let region = handle;
         SetWindowRgn(hwnd, region, 1);
+    }
+}
+
+/// Cria a região GDI. Na união (spec 010), cada parte é somada com
+/// `CombineRgn(RGN_OR)` e apagada depois; se uma falhar, devolve nula.
+#[cfg(windows)]
+unsafe fn create(region: &Region) -> windows_sys::Win32::Graphics::Gdi::HRGN {
+    use windows_sys::Win32::Foundation::POINT;
+    use windows_sys::Win32::Graphics::Gdi::{
+        CombineRgn, CreatePolygonRgn, CreateRectRgn, CreateRoundRectRgn, DeleteObject, ERROR,
+        RGN_OR, WINDING,
+    };
+    // SAFETY: só cria e combina regiões novas, que este código possui.
+    unsafe {
+        match region {
+            Region::Rect(r) => CreateRectRgn(r.x, r.y, r.x + r.width, r.y + r.height),
+            // Somar 1: diferente do `CreateRectRgn`, o canto de baixo e o da
+            // direita do retângulo arredondado ficam de fora da região.
+            Region::RoundRect { rect: r, diameter } => CreateRoundRectRgn(
+                r.x,
+                r.y,
+                r.x + r.width + 1,
+                r.y + r.height + 1,
+                *diameter,
+                *diameter,
+            ),
+            Region::Polygon(points) => {
+                let points: Vec<POINT> = points.iter().map(|&(x, y)| POINT { x, y }).collect();
+                CreatePolygonRgn(points.as_ptr(), points.len() as i32, WINDING)
+            }
+            Region::Union(parts) => {
+                let total = CreateRectRgn(0, 0, 0, 0);
+                if total.is_null() {
+                    return total;
+                }
+                for part in parts {
+                    let one = create(part);
+                    if one.is_null() {
+                        DeleteObject(total);
+                        return std::ptr::null_mut();
+                    }
+                    let result = CombineRgn(total, total, one, RGN_OR);
+                    DeleteObject(one);
+                    if result == ERROR {
+                        DeleteObject(total);
+                        return std::ptr::null_mut();
+                    }
+                }
+                total
+            }
+        }
     }
 }
 

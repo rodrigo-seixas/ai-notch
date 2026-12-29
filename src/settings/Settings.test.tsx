@@ -508,6 +508,17 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     expect(panel(el, "appearance").hidden).toBe(true);
   });
 
+  it("cada ícone fica num quadrado colorido próprio da seção (spec 010, história 4)", async () => {
+    const el = await render(fakeApi().api);
+    expect(tabs(el).map((t) => t.querySelector(".settings__tile")!.className)).toEqual([
+      "settings__tile settings__tile--general",
+      "settings__tile settings__tile--appearance",
+      "settings__tile settings__tile--providers",
+      "settings__tile settings__tile--about",
+    ]);
+    for (const t of tabs(el)) expect(t.querySelector(".settings__tile")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("setas, Home e End trocam a seção e levam o foco junto", async () => {
     const el = await render(fakeApi().api);
     const key = (t: HTMLElement, k: string) =>

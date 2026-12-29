@@ -7,7 +7,8 @@ export interface Theme {
   shape: Shape;
   /** Medidas do Cartão e da Gota (specs/006-formas-notch/data-model.md). */
   shapes: Shapes;
-  size: { width: number; height: number };
+  /** `widthThree`: Pílula com 3 IAs (spec 010). */
+  size: { width: number; height: number; widthThree?: number };
   cornerRadius: number;
   colors: { background: string; text: string; border: string };
   borderWidth: number;
@@ -19,11 +20,15 @@ export interface Theme {
 }
 
 // Formas do notch (spec 006).
-export type Shape = "pill" | "card" | "drop";
+export type Shape = "pill" | "card" | "drop" | "punch" | "split" | "liquid";
 
 export interface Shapes {
   card: { width: number; rowHeight: number; padding: number; cornerRadius: number };
-  drop: { width: number; widthTwo: number; height: number; shoulderRadius: number };
+  drop: { width: number; widthTwo: number; widthThree?: number; height: number; shoulderRadius: number };
+  /** Formas com partes (spec 010): diâmetro ou largura de cada parte e o espaço. */
+  punch: { size: number; gap: number };
+  split: { size: number; gap: number };
+  liquid: { size: number; gap: number };
 }
 
 // Seção `usage` do tema (specs/003-provedor-claude/contracts/theme-usage.md).

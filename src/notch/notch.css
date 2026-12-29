@@ -137,6 +137,91 @@ body,
   height: var(--notch-icon-size);
 }
 
+/* Formas com partes (spec 010, research.md R1): o notch é só o lugar; cada
+   parte tem o próprio fundo, a borda e a sombra do tema. */
+.notch--parts {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  display: block;
+  isolation: isolate;
+}
+
+.notch__part {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--notch-gap);
+  border-radius: var(--notch-radius);
+}
+
+.notch__part.notch__provider {
+  display: flex;
+}
+
+.notch--punch .notch__part,
+.notch--split .notch__part {
+  background: var(--notch-bg);
+  border: var(--notch-border-width) solid var(--notch-border-color);
+  box-shadow: var(--notch-shadow);
+}
+
+/* Selo com o ícone da IA na borda do círculo (Furo na tela). */
+.notch__badge {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 34%;
+  height: 34%;
+  padding: 6%;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--notch-bg);
+  border: var(--notch-border-width) solid var(--notch-border-color);
+}
+
+/* Líquido (research.md R3): os fundos numa camada com o filtro que liga as
+   bolhas; o conteúdo fica por cima, sem filtro. */
+.notch__goo-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.notch__blobs {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  filter: url(#notch-goo) var(--notch-drop-shadow);
+  pointer-events: none;
+}
+
+.notch__blob {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: var(--notch-radius);
+  background: var(--notch-bg);
+}
+
+/* Ao sumir, as bolhas e o conteúdo vão para o centro e se juntam; ao
+   aparecer, voltam ao lugar. Só a transição anda; parado, nada anima. */
+.notch--liquid .notch__blob,
+.notch--liquid .notch__part {
+  transition: transform var(--notch-reveal-duration) var(--notch-reveal-curve);
+}
+
+.notch-frame--concealed .notch--liquid .notch__blob,
+.notch-frame--concealed .notch--liquid .notch__part {
+  transform: translateX(var(--to-center)) scale(0.7);
+}
+
 /* Com o card (spec 003), a janela cresce em volta da pílula: a pílula e o
    card ficam em posições absolutas calculadas pelo Rust. */
 .notch-frame {
@@ -274,6 +359,16 @@ body,
   .notch-frame--dissolve[data-dissolving] .notch {
     filter: none;
   }
+
+  .notch--liquid .notch__blob,
+  .notch--liquid .notch__part {
+    transition: none;
+  }
+
+  .notch-frame--concealed .notch--liquid .notch__blob,
+  .notch-frame--concealed .notch--liquid .notch__part {
+    transform: none;
+  }
 }
 
 /* Anel de consumo (contracts/theme-usage.md). */
@@ -362,9 +457,19 @@ body,
 }
 
 .usage-card__title {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--notch-gap) * 0.75);
   margin: 0 0 var(--notch-gap);
   font-size: var(--notch-font-size);
   font-weight: var(--notch-font-weight);
+}
+
+/* Ícone oficial ao lado do nome (spec 010, história 3). */
+.usage-card__logo {
+  width: 1.1em;
+  height: 1.1em;
+  flex: none;
 }
 
 .usage-card__list {
@@ -426,14 +531,23 @@ body,
   gap: var(--notch-gap);
 }
 
-/* Símbolo do provedor no centro do anel (spec 005): cor do texto do tema. */
-.ring__glyph {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: calc(var(--ring-width) * 0.6);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
+/* Ícone oficial do provedor no centro do anel (spec 010): as cores são as
+   do próprio ícone; os monocromáticos usam a cor do texto do tema. */
+.provider-logo {
+  color: var(--notch-fg);
+  overflow: visible;
+}
+
+/* Furo na tela (spec 010): o percentual dentro do anel, que ocupa quase
+   todo o círculo; o tamanho do texto vem do viewBox do anel. */
+.ring__inside {
+  fill: var(--notch-fg);
+  font-weight: inherit;
+}
+
+.ring--inside .ring__svg {
+  width: calc(var(--notch-height) * 0.84);
+  height: calc(var(--notch-height) * 0.84);
 }
 
 /* Uma seção por provedor no card (spec 005, história 3). */

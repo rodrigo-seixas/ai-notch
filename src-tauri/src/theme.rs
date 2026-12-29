@@ -47,6 +47,12 @@ pub enum Shape {
     Pill,
     Card,
     Drop,
+    /// Furo na tela: um círculo por IA (spec 010).
+    Punch,
+    /// Dividido: uma pílula por IA (spec 010).
+    Split,
+    /// Líquido: bolhas ligadas como líquido (spec 010).
+    Liquid,
 }
 
 impl Shape {
@@ -56,6 +62,9 @@ impl Shape {
             "pill" => Some(Shape::Pill),
             "card" => Some(Shape::Card),
             "drop" => Some(Shape::Drop),
+            "punch" => Some(Shape::Punch),
+            "split" => Some(Shape::Split),
+            "liquid" => Some(Shape::Liquid),
             _ => None,
         }
     }
@@ -88,6 +97,11 @@ impl Default for CardShape {
 pub struct DropShape {
     pub width: f64,
     pub width_two: f64,
+    /// Largura do corpo com 3 IAs (spec 010, research.md R4); ausente,
+    /// cresce de `widthTwo` 1,7 vez o que `widthTwo` cresce de `width`
+    /// (o terceiro anel e o texto dele precisam de mais que o segundo).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width_three: Option<f64>,
     pub height: f64,
     pub shoulder_radius: f64,
 }
@@ -97,11 +111,52 @@ impl Default for DropShape {
         DropShape {
             width: 96.0,
             width_two: 152.0,
+            width_three: None,
             height: 40.0,
             shoulder_radius: 10.0,
         }
     }
 }
+
+impl DropShape {
+    /// Largura do corpo para `rows` IAs.
+    pub fn body_for(&self, rows: u8) -> f64 {
+        match rows {
+            0 | 1 => self.width,
+            2 => self.width_two,
+            _ => self
+                .width_three
+                .unwrap_or(self.width_two + 1.7 * (self.width_two - self.width)),
+        }
+    }
+}
+
+/// Medidas das formas com uma parte por IA (spec 010, research.md R1).
+/// `size` é o diâmetro no Furo e a largura de cada pílula ou bolha no
+/// Dividido e no Líquido; a altura destes vem de `size.height` do tema.
+/// Lê a seção com o padrão de cada campo ausente.
+macro_rules! parts_default {
+    ($name:ident, $size:expr, $gap:expr) => {
+        #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+        #[serde(rename_all = "camelCase", default)]
+        pub struct $name {
+            pub size: f64,
+            pub gap: f64,
+        }
+        impl Default for $name {
+            fn default() -> Self {
+                $name {
+                    size: $size,
+                    gap: $gap,
+                }
+            }
+        }
+    };
+}
+
+parts_default!(PunchShape, 44.0, 12.0);
+parts_default!(SplitShape, 104.0, 12.0);
+parts_default!(LiquidShape, 96.0, 6.0);
 
 /// Seção `shapes` do tema; todo campo ausente usa o padrão.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
@@ -109,6 +164,9 @@ impl Default for DropShape {
 pub struct Shapes {
     pub card: CardShape,
     pub drop: DropShape,
+    pub punch: PunchShape,
+    pub split: SplitShape,
+    pub liquid: LiquidShape,
 }
 
 /// Efeito de entrada e saída do notch (spec 004, FR-013; Zoom e Desfoque
@@ -191,6 +249,24 @@ pub struct Card {
 pub struct Size {
     pub width: f64,
     pub height: f64,
+    /// Largura da Pílula com 3 IAs (spec 010); ausente vale `width + 80`.
+    #[serde(
+        default,
+        rename = "widthThree",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub width_three: Option<f64>,
+}
+
+impl Size {
+    /// Largura da Pílula para `rows` IAs (spec 010, research.md R4).
+    pub fn width_for(&self, rows: u8) -> f64 {
+        if rows >= 3 {
+            self.width_three.unwrap_or(self.width + 80.0)
+        } else {
+            self.width
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -322,6 +398,9 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
     check(in_range(raw.size.width, 80.0, 600.0), "size.width")?;
     check(in_range(raw.size.height, 20.0, 120.0), "size.height")?;
     check(raw.size.width >= raw.size.height, "size")?;
+    if let Some(three) = raw.size.width_three {
+        check(in_range(three, raw.size.width, 800.0), "size.widthThree")?;
+    }
 
     let corner_radius = raw.corner_radius.unwrap_or(raw.size.height / 2.0);
     check(
@@ -424,10 +503,32 @@ fn parse_shapes(value: serde_json::Value, font_size: f64) -> Result<Shapes, Them
         in_range(d.width_two, d.width, 400.0),
         "shapes.drop.widthTwo",
     )?;
+    if let Some(three) = d.width_three {
+        check(
+            in_range(three, d.width_two, 500.0),
+            "shapes.drop.widthThree",
+        )?;
+    }
     check(
         in_range(d.shoulder_radius, 0.0, 24.0),
         "shapes.drop.shoulderRadius",
     )?;
+    // Formas com partes (spec 010): cada parte cabe o anel.
+    check(
+        in_range(s.punch.size, 24.0, 120.0) && s.punch.size >= ring + 8.0,
+        "shapes.punch.size",
+    )?;
+    check(in_range(s.punch.gap, 2.0, 48.0), "shapes.punch.gap")?;
+    check(
+        in_range(s.split.size, 48.0, 300.0) && s.split.size >= font_size * 4.0,
+        "shapes.split.size",
+    )?;
+    check(in_range(s.split.gap, 2.0, 48.0), "shapes.split.gap")?;
+    check(
+        in_range(s.liquid.size, 48.0, 300.0) && s.liquid.size >= font_size * 4.0,
+        "shapes.liquid.size",
+    )?;
+    check(in_range(s.liquid.gap, 0.0, 24.0), "shapes.liquid.gap")?;
     check(
         in_range(d.height, 24.0, 120.0) && d.height - d.shoulder_radius >= ring.max(12.0),
         "shapes.drop.height",
@@ -875,6 +976,39 @@ mod tests {
     }
 
     #[test]
+    fn new_shapes_are_read_with_their_measures_and_defaults() {
+        for (id, shape) in [
+            ("punch", Shape::Punch),
+            ("split", Shape::Split),
+            ("liquid", Shape::Liquid),
+        ] {
+            let text = fixture("formas-validas.json")
+                .replace("\"shape\": \"card\"", &format!("\"shape\": \"{id}\""));
+            assert_eq!(parse_and_validate(&text).unwrap().shape, shape);
+        }
+        let mut raw: serde_json::Value =
+            serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
+        raw["shapes"] =
+            serde_json::json!({ "split": { "gap": 20 }, "drop": { "widthThree": 240 } });
+        raw["size"]["widthThree"] = serde_json::json!(360);
+        let theme = parse_and_validate(&raw.to_string()).unwrap();
+        assert_eq!(
+            (theme.shapes.split.size, theme.shapes.split.gap),
+            (104.0, 20.0)
+        );
+        assert_eq!(theme.shapes.punch, PunchShape::default());
+        assert_eq!(theme.shapes.drop.body_for(3), 240.0);
+        assert_eq!(theme.size.width_for(3), 360.0);
+        // Tema antigo: a Gota com 3 cresce 1,7 vez o que cresce de 1 para 2.
+        assert!((DropShape::default().body_for(3) - 247.2).abs() < 1e-9);
+        raw["size"]["widthThree"] = serde_json::json!(100);
+        assert_eq!(
+            parse_and_validate(&raw.to_string()),
+            Err(ThemeError::Field("size.widthThree"))
+        );
+    }
+
+    #[test]
     fn unknown_shape_and_measures_out_of_range_invalidate_the_theme() {
         let star =
             fixture("formas-validas.json").replace("\"shape\": \"card\"", "\"shape\": \"star\"");
@@ -892,6 +1026,13 @@ mod tests {
             ),
             (r#"{"drop":{"width":47}}"#, "shapes.drop.width"),
             (r#"{"drop":{"widthTwo":90}}"#, "shapes.drop.widthTwo"),
+            (r#"{"drop":{"widthThree":100}}"#, "shapes.drop.widthThree"),
+            (r#"{"punch":{"size":20}}"#, "shapes.punch.size"),
+            (r#"{"punch":{"gap":60}}"#, "shapes.punch.gap"),
+            (r#"{"split":{"size":40}}"#, "shapes.split.size"),
+            (r#"{"split":{"gap":1}}"#, "shapes.split.gap"),
+            (r#"{"liquid":{"size":301}}"#, "shapes.liquid.size"),
+            (r#"{"liquid":{"gap":25}}"#, "shapes.liquid.gap"),
             (
                 r#"{"drop":{"shoulderRadius":25}}"#,
                 "shapes.drop.shoulderRadius",

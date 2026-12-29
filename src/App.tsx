@@ -16,6 +16,7 @@ import {
 } from "./notch/provider";
 import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, revealDuration, themeToCss } from "./notch/themeToCss";
+import { hasParts, partsGap } from "./notch/parts";
 import { RevealMachine, browserTimers, type Phase, type RevealConfig } from "./notch/reveal";
 import type { NotchState } from "./notch/types";
 import { DissolveAnimator, browserClock, dissolveIntercept } from "./notch/dissolve";
@@ -417,6 +418,15 @@ function App() {
                   height: state.pill.height,
                   shoulder: state.theme.shapes.drop.shoulderRadius * state.scale,
                   edge: state.visibility.edge,
+                }
+              : undefined
+          }
+          parts={
+            hasParts(state.shape)
+              ? {
+                  width: state.pill.width,
+                  gap: partsGap(state.theme, state.scale, state.shape),
+                  scale: state.scale,
                 }
               : undefined
           }
