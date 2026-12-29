@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuild
 use crate::autostart;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
-use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode};
+use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode, WeekRing};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
 use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime, ShortcutState};
@@ -73,6 +73,8 @@ pub struct AppearanceView {
     /// Gota escolhida com o notch solto: a tela avisa que ela aparece ao
     /// encostar no topo ou na base.
     pub shape_hint: bool,
+    /// Traço do anel da semana (spec 013).
+    pub week_ring: WeekRing,
 }
 
 /// Uma forma da lista da tela.
@@ -145,6 +147,7 @@ impl Default for AppearanceView {
             shape: Shape::Pill,
             shapes: SHAPES.to_vec(),
             shape_hint: false,
+            week_ring: WeekRing::Solid,
         }
     }
 }
@@ -168,6 +171,7 @@ pub fn appearance_view(
         shape: theme.shape,
         shapes: SHAPES.to_vec(),
         shape_hint: false,
+        week_ring: WeekRing::Solid,
     }
 }
 
@@ -241,6 +245,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.auto_update = rt.prefs.auto_update_enabled();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
+        view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = chosen == Shape::Drop
             && rt.prefs.visibility.edge == Edge::Free
             && v.mode == Mode::Always;
@@ -398,6 +403,17 @@ pub fn set_shape<R: Runtime>(app: AppHandle<R>, shape: Shape) -> SettingsView {
     notch_window::refit(&app, |rt| {
         let mut prefs = rt.prefs.clone();
         prefs.shape = Some(shape);
+        rt.update_prefs(prefs);
+    });
+    current_view(&app)
+}
+
+/// Traço do anel da semana (spec 013): vale na hora.
+#[tauri::command]
+pub fn set_week_ring<R: Runtime>(app: AppHandle<R>, style: WeekRing) -> SettingsView {
+    notch_window::refit(&app, |rt| {
+        let mut prefs = rt.prefs.clone();
+        prefs.week_ring = Some(style);
         rt.update_prefs(prefs);
     });
     current_view(&app)
@@ -709,6 +725,20 @@ mod tests {
         );
         let empty = serde_json::to_value(AppearanceView::default()).unwrap();
         assert!(empty["shortcut"].is_null() && empty["shortcutError"].is_null());
+    }
+
+    #[test]
+    fn week_ring_field_follows_the_ipc_contract() {
+        let json = serde_json::to_value(AppearanceView {
+            week_ring: WeekRing::Dotted,
+            ..Default::default()
+        })
+        .unwrap();
+        assert_eq!(json["weekRing"], "dotted");
+        assert_eq!(
+            serde_json::to_value(AppearanceView::default()).unwrap()["weekRing"],
+            "solid"
+        );
     }
 
     #[test]

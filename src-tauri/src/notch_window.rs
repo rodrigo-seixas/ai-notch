@@ -152,6 +152,7 @@ impl NotchRuntime {
             margin: layout.margin,
             shape: layout.shape,
             rows: self.rows,
+            week_ring: self.prefs.week_ring.unwrap_or_default(),
             card,
             visibility: self.visibility(),
             revealed: !self.hover_mode() || self.revealed,
@@ -197,6 +198,8 @@ pub struct NotchState {
     /// Forma efetiva e IAs no notch (spec 006, data-model.md).
     pub shape: Shape,
     pub rows: u8,
+    /// Traço do anel da semana (spec 013).
+    pub week_ring: crate::preferences::WeekRing,
     /// Card de detalhes aberto (spec 003, contracts/provider-snapshot.md).
     pub card: Option<CardRect>,
     /// Spec 004 (contracts/appearance-ipc.md).

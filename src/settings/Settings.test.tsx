@@ -34,6 +34,7 @@ const base: SettingsView = {
       { id: "card", name: "Cartão" },
     ],
     shapeHint: false,
+    weekRing: "solid",
   },
 };
 
@@ -70,6 +71,10 @@ function fakeApi(view: SettingsView = base) {
     setShape: vi.fn(async (shape: "pill" | "card" | "drop") => ({
       ...view,
       appearance: { ...view.appearance, shape },
+    })),
+    setWeekRing: vi.fn(async (weekRing: "solid" | "dotted") => ({
+      ...view,
+      appearance: { ...view.appearance, weekRing },
     })),
     clearShortcut: vi.fn(async () => ({ ...view, appearance: { ...view.appearance, shortcut: null } })),
     onChanged: (apply) => {
@@ -407,6 +412,19 @@ describe("tela de Configurações", () => {
     expect(rows[2].querySelector('[data-logo="grok"]')).not.toBeNull();
     expect(rows[2].querySelector(".provider-row__detail")!.textContent).toBe("não instalado");
     expect(rows[2].querySelector(".provider-row__state")!.getAttribute("aria-label")).toBe("Não conectado");
+  });
+
+  it("anel da semana: contínuo ou pontilhado, salvo pelo Rust (spec 013)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await openTab(el, "Aparência");
+    const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="week-ring"]')];
+    expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Contínuo", "Pontilhado"]);
+    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Anel da semana:");
+    expect(radios[0].checked).toBe(true);
+    await act(async () => radios[1].click());
+    expect(api.setWeekRing).toHaveBeenCalledWith("dotted");
+    expect(radios[1].checked).toBe(true);
   });
 
   it("mostra erro se o Rust não responder", async () => {

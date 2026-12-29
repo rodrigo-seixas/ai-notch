@@ -784,3 +784,20 @@ describe("formas (spec 006)", () => {
   });
 });
 
+
+describe("anel da semana (spec 013)", () => {
+  it("pontilhado escolhido em Aparência vira a classe do quadro, com os dois anéis", async () => {
+    const claude = { ...okSnapshot, outerRing: { label: "Semana", percent: 12, expired: false } };
+    for (const weekRing of ["solid", "dotted"] as const) {
+      invoke.mockImplementation((cmd: string) => {
+        if (cmd === "get_notch_state") return Promise.resolve({ ...defaultState, weekRing });
+        if (cmd === "get_provider_snapshots") return Promise.resolve([claude]);
+        return Promise.resolve(null);
+      });
+      const el = await render();
+      const frame = el.querySelector(".notch-frame")!;
+      expect(frame.classList.contains("notch-frame--week-dotted")).toBe(weekRing === "dotted");
+      expect(el.querySelector('[data-ring="week"]')).not.toBeNull();
+    }
+  });
+});

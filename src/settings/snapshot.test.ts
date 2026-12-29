@@ -6,6 +6,7 @@ const start: Snapshot = {
   visible: true,
   mode: "always",
   shape: "pill",
+  weekRing: "solid",
   effect: "fade",
   restOpacityPercent: 100,
   scale: 1,
@@ -23,6 +24,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
     ["visible", { visible: false }, { kind: "visible", value: true }],
     ["mode", { mode: "hover" }, { kind: "mode", value: "always" }],
     ["shape", { shape: "drop" }, { kind: "shape", value: "pill" }],
+    ["weekRing", { weekRing: "dotted" }, { kind: "weekRing", value: "solid" }],
     ["effect", { effect: "zoom" }, { kind: "effect", value: "fade" }],
     ["opacity", { restOpacityPercent: 40 }, { kind: "opacity", value: 100 }],
     ["scale", { scale: 1.37 }, { kind: "scale", value: 1 }],
@@ -33,11 +35,12 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
     expect(undoSteps(start, { ...start, ...change })).toEqual([step]);
   });
 
-  it("todas juntas, na ordem: visível, modo, forma, efeito, opacidade, tamanho, Windows, atualização, atalho", () => {
+  it("todas juntas, na ordem: visível, modo, forma, anel da semana, efeito, opacidade, tamanho, Windows, atualização, atalho", () => {
     const changed: Snapshot = {
       visible: false,
       mode: "hover",
       shape: "card",
+      weekRing: "dotted",
       effect: "blur",
       restOpacityPercent: 30,
       scale: 0.5,
@@ -49,6 +52,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       "visible",
       "mode",
       "shape",
+      "weekRing",
       "effect",
       "opacity",
       "scale",
@@ -83,6 +87,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
         shape: "pill",
         shapes: [],
         shapeHint: false,
+        weekRing: "solid",
       },
     } as SettingsView;
     const later = {

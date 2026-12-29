@@ -70,6 +70,18 @@ impl Reading {
             .or_else(|| by_id(["seven_day", "secondary"]))
             .or_else(|| self.windows.first())
     }
+
+    /// Anel de fora, mais fino (spec 013): a semana, quando o anel principal
+    /// é a sessão de 5 h (Claude, ou Codex pago). Grok e Codex Free: nenhum.
+    pub fn outer_window(&self) -> Option<&UsageWindow> {
+        let main = self.ring_window()?;
+        if !["five_hour", "primary"].contains(&main.id.as_str()) {
+            return None;
+        }
+        self.windows
+            .iter()
+            .find(|w| ["seven_day", "secondary"].contains(&w.id.as_str()))
+    }
 }
 
 impl Outcome {
@@ -113,6 +125,8 @@ pub struct ProviderSnapshot {
     pub status: ProviderStatus,
     pub none_reason: Option<NoneReason>,
     pub ring: Option<Ring>,
+    /// Anel de fora, mais fino: a semana (spec 013).
+    pub outer_ring: Option<Ring>,
     pub windows: Vec<UsageWindow>,
     pub plan: Option<String>,
     pub fetched_at: Option<i64>,
@@ -329,11 +343,13 @@ impl ProviderMachine {
             _ => None,
         };
         let expired = |w: &UsageWindow| w.resets_at.is_some_and(|t| t <= now);
-        let ring = reading.and_then(|r| r.ring_window()).map(|w| Ring {
+        let to_ring = |w: &UsageWindow| Ring {
             label: w.label.clone(),
             percent: w.percent,
             expired: expired(w),
-        });
+        };
+        let ring = reading.and_then(|r| r.ring_window()).map(to_ring);
+        let outer_ring = reading.and_then(|r| r.outer_window()).map(to_ring);
         let windows = reading
             .map(|r| {
                 r.windows
@@ -350,6 +366,7 @@ impl ProviderMachine {
             status,
             none_reason,
             ring,
+            outer_ring,
             windows,
             plan: reading.and_then(|r| r.plan.clone()),
             fetched_at: reading.map(|r| r.fetched_at),
@@ -622,6 +639,48 @@ mod tests {
         assert_eq!(r.ring_window().unwrap().id, "secondary");
     }
 
+    /// Spec 013: o anel de fora é a semana, só quando o principal é a sessão.
+    #[test]
+    fn outer_ring_is_the_week_around_the_session() {
+        let r = reading(T0);
+        assert_eq!(r.outer_window().unwrap().id, "seven_day");
+        let mut codex = reading(T0);
+        for (w, id) in codex.windows.iter_mut().zip(["primary", "secondary"]) {
+            w.id = id.into();
+        }
+        assert_eq!(codex.outer_window().unwrap().id, "secondary");
+        // Só a semana (o principal já é ela), Grok ou Codex Free: nenhum.
+        let mut week_only = reading(T0);
+        week_only.windows.remove(0);
+        assert!(week_only.outer_window().is_none());
+        let mut session_only = reading(T0);
+        session_only.windows.truncate(1);
+        assert!(session_only.outer_window().is_none());
+        let mut grok = reading(T0);
+        grok.windows = vec![UsageWindow {
+            id: "period".into(),
+            label: "Semana".into(),
+            percent: 40.0,
+            resets_at: None,
+            expired: false,
+        }];
+        assert!(grok.outer_window().is_none());
+    }
+
+    #[test]
+    fn snapshot_carries_both_rings_and_drops_them_without_data() {
+        let mut m = fresh();
+        m.finish(T0, Outcome::Read(reading(T0)));
+        let s = m.snapshot(T0);
+        assert_eq!(s.ring.as_ref().unwrap().percent, 37.0);
+        let outer = s.outer_ring.expect("anel da semana");
+        assert_eq!((outer.label.as_str(), outer.percent), ("Semana", 12.0));
+        let json = serde_json::to_value(m.snapshot(T0)).unwrap();
+        assert_eq!(json["outerRing"]["percent"], 12.0);
+        m.finish(T0 + MIN_INTERVAL_MS, Outcome::NoLogin);
+        assert_eq!(m.snapshot(T0 + MIN_INTERVAL_MS).outer_ring, None);
+    }
+
     #[test]
     fn ring_falls_back_to_weekly_then_first_window() {
         let mut r = reading(T0);
@@ -764,6 +823,17 @@ mod tests {
         assert!(!m.snapshot(t + 2 * MINUTE_MS).hidden);
         assert!(m.snapshot(t + 3 * MINUTE_MS).hidden);
 
+        // O CLI respondeu "sem conta" (Grok, spec 012; Codex, spec 013):
+        // mesma regra, e conta para os 5 minutos.
+        let mut cli = ProviderMachine::new("codex", Saved::default());
+        cli.set_hide_after(3 * MINUTE_MS);
+        cli.finish(T0, Outcome::SignedOut);
+        let s = cli.snapshot(T0);
+        assert_eq!(s.none_reason, Some(NoneReason::NotConnected));
+        assert!(!s.hidden);
+        assert!(cli.snapshot(T0 + 3 * MINUTE_MS).hidden);
+        assert!(!cli.should_attempt(T0 + MIN_INTERVAL_MS - 1));
+
         // Login vencido nunca some (FR-010).
         let mut v = fresh();
         v.finish(T0, Outcome::AuthFailed);
@@ -812,6 +882,7 @@ mod tests {
                         _ => None,
                     },
                     ring: None,
+                    outer_ring: None,
                     windows: vec![],
                     plan: None,
                     fetched_at: None,

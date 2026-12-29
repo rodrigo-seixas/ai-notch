@@ -3,7 +3,7 @@ import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, Settings 
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
-import type { Effect, Shape, VisibilityMode } from "../notch/types";
+import type { Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
 import { ProviderLogo } from "../notch/ProviderLogo";
 import { PROVIDER_NAMES, isStarting, type ProviderSnapshot } from "../notch/provider";
 import { settingsLine } from "../notch/usageText";
@@ -24,6 +24,7 @@ export interface SettingsApi extends ShortcutApi {
   setEffect(effect: Effect): Promise<SettingsView>;
   setRestOpacity(percent: number): Promise<SettingsView>;
   setShape(shape: Shape): Promise<SettingsView>;
+  setWeekRing(style: WeekRing): Promise<SettingsView>;
   /** Tamanho exato, usado pelo Cancelar (spec 008). */
   setScaleExact(scale: number): Promise<SettingsView>;
   openPolicyLink(kind: "privacy" | "signing"): Promise<void>;
@@ -200,6 +201,8 @@ export function Settings({ api }: { api: SettingsApi }) {
         return api.setVisibilityMode(step.value);
       case "shape":
         return api.setShape(step.value);
+      case "weekRing":
+        return api.setWeekRing(step.value);
       case "effect":
         return api.setEffect(step.value);
       case "opacity":
@@ -425,6 +428,27 @@ export function Settings({ api }: { api: SettingsApi }) {
             <p id="shape-hint" className="warning-text" role="status">
               {view.appearance.shapeHint ? "A gota aparece quando o notch encosta no topo ou na base." : ""}
             </p>
+          </fieldset>
+          <fieldset className="choices">
+            <legend>Anel da semana:</legend>
+            {(
+              [
+                ["solid", "Contínuo"],
+                ["dotted", "Pontilhado"],
+              ] as const
+            ).map(([id, name]) => (
+              <label key={id} className="row">
+                <input
+                  type="radio"
+                  name="week-ring"
+                  value={id}
+                  checked={view.appearance.weekRing === id}
+                  onChange={() => run(api.setWeekRing(id))}
+                />
+                {name}
+              </label>
+            ))}
+            <p className="muted">Fica em volta do anel da sessão, no Claude e no Codex pago.</p>
           </fieldset>
           <fieldset className="choices">
             <legend>Modo</legend>

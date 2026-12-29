@@ -1,13 +1,14 @@
 // Retrato das preferências editáveis ao abrir a tela e os passos para
 // voltar a ele no Cancelar (spec 008, research.md R1). Função pura: a tela
 // só executa os passos devolvidos.
-import type { Effect, Shape, VisibilityMode } from "../notch/types";
+import type { Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
 import type { SettingsView } from "./types";
 
 export interface Snapshot {
   visible: boolean;
   mode: VisibilityMode;
   shape: Shape;
+  weekRing: WeekRing;
   effect: Effect;
   restOpacityPercent: number;
   scale: number;
@@ -20,6 +21,7 @@ export type UndoStep =
   | { kind: "visible"; value: boolean }
   | { kind: "mode"; value: VisibilityMode }
   | { kind: "shape"; value: Shape }
+  | { kind: "weekRing"; value: WeekRing }
   | { kind: "effect"; value: Effect }
   | { kind: "opacity"; value: number }
   | { kind: "scale"; value: number }
@@ -32,6 +34,7 @@ export function takeSnapshot(view: SettingsView): Snapshot {
     visible: view.visible,
     mode: view.appearance.mode,
     shape: view.appearance.shape,
+    weekRing: view.appearance.weekRing,
     effect: view.appearance.effect,
     restOpacityPercent: view.appearance.restOpacityPercent,
     scale: view.scale,
@@ -51,6 +54,7 @@ export function undoSteps(snapshot: Snapshot, current: Snapshot): UndoStep[] {
   if (current.visible !== snapshot.visible) steps.push({ kind: "visible", value: snapshot.visible });
   if (current.mode !== snapshot.mode) steps.push({ kind: "mode", value: snapshot.mode });
   if (current.shape !== snapshot.shape) steps.push({ kind: "shape", value: snapshot.shape });
+  if (current.weekRing !== snapshot.weekRing) steps.push({ kind: "weekRing", value: snapshot.weekRing });
   if (current.effect !== snapshot.effect) steps.push({ kind: "effect", value: snapshot.effect });
   if (current.restOpacityPercent !== snapshot.restOpacityPercent)
     steps.push({ kind: "opacity", value: snapshot.restOpacityPercent });

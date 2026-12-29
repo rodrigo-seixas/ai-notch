@@ -22,6 +22,7 @@ const api: SettingsApi = {
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),
   setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
   setShape: (shape) => invoke<SettingsView>("set_shape", { shape }),
+  setWeekRing: (style) => invoke<SettingsView>("set_week_ring", { style }),
   setScaleExact: (scale) => invoke<SettingsView>("set_scale_exact", { scale }),
   openPolicyLink: (kind) => invoke<void>("open_policy_link", { kind }),
   closeWindow: () => getCurrentWindow().destroy(),

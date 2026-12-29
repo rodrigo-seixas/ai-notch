@@ -53,6 +53,12 @@ pub struct Preferences {
         skip_serializing_if = "Option::is_none"
     )]
     pub auto_update: Option<bool>,
+    /// Traço do anel da semana (spec 013). Ausente ou desconhecido: contínuo.
+    #[serde(
+        deserialize_with = "lenient_week_ring",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub week_ring: Option<WeekRing>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -135,6 +141,23 @@ where
     Ok(value.as_str().and_then(Shape::from_id))
 }
 
+/// Traço do anel de fora, o da semana (spec 013).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WeekRing {
+    #[default]
+    Solid,
+    Dotted,
+}
+
+fn lenient_week_ring<'de, D>(deserializer: D) -> Result<Option<WeekRing>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
 fn lenient_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -173,6 +196,7 @@ impl Default for Preferences {
             shortcut: None,
             shape: None,
             auto_update: None,
+            week_ring: None,
             extra: serde_json::Map::new(),
         }
     }
@@ -582,5 +606,21 @@ mod tests {
                 .get("shortcut")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn week_ring_is_lenient_and_defaults_to_solid() {
+        let p: Preferences = serde_json::from_str(r#"{"weekRing":"dotted"}"#).unwrap();
+        assert_eq!(p.week_ring, Some(WeekRing::Dotted));
+        let p: Preferences = serde_json::from_str(r#"{"weekRing":"zigzag"}"#).unwrap();
+        assert_eq!(p.week_ring, None);
+        let p: Preferences = serde_json::from_str("{}").unwrap();
+        assert_eq!(p.week_ring.unwrap_or_default(), WeekRing::Solid);
+        let json = serde_json::to_value(Preferences {
+            week_ring: Some(WeekRing::Dotted),
+            ..Preferences::default()
+        })
+        .unwrap();
+        assert_eq!(json["weekRing"], "dotted");
     }
 }
