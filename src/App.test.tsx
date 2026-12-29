@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dissolveIntercept } from "./notch/dissolve";
 import { resolve } from "node:path";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -339,6 +340,145 @@ describe("efeito e opacidade (spec 004, história 3)", () => {
     expect(frame.getAttribute("data-phase")).toBe("shown");
   });
 
+  it("Dissolver: filtro de grãos só enquanto o efeito corre (spec 009, FR-002 e FR-006)", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "dissolve" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.classList.contains("notch-frame--dissolve")).toBe(true);
+    expect(el.querySelector("filter#notch-dissolve feTurbulence")).not.toBeNull();
+    // Escondido desde o começo: não anima nada ao abrir.
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    expect(frame.getAttribute("data-phase")).toBe("showing");
+    expect(frame.hasAttribute("data-dissolving")).toBe(true);
+    const func = el.querySelector("feFuncA")!;
+    await act(async () => vi.advanceTimersByTime(160));
+    const middle = Number(func.getAttribute("intercept"));
+    expect(middle).toBeLessThan(dissolveIntercept(1));
+    expect(middle).toBeGreaterThan(dissolveIntercept(0));
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+    expect(Number(func.getAttribute("intercept"))).toBe(dissolveIntercept(1));
+  });
+
+  async function shownDissolve(extra: Partial<typeof defaultState> = {}) {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "dissolve" }), revealed: false, ...extra });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150));
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+    return { el, frame, func: () => Number(el.querySelector("feFuncA")!.getAttribute("intercept")) };
+  }
+
+  it("Dissolver: some em grãos até não sobrar nada, e escondido não é pintado (cenário 3)", async () => {
+    const { frame, func } = await shownDissolve();
+    await act(async () => pointer("pointerout", frame));
+    await act(async () => vi.advanceTimersByTime(600));
+    expect(frame.getAttribute("data-phase")).toBe("hiding");
+    expect(frame.hasAttribute("data-dissolving")).toBe(true);
+    await act(async () => vi.advanceTimersByTime(90));
+    expect(func()).toBeLessThan(dissolveIntercept(1));
+    expect(func()).toBeGreaterThan(dissolveIntercept(0));
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    expect(frame.classList.contains("notch-frame--concealed")).toBe(true);
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+    expect(func()).toBe(dissolveIntercept(0));
+    // Parado, sem laço de quadros (FR-006).
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("Dissolver: o mouse que volta no meio do sumiço continua do ponto em que estava (cenário 4)", async () => {
+    const { el, frame, func } = await shownDissolve();
+    await act(async () => pointer("pointerout", frame));
+    await act(async () => vi.advanceTimersByTime(600));
+    await act(async () => vi.advanceTimersByTime(90));
+    const middle = func();
+    expect(middle).toBeLessThan(dissolveIntercept(1));
+    await act(async () => pointer("pointermove", el.querySelector(".notch")!));
+    expect(frame.hasAttribute("data-dissolving")).toBe(true);
+    // Logo depois da volta, o limiar parte do meio, não do fim.
+    expect(Math.abs(func() - middle)).toBeLessThan(1);
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+    expect(func()).toBe(dissolveIntercept(1));
+  });
+
+  it("Dissolver com reduzir movimento: aparece e some na hora, sem grãos (cenário 6)", async () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("reduce") })) as typeof window.matchMedia;
+    try {
+      serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "dissolve" }), revealed: false });
+      const el = await render();
+      const frame = el.querySelector(".notch-frame")!;
+      await act(async () => pointer("pointermove", frame));
+      await act(async () => vi.advanceTimersByTime(150));
+      expect(frame.hasAttribute("data-dissolving")).toBe(false);
+      expect(Number(el.querySelector("feFuncA")!.getAttribute("intercept"))).toBe(dissolveIntercept(1));
+    } finally {
+      window.matchMedia = original;
+    }
+  });
+
+  it("trocar para Fade no meio do Dissolver para o efeito e o laço", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "dissolve" }), revealed: false });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    await act(async () => pointer("pointermove", frame));
+    await act(async () => vi.advanceTimersByTime(150 + 50));
+    expect(frame.hasAttribute("data-dissolving")).toBe(true);
+    const fade = { ...withVisibility({ mode: "hover", edge: "top", effect: "fade" }), revealed: true };
+    await act(async () => handlers.get("notch://state-changed")!({ payload: fade }));
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+    expect(frame.classList.contains("notch-frame--dissolve")).toBe(false);
+    expect(el.querySelector("#notch-dissolve")).toBeNull();
+    await act(async () => vi.advanceTimersByTime(400));
+    expect(frame.getAttribute("data-phase")).toBe("shown");
+  });
+
+  it("Dissolver com a região já aberta ao recarregar: não anima ao abrir", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "dissolve" }), revealed: true });
+    const el = await render();
+    const frame = el.querySelector(".notch-frame")!;
+    expect(frame.getAttribute("data-phase")).toBe("hidden");
+    expect(frame.hasAttribute("data-dissolving")).toBe(false);
+  });
+
+  it("o card não fica sob o filtro do Dissolver", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8");
+    const rule = css.match(/([^{}]+)\{\s*filter: url\(#notch-dissolve\);/)!;
+    expect(rule[1].trim()).toBe(".notch-frame--dissolve[data-dissolving] .notch");
+  });
+
+  it("outro efeito não desenha o filtro do Dissolver", async () => {
+    serve({ ...withVisibility({ mode: "hover", edge: "top", effect: "fade" }), revealed: false });
+    const el = await render();
+    expect(el.querySelector("#notch-dissolve")).toBeNull();
+    expect(el.querySelector(".notch-frame")!.classList.contains("notch-frame--dissolve")).toBe(false);
+  });
+
+  it("CSS do Dissolver: opacidade mantida, filtro só animando, escondido sem pintura e sem filtro com reduzir movimento", () => {
+    const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const [main, reduced] = css.split("@media (prefers-reduced-motion: reduce)");
+    expect(main).toMatch(/\.notch-frame--dissolve\.notch-frame--concealed \.notch \{\s*opacity: var\(--notch-opacity\);/);
+    expect(main).toMatch(/\.notch-frame--dissolve\[data-dissolving\] \.notch \{\s*filter: url\(#notch-dissolve\);/);
+    expect(main).toMatch(
+      /\.notch-frame--dissolve\.notch-frame--concealed:not\(\[data-dissolving\]\) \.notch \{\s*visibility: hidden;/,
+    );
+    for (const rule of main.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const [, selector, body] = rule;
+      if (/\bfilter:/.test(body) && /--dissolve/.test(selector)) expect(selector).toMatch(/data-dissolving/);
+    }
+    expect(reduced).toMatch(/\.notch-frame--dissolve\[data-dissolving\] \.notch \{\s*filter: none;/);
+  });
+
   it("CSS do Zoom e do Desfoque: só escondido, a partir da borda e sem animar com reduzir movimento (004b FR-013 a FR-015)", () => {
     const css = readFileSync(resolve(process.cwd(), "src/notch/notch.css"), "utf8").replace(
       /\/\*[\s\S]*?\*\//g,
@@ -491,7 +631,7 @@ describe("formas (spec 006)", () => {
   // Nas três formas, no modo escondido (FR-008): o traço centrado na forma,
   // o efeito escolhido e o card abrindo por cima da forma revelada.
   const shapes = ["pill", "card", "drop"] as const;
-  const effects = ["fade", "slide", "zoom", "blur"] as const;
+  const effects = ["fade", "slide", "zoom", "blur", "dissolve"] as const;
   const shapeCases = shapes.flatMap((shape) => effects.map((effect) => ({ shape, effect })));
 
   it.each(shapeCases)("$shape com $effect: traço centrado, aparece e abre o card", async ({ shape, effect }) => {

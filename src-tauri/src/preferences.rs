@@ -392,7 +392,7 @@ mod tests {
     #[test]
     fn unknown_visibility_values_do_not_reset_the_other_preferences() {
         let text = r#"{ "activeTheme": "azul", "scale": 1.5,
-            "visibility": { "mode": "hover", "edge": "left", "effect": "dissolve", "restOpacity": "x" } }"#;
+            "visibility": { "mode": "hover", "edge": "left", "effect": "explode", "restOpacity": "x" } }"#;
         let prefs: Preferences = serde_json::from_str(text).unwrap();
         assert_eq!(prefs.active_theme, "azul");
         assert_eq!(prefs.scale, 1.5);
@@ -453,8 +453,12 @@ mod tests {
     }
 
     #[test]
-    fn zoom_and_blur_are_read_and_written_back_the_same() {
-        for (text, effect) in [("zoom", Effect::Zoom), ("blur", Effect::Blur)] {
+    fn zoom_blur_and_dissolve_are_read_and_written_back_the_same() {
+        for (text, effect) in [
+            ("zoom", Effect::Zoom),
+            ("blur", Effect::Blur),
+            ("dissolve", Effect::Dissolve),
+        ] {
             let json = format!(r#"{{ "visibility": {{ "mode": "hover", "effect": "{text}" }} }}"#);
             let prefs: Preferences = serde_json::from_str(&json).unwrap();
             assert_eq!(prefs.visibility.effect, Some(effect));

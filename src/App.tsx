@@ -1,6 +1,6 @@
 // Busca o estado do notch no Rust e aplica o tema como variáveis CSS. O tamanho
 // da janela e da pílula chega pronto: o frontend não recalcula medidas.
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PointerEvent } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -18,6 +18,8 @@ import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, revealDuration, themeToCss } from "./notch/themeToCss";
 import { RevealMachine, browserTimers, type Phase, type RevealConfig } from "./notch/reveal";
 import type { NotchState } from "./notch/types";
+import { DissolveAnimator, browserClock, dissolveIntercept } from "./notch/dissolve";
+import { DissolveFilter } from "./notch/DissolveFilter";
 
 const STATE_CHANGED = "notch://state-changed";
 // Atalho de teclado no modo escondido (spec 004b, contracts/shortcut-ipc.md).
@@ -161,6 +163,38 @@ function App() {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, [cardOpen]);
+
+  // Dissolver (spec 009, research.md R2): o limiar anda quadro a quadro só
+  // enquanto o efeito corre; parado, sem filtro (FR-006).
+  const dissolveEffect = state?.visibility.effect === "dissolve";
+  const effectMs = state ? revealDuration(state, prefersReducedMotion()) : 0;
+  const dissolveFunc = useRef<SVGFEFuncAElement | null>(null);
+  const dissolver = useRef<DissolveAnimator | null>(null);
+  const [dissolving, setDissolving] = useState(false);
+  const hasState = state !== null;
+  // Antes da pintura: a classe nova e o filtro chegam no mesmo quadro, sem
+  // um quadro do notch inteiro ou apagado antes dos grãos.
+  useLayoutEffect(() => {
+    if (!hasState) return;
+    const target = concealed ? 0 : 1;
+    const anim = dissolver.current;
+    if (!anim || !dissolveEffect) {
+      // Primeiro estado ou outro efeito: fica no ponto certo, sem animar.
+      anim?.stop();
+      dissolver.current = new DissolveAnimator(browserClock, target);
+      setDissolving(false);
+      return;
+    }
+    if (anim.progress === target && !anim.running) return;
+    setDissolving(true);
+    anim.to(
+      target,
+      effectMs,
+      (p) => dissolveFunc.current?.setAttribute("intercept", String(dissolveIntercept(p))),
+      () => setDissolving(false),
+    );
+  }, [concealed, dissolveEffect, effectMs, hasState]);
+  useEffect(() => () => dissolver.current?.stop(), []);
 
   if (!state) {
     return null;
@@ -340,6 +374,7 @@ function App() {
     state.visibility.effect === "slide" ? "notch-frame--slide" : "",
     state.visibility.effect === "zoom" ? "notch-frame--zoom" : "",
     state.visibility.effect === "blur" ? "notch-frame--blur" : "",
+    dissolveEffect ? "notch-frame--dissolve" : "",
     (pointerInside || cardOpen) && !concealed ? "notch-frame--active" : "",
   ]
     .filter(Boolean)
@@ -349,6 +384,7 @@ function App() {
     <div
       className={frameClass}
       data-phase={hoverMode ? phase : undefined}
+      data-dissolving={dissolving ? "" : undefined}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={finish}
@@ -359,6 +395,7 @@ function App() {
       {hoverMode && (phase === "hidden" || phase === "arming") && (
         <div className="notch-strip" aria-hidden="true" />
       )}
+      {dissolveEffect && <DissolveFilter funcRef={dissolveFunc} />}
       <div
         className="notch-hover"
         onPointerEnter={(event) => {
