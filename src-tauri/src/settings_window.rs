@@ -649,7 +649,7 @@ mod tests {
         assert_eq!(preferences::round_rest_opacity(64.0 / 100.0), 0.6);
         assert_eq!(preferences::round_rest_opacity(10.0 / 100.0), 0.3);
         assert_eq!(preferences::round_rest_opacity(150.0 / 100.0), 1.0);
-        assert!(serde_json::from_str::<Effect>("\"dissolve\"").is_err());
+        assert!(serde_json::from_str::<Effect>("\"explode\"").is_err());
         assert_eq!(
             serde_json::from_str::<Effect>("\"none\"").unwrap(),
             Effect::None

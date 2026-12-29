@@ -195,6 +195,29 @@ body,
   visibility: hidden;
 }
 
+/* Dissolver (spec 009): a opacidade não cai; os grãos fazem o efeito. O
+   filtro só vale enquanto o efeito corre, e no fim, escondido, o notch não é
+   pintado (research.md R2, FR-006). */
+.notch-frame--dissolve.notch-frame--concealed .notch {
+  opacity: var(--notch-opacity);
+}
+
+.notch-frame--dissolve[data-dissolving] .notch {
+  filter: url(#notch-dissolve);
+}
+
+.notch-frame--dissolve.notch-frame--concealed:not([data-dissolving]) .notch {
+  visibility: hidden;
+}
+
+.notch-dissolve {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
 /* Modo escondido (spec 004): só o traço na borda; o resto da janela está
    fora da região e não segura cliques (research.md R1). */
 :root {
@@ -245,6 +268,10 @@ body,
   }
 
   .notch-frame--blur.notch-frame--concealed .notch {
+    filter: none;
+  }
+
+  .notch-frame--dissolve[data-dissolving] .notch {
     filter: none;
   }
 }

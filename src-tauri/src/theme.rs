@@ -112,7 +112,7 @@ pub struct Shapes {
 }
 
 /// Efeito de entrada e saída do notch (spec 004, FR-013; Zoom e Desfoque
-/// na spec 004b, FR-012).
+/// na spec 004b, FR-012; Dissolver na spec 009).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Effect {
@@ -121,6 +121,7 @@ pub enum Effect {
     Slide,
     Zoom,
     Blur,
+    Dissolve,
 }
 
 /// Seção `visibility` do tema; todo campo ausente usa o padrão

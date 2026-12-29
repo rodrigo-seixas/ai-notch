@@ -2,7 +2,7 @@
 
 ## R1. Como desenhar os grãos
 
-**Decisão**: filtro SVG aplicado ao notch durante a animação: `feTurbulence` (ruído fixo, semente fixa) → o ruído vira máscara de alfa (`feColorMatrix`) → um limiar (`feComponentTransfer`/`feFuncA` linear com inclinação alta) → `feComposite operator="in"` com o próprio notch. O progresso `p` (0 escondido, 1 visível) move o limiar: o `intercept` vale `-slope × t`, com `t = 0,75 − 0,5 × p`.
+**Decisão**: filtro SVG aplicado ao notch durante a animação: `feTurbulence` (ruído fixo, semente fixa) → o ruído vira máscara de alfa (`feColorMatrix`) → um limiar (`feComponentTransfer`/`feFuncA` linear com inclinação alta) → `feComposite operator="in"` com o próprio notch. O progresso `p` (0 escondido, 1 visível) move o limiar: o `intercept` vale `-slope × t`, com `t = 0,8 − 0,6 × p`.
 
 **Por quê**: roda no compositor do WebView2 sem imagem extra, vale para qualquer forma (pílula, cartão e gota em SVG) e para a sombra, e o resultado parece areia. Protótipo conferido com Playwright em 28/12/2026.
 

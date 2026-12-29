@@ -54,7 +54,7 @@ function fakeApi(view: SettingsView = base) {
       ...view,
       appearance: { ...view.appearance, mode },
     })),
-    setEffect: vi.fn(async (effect: "none" | "fade" | "slide" | "zoom" | "blur") => ({
+    setEffect: vi.fn(async (effect: "none" | "fade" | "slide" | "zoom" | "blur" | "dissolve") => ({
       ...view,
       appearance: { ...view.appearance, effect },
     })),
@@ -150,7 +150,7 @@ describe("tela de Configurações", () => {
     expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
   });
 
-  it("efeito: Nenhum, Fade, Deslizar, Zoom ou Desfoque, salvo pelo Rust (FR-013, 004b FR-012)", async () => {
+  it("efeito: Nenhum, Fade, Deslizar, Zoom, Desfoque ou Dissolver, salvo pelo Rust (FR-013, 004b FR-012, 009 FR-001)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')];
@@ -160,6 +160,7 @@ describe("tela de Configurações", () => {
       "Deslizar",
       "Zoom",
       "Desfoque",
+      "Dissolver",
     ]);
     expect(radios[1].checked).toBe(true);
     await act(async () => radios[2].click());
@@ -170,6 +171,9 @@ describe("tela de Configurações", () => {
     await act(async () => radios[4].click());
     expect(api.setEffect).toHaveBeenCalledWith("blur");
     expect(radios[4].checked).toBe(true);
+    await act(async () => radios[5].click());
+    expect(api.setEffect).toHaveBeenCalledWith("dissolve");
+    expect(radios[5].checked).toBe(true);
   });
 
   it("opacidade em repouso de 30% a 100% em passos de 10%, com aviso de contraste (FR-015, FR-017)", async () => {
