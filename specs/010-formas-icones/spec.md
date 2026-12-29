@@ -78,6 +78,7 @@ Os quatro ícones do menu lateral das Configurações ganham cor e aparência de
 
 ## Casos de Borda
 
+- IA sem leitura (sem login, aguardando, erro) numa forma com partes: o texto de estado não cabe; a parte mostra o ícone da IA e um sinal curto ("!" para login, "—" para o resto), e o texto inteiro vai para o leitor de tela.
 - Nenhuma IA conectada: as formas novas mostram um único círculo, pílula ou bolha com o nome do app.
 - Uma IA que entra ou sai com o notch à mostra (por exemplo, o Codex que conecta): a forma muda de tamanho; no Líquido, a bolha nova aparece se juntando às outras.
 - Notch encostado na borda de baixo: as formas novas funcionam igual (só a Gota tem lado próprio).
@@ -109,7 +110,7 @@ Os quatro ícones do menu lateral das Configurações ganham cor e aparência de
 
 ## Premissas
 
-- Os ícones oficiais vêm do pacote Lobe Icons (licença MIT), copiados só os dois desenhos usados, sem o pacote inteiro. As marcas Claude e Codex são da Anthropic e da OpenAI; o uso é só para identificar o serviço, e o README diz isso.
+- Os ícones oficiais vêm do pacote Lobe Icons (licença MIT), copiados só os desenhos usados (Claude e Codex, e já os do GitHub Copilot e do Grok, para quando esses provedores chegarem), sem o pacote inteiro. As marcas Claude e Codex são da Anthropic e da OpenAI; o uso é só para identificar o serviço, e o README diz isso.
 - O terceiro provedor (Copilot ou Grok) ainda não existe: a capacidade para 3 é testada com dados sintéticos.
 
 ## Fora de Escopo

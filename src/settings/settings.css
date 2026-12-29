@@ -99,6 +99,16 @@ body {
   --tile-bottom: #1d4ed8;
 }
 
+/* Alto contraste do Windows: sem degradê nem sombra, nas cores do sistema. */
+@media (forced-colors: active) {
+  .settings__tile {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+}
+
 .settings__icon {
   width: 16px;
   height: 16px;

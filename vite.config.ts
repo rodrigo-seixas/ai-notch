@@ -19,6 +19,9 @@ export default defineConfig(() => ({
         main: "index.html",
         settings: "settings.html",
       },
+      // Mantém os avisos de licença (/*! ... */) no app compilado: a licença
+      // MIT dos ícones das IAs pede o aviso em toda cópia (spec 010, FR-009).
+      output: { comments: { legal: true } },
     },
   },
 

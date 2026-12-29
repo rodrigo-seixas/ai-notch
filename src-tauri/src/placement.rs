@@ -670,23 +670,28 @@ pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
 }
 
 /// Região das formas com partes (spec 010, research.md R2): cada parte
-/// ampliada pela margem, menos nos lados que dão para outra parte, onde a
-/// ampliação para antes do meio do espaço, para o clique ali passar. No
-/// Líquido, uma ponte liga as bolhas vizinhas, como o filtro desenha.
+/// ampliada pela margem, menos nos lados que dão para outra parte, que param
+/// na borda da parte: o espaço entre as partes fica todo fora, e o clique ali
+/// passa (FR-006). No Líquido, uma ponte liga as bolhas vizinhas, como o
+/// filtro desenha.
 pub fn parts_region(layout: &Layout, monitor_scale: f64) -> Region {
     let s = monitor_scale;
     let m = layout.margin;
-    let inner = m.min((layout.gap / 2.0 - 1.0).max(0.0));
     let p = &layout.pill;
     let rects = part_rects(layout);
     let last = rects.len() - 1;
     let mut out = Vec::new();
     for (i, r) in rects.iter().enumerate() {
-        let left = if i == 0 { m } else { inner };
-        let right = if i == last { m } else { inner };
+        let left = if i == 0 { m } else { 0.0 };
         let x = ((p.x + r.x - left) * s).round() as i32;
         let y = ((p.y - m) * s).round() as i32;
-        let x2 = ((p.x + r.x + r.width + right) * s).round() as i32;
+        let x2 = if i == last {
+            ((p.x + r.x + r.width + m) * s).round() as i32
+        } else {
+            // O `CreateRoundRectRgn` inclui a coluna da direita: tira 1 para
+            // ela não cair no espaço.
+            ((p.x + r.x + r.width) * s).round() as i32 - 1
+        };
         let y2 = ((p.y + r.height + m) * s).round() as i32;
         out.push(Region::RoundRect {
             rect: RegionRect {
@@ -1408,12 +1413,21 @@ mod tests {
             _ => panic!(),
         };
         let (a, b) = (rect(&parts[0]), rect(&parts[1]));
-        // Lado de fora com a margem inteira; entre as partes, um vão livre.
+        // Lado de fora com a margem inteira; o espaço visível inteiro fica
+        // fora (a região do GDI inclui a coluna `x + width`).
         assert_eq!(a.x, (l.pill.x - l.margin) as i32);
-        let gap_start = l.pill.x + 104.0;
-        assert!((a.x + a.width) as f64 <= gap_start + 5.0);
-        assert!(f64::from(b.x) >= gap_start + 7.0);
-        assert!(b.x > a.x + a.width, "o meio do espaço fica fora da região");
+        let gap_start = (l.pill.x + 104.0) as i32;
+        let gap_end = gap_start + l.gap as i32;
+        assert_eq!(a.x + a.width, gap_start - 1);
+        assert_eq!(b.x, gap_end);
+        assert_eq!(b.x + b.width, (l.pill.x + l.pill.width + l.margin) as i32);
+        // Em 150%, o mesmo.
+        let Region::Union(parts) = shape_region(&l, 1.5, Edge::Top) else {
+            panic!()
+        };
+        let (a, b) = (rect(&parts[0]), rect(&parts[1]));
+        assert!(a.x + a.width < ((l.pill.x + 104.0) * 1.5).round() as i32);
+        assert!(b.x >= ((l.pill.x + 104.0 + l.gap) * 1.5).round() as i32);
     }
 
     #[test]

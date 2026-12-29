@@ -279,11 +279,63 @@ describe("Furo na tela, Dividido e Líquido", () => {
   it("CSS do Líquido: só a transição anima, a camada dos fundos tem o filtro e reduzir movimento para tudo", () => {
     const css = readFileSync(join(root, "src/notch/notch.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     const [main, reduced] = css.split("@media (prefers-reduced-motion: reduce)");
-    expect(main).toMatch(/\.notch__blobs \{[^}]*filter: url\(#notch-goo\) var\(--notch-drop-shadow\);/);
+    expect(main).toMatch(/\.notch__blobs \{[^}]*filter: url\(#notch-goo\) var\(--notch-parts-shadow\);/);
     expect(main).toMatch(
       /\.notch-frame--concealed \.notch--liquid \.notch__blob,\s*\.notch-frame--concealed \.notch--liquid \.notch__part \{\s*transform: translateX\(var\(--to-center\)\) scale\(0\.7\);/,
     );
     expect(main).not.toMatch(/animation:/);
     expect(reduced).toMatch(/\.notch--liquid \.notch__blob,\s*\.notch--liquid \.notch__part \{\s*transition: none;/);
+  });
+});
+
+describe("formas com partes: estados sem anel e atribuição (revisão de QA da spec 010)", () => {
+  const base = {
+    windows: [],
+    plan: null,
+    fetchedAt: null,
+    retryAt: null,
+    nextAttemptAt: null,
+    ring: null,
+  };
+  it.each(["punch", "split", "liquid"] as const)("%s: sem anel, ícone e sinal curto, texto inteiro no rótulo", async (shape) => {
+    const snaps = [
+      { ...base, provider: "claude", status: "none", noneReason: "notConnected" },
+      { ...base, provider: "codex", status: "needsAuth", noneReason: null },
+    ] as unknown as ProviderSnapshot[];
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    await act(async () => r.render(<Notch shape={shape} snapshots={snaps} parts={{ width: 220, gap: 12, scale: 1 }} />));
+    const status = [...el.querySelectorAll(".notch__part-status")];
+    expect(status).toHaveLength(2);
+    expect(status[0].getAttribute("role")).toBe("img");
+    expect(status[0].getAttribute("aria-label")).toMatch(/^Claude: .+/);
+    expect(status[0].textContent).toBe("—");
+    expect(status[1].getAttribute("aria-label")).toMatch(/^Codex: .+/);
+    expect(status[1].textContent).toBe("!");
+    expect(status[1].querySelector('[data-logo="codex"]')).not.toBeNull();
+    r.unmount();
+  });
+
+  it("o aviso de terceiros e o texto do instalador citam o Lobe Icons e cada marca usada (FR-009)", async () => {
+    const { PROVIDER_LOGOS } = await import("./providerLogos");
+    const { PROVIDER_NAMES } = await import("./provider");
+    const notices = readFileSync(join(root, "THIRD-PARTY-NOTICES.md"), "utf8");
+    const installer = readFileSync(join(root, "src-tauri/windows/instalador-aviso.txt"), "utf8");
+    for (const text of [notices, installer]) {
+      expect(text).toContain("Copyright (c) 2023 LobeHub");
+      for (const id of Object.keys(PROVIDER_LOGOS) as ProviderId[]) expect(text).toContain(PROVIDER_NAMES[id]);
+    }
+    // O aviso "/*!" fica no app compilado (vite.config.ts mantém os comentários legais).
+    expect(readFileSync(join(root, "src/notch/providerLogos.ts"), "utf8")).toMatch(/\/\*! Ícones das IAs: Lobe Icons/);
+    expect(readFileSync(join(root, "vite.config.ts"), "utf8")).toMatch(/comments: \{ legal: true \}/);
+  });
+
+  it("Líquido: a bolha nova sai do centro (@starting-style) e as outras abrem espaço", () => {
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(css).toMatch(
+      /@starting-style \{\s*\.notch--liquid \.notch__blob,\s*\.notch--liquid \.notch__part \{\s*transform: translateX\(var\(--to-center\)\) scale\(0\.7\);/,
+    );
+    expect(css).toMatch(/left var\(--notch-reveal-duration\)/);
+    expect(css).toMatch(/\.notch__blobs \{[^}]*filter: url\(#notch-goo\) var\(--notch-parts-shadow\);/);
   });
 });

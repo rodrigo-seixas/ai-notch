@@ -1,10 +1,7 @@
-// Ícones oficiais das IAs (spec 010, research.md R5).
-//
-// Desenhos copiados do Lobe Icons (`@lobehub/icons-static-svg` 1.107.0,
-// https://github.com/lobehub/lobe-icons), licença MIT, Copyright (c) 2023
-// LobeHub. Só os caminhos usados; o pacote não entra no app (princípio IV).
-// As marcas Claude (Anthropic), Codex (OpenAI), GitHub Copilot (GitHub) e
-// Grok (xAI) são dos seus donos; o app só as usa para identificar o serviço.
+// Ícones oficiais das IAs (spec 010, research.md R5). Desenhos copiados do
+// `@lobehub/icons-static-svg` 1.107.0; só os caminhos usados, o pacote não
+// entra no app (princípio IV). O app usa as marcas só para identificar o
+// serviço. O comentário de licença abaixo fica no arquivo do app compilado.
 import type { ProviderId } from "./provider";
 
 export interface ProviderLogo {
@@ -18,6 +15,9 @@ export interface ProviderLogo {
 /** Degradê do ícone do Codex, de cima para baixo. */
 export const CODEX_GRADIENT = ["#B1A7FF", "#7A9DFF", "#3941FF"] as const;
 
+/*! Ícones das IAs: Lobe Icons (https://github.com/lobehub/lobe-icons),
+ * licença MIT, Copyright (c) 2023 LobeHub. As marcas Claude, Codex, GitHub
+ * Copilot e Grok pertencem aos seus donos. Ver THIRD-PARTY-NOTICES.md. */
 export const PROVIDER_LOGOS: Record<ProviderId, ProviderLogo> = {
   claude: {
     fill: "#D97757",

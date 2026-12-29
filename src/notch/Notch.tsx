@@ -213,10 +213,28 @@ export function PartsContent({
             </span>
           );
         }
+        const snapshot = find(props.snapshots, item.id)!;
+        if (!snapshot.ring) {
+          // Sem anel, o texto de estado não cabe na parte: o ícone da IA e
+          // um sinal curto ("!" para login, "—" para o resto); o texto
+          // inteiro vai no rótulo (princípio III).
+          return (
+            <span key={item.id} className="notch__part notch__provider" data-provider={item.id} style={place(xs[i])}>
+              <span
+                className={`notch__part-status notch__status--${snapshot.status}`}
+                role="img"
+                aria-label={`${PROVIDER_NAMES[item.id]}: ${notchText(snapshot)}`}
+              >
+                <ProviderLogo provider={item.id} className="notch__part-logo" />
+                <span aria-hidden="true">{snapshot.status === "needsAuth" ? "!" : "—"}</span>
+              </span>
+            </span>
+          );
+        }
         return (
           <span key={item.id} className="notch__part notch__provider" data-provider={item.id} style={place(xs[i])}>
             <ProviderPart
-              snapshot={find(props.snapshots, item.id)!}
+              snapshot={snapshot}
               warningAt={props.warningAt}
               criticalAt={props.criticalAt}
               both={both}

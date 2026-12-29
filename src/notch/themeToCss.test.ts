@@ -184,3 +184,13 @@ describe("themeToCss", () => {
     expect(themeToCss(wide)["--card-width"]).toBe("280px");
   });
 });
+
+describe("sombra das formas com partes (spec 010)", () => {
+  it("sem sombra no tema, o Líquido recebe um drop-shadow vazio, não none", async () => {
+    const { defaultState } = await import("./fixtures");
+    const { themeToCss } = await import("./themeToCss");
+    const none = themeToCss({ ...defaultState, theme: { ...defaultState.theme, shadow: null } });
+    expect(none["--notch-parts-shadow"]).toBe("drop-shadow(0 0 0 transparent)");
+    expect(themeToCss(defaultState)["--notch-parts-shadow"]).toMatch(/^drop-shadow\(/);
+  });
+});

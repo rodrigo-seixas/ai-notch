@@ -44,7 +44,7 @@ src-tauri/src/placement.rs    # parts_geometry, layout das formas novas, Region:
 src-tauri/src/window_region.rs # CombineRgn
 src-tauri/src/settings_window.rs # SHAPES com 6 opções
 src/notch/parts.ts            # partsGeometry e quais IAs aparecem (até 3, "+N")
-src/notch/PartsContent.tsx    # Furo, Dividido e Líquido
+src/notch/Notch.tsx           # PartsContent: Furo, Dividido e Líquido
 src/notch/providerLogos.ts    # desenhos oficiais (MIT)
 src/notch/Ring.tsx            # logo no centro; percentual dentro (Furo)
 src/settings/Settings.tsx, settings.css # ícones com cor e relevo

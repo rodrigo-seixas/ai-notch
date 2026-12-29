@@ -12,8 +12,8 @@
 
 ## Fase 2: História 1 e 2 (P1)
 
-- [x] T004 [US1] [US2] `src/notch/parts.ts`: `partsGeometry` (mesma fixture) e `partsContent` (até 3; 4 ou mais, 2 de maior uso e "+N"); testes
-- [x] T005 [US1] `src/notch/PartsContent.tsx`, `Notch.tsx`, `notch.css`: Furo, Dividido e Líquido (filtro goo, transição ao esconder e aparecer, reduzir movimento); testes
+- [x] T004 [US1] [US2] `src/notch/parts.ts`: `partsGeometry` (mesma fixture) e `shownProviders` (até 3; 4 ou mais, 2 de maior uso e "+N"); `ProviderId` já com Copilot e Grok (sem leitura no Rust), para testar 3 e 4 IAs com dados sintéticos; testes
+- [x] T005 [US1] `PartsContent` em `src/notch/Notch.tsx`, `notch.css`: Furo, Dividido e Líquido (filtro goo, transição ao esconder e aparecer, reduzir movimento); testes
 - [x] T006 [US2] Pílula e Gota com 3 anéis; "+N" a partir de 4; testes
 
 ## Fase 3: História 3 (P2)

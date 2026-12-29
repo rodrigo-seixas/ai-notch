@@ -675,6 +675,27 @@ describe("formas (spec 006)", () => {
     expect(cardCalls()).toContainEqual(["set_card_open", expect.objectContaining({ open: true })]);
   });
 
+  it.each(["punch", "split", "liquid"] as const)(
+    "%s: o mouse na segunda parte abre o card daquela IA (spec 010, cenário 1.6)",
+    async (shape) => {
+      const state = { ...defaultState, shape, rows: 2, pill: { x: 10, y: 10, width: 220, height: 44, radius: 22 } };
+      invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
+        if (cmd === "get_notch_state") return Promise.resolve(state);
+        if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+        if (cmd === "set_card_open")
+          return Promise.resolve(args?.open ? { ...state, card: openState.card as typeof defaultState.card } : state);
+        return Promise.resolve(null);
+      });
+      const el = await render();
+      const parts = el.querySelectorAll(".notch__part");
+      expect([...parts].map((p) => p.getAttribute("data-provider"))).toEqual(["claude", "codex"]);
+      await act(async () => pointer("pointerover", el.querySelector("[data-provider=codex] .ring")!));
+      await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+      expect(cardCalls()).toContainEqual(["set_card_open", expect.objectContaining({ open: true })]);
+      expect(el.querySelector(".usage-card__title")!.textContent).toBe("Codex");
+    },
+  );
+
   it("trocar de forma no modo escondido mantém o notch escondido", async () => {
     invoke.mockImplementation((cmd: string) => {
       if (cmd === "get_notch_state") return Promise.resolve(hiddenState);

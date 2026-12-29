@@ -198,7 +198,7 @@ body,
   position: absolute;
   inset: 0;
   z-index: -1;
-  filter: url(#notch-goo) var(--notch-drop-shadow);
+  filter: url(#notch-goo) var(--notch-parts-shadow);
   pointer-events: none;
 }
 
@@ -211,10 +211,34 @@ body,
 }
 
 /* Ao sumir, as bolhas e o conteúdo vão para o centro e se juntam; ao
-   aparecer, voltam ao lugar. Só a transição anda; parado, nada anima. */
+   aparecer, voltam ao lugar. Uma bolha nova (IA que entra, ou o notch que
+   abre) também sai do centro, e as outras abrem espaço. Só a transição
+   anda; parado, nada anima. */
 .notch--liquid .notch__blob,
 .notch--liquid .notch__part {
-  transition: transform var(--notch-reveal-duration) var(--notch-reveal-curve);
+  transition:
+    transform var(--notch-reveal-duration) var(--notch-reveal-curve),
+    left var(--notch-reveal-duration) var(--notch-reveal-curve),
+    width var(--notch-reveal-duration) var(--notch-reveal-curve);
+}
+
+@starting-style {
+  .notch--liquid .notch__blob,
+  .notch--liquid .notch__part {
+    transform: translateX(var(--to-center)) scale(0.7);
+  }
+}
+
+/* Estado sem anel numa parte: o ícone e um sinal curto. */
+.notch__part-status {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--notch-gap) * 0.5);
+}
+
+.notch__part-logo {
+  width: var(--notch-icon-size);
+  height: var(--notch-icon-size);
 }
 
 .notch-frame--concealed .notch--liquid .notch__blob,
