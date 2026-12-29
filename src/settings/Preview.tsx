@@ -91,7 +91,7 @@ export function Preview({ state, snapshots, caption, now }: PreviewProps) {
         <h3 id="preview-title" className="preview__title">
           Pré-visualização ao vivo
         </h3>
-        <button type="button" className="ghost" onClick={test} disabled={testing}>
+        <button type="button" className="ghost" onClick={test} aria-disabled={testing}>
           <Play aria-hidden="true" className="preview__play" />
           Testar animação
         </button>

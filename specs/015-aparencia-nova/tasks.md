@@ -8,5 +8,6 @@
 - [x] T006 [US2] Aparência em cartões, segmentos, pílulas e sliders em `src/settings/Settings.tsx`, `ShapeIcon.tsx` e `settings.css` (FR-005, FR-006, FR-008)
 - [x] T007 [US2] Rodapé com "Alterações pendentes", "Descartar" e "Salvar alterações" (FR-007)
 - [x] T008 Versão 0.15.0
-- [ ] T009 Revisão do qa-engineer
+- [x] T009 Revisão do qa-engineer
+- [x] T011 Ajustes da revisão: validação do tema e linha de 34 px (FR-009, `src-tauri/src/theme.rs`); janela dentro da área de trabalho (FR-010, `src-tauri/src/settings_window.rs`); slider de tamanho com rascunho e Descartar que volta o tamanho (`src/settings/Settings.tsx`); alto contraste (FR-011) e foco mantido com `aria-disabled` (FR-008, `src/settings/settings.css`, `src/settings/Preview.tsx`); pré-visualização com as linhas novas (`src-tauri/src/providers.rs`); teste do FR-001 pelo CSS (`src/notch/weekRing.test.tsx`)
 - [ ] T010 Validação do Rodrigo no Windows (SC-001, SC-002)

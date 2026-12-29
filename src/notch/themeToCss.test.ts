@@ -166,10 +166,10 @@ describe("themeToCss", () => {
       "--card-y": "52px",
     });
   });
-  it("Cartão: variáveis das linhas e anel do tamanho da linha (spec 006)", () => {
+  it("Cartão: variáveis das linhas; a linha de 34 px cabe o anel com o da semana (spec 015)", () => {
     const card = { ...defaultState, shape: "card" as const, rows: 2, scale: 1.5 };
     const vars = themeToCss(card);
-    expect(vars["--notch-card-row-height"]).toBe("48px");
+    expect(vars["--notch-card-row-height"]).toBe("51px");
     expect(vars["--notch-card-padding"]).toBe("12px");
     expect(vars["--notch-card-radius"]).toBe("18px");
     // Anel e ícone iguais em todas as formas: vêm da altura do tema (spec 015).
@@ -178,6 +178,8 @@ describe("themeToCss", () => {
     for (const shape of ["pill", "drop", "punch", "split", "liquid"] as const) {
       expect(themeToCss({ ...card, shape })["--ring-size"]).toBe(vars["--ring-size"]);
     }
+    // E cabe na linha, mesmo com o anel da semana por fora (46/36).
+    expect(parseFloat(vars["--ring-size"]) * 46 / 36).toBeLessThanOrEqual(parseFloat(vars["--notch-card-row-height"]));
   });
 
   it("card de detalhes fechado: no máximo a largura da janela fechada (spec 006, R8)", () => {

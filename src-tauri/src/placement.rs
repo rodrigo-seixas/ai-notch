@@ -1384,8 +1384,8 @@ mod tests {
     fn card_grows_with_the_rows_and_drop_with_two_ais() {
         let theme = default_theme();
         let card = |rows| shape_layout(&theme, 1.0, Shape::Card, rows).pill.height;
-        assert_eq!(card(1), 48.0);
-        assert_eq!(card(4), 144.0);
+        assert_eq!(card(1), 50.0);
+        assert_eq!(card(4), 152.0);
         // Fora de 1 a 4, ajustado.
         assert_eq!(card(0), card(1));
         assert_eq!(card(9), card(4));

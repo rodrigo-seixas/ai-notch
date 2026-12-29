@@ -115,7 +115,14 @@ describe("anel duplo", () => {
     const plain = render(<Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside />);
     // O texto é HTML, na fonte do tema; só o anel cresce (spec 015, FR-001).
     expect(el.querySelector(".ring__inside")!.tagName).toBe("SPAN");
-    expect(el.querySelector(".ring__inside")!.getAttribute("style")).toBe(plain.querySelector(".ring__inside")!.getAttribute("style"));
+    expect(el.querySelector(".ring__inside")!.className).toBe(plain.querySelector(".ring__inside")!.className);
+    // Nenhuma regra muda a fonte do texto: vale a do tema em toda forma.
+    const css = readFileSync(join(__dirname, "notch.css"), "utf8");
+    for (const sel of [/\.ring__inside[^{]*\{([^}]*)\}/g, /\.ring__text[^{]*\{([^}]*)\}/g])
+      for (const m of css.matchAll(sel)) expect(m[1]).not.toMatch(/font-size/);
+    // Só o anel cresce, medido pela fonte do tema.
+    expect(css).toMatch(/\.ring--inside \.ring__svg \{[\s\S]*?width: calc\(var\(--notch-font-size\) \* 3\.2\)/);
+    expect(css).toMatch(/\.ring--inside\.ring--outer \.ring__svg \{[\s\S]*?calc\(var\(--notch-font-size\) \* 3\.2 \* 46 \/ 36\)/);
     expect(el.querySelector(".ring__inside")!.textContent).toBe("100%");
     expect(el.querySelector("[role=img]")!.getAttribute("aria-label")).toBe(
       "Sessão: 100% usado (dado antigo); Semana: 99% usado (dado antigo)",

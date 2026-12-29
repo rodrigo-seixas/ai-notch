@@ -744,7 +744,7 @@ describe("formas (spec 006)", () => {
     const frame = el.querySelector(".notch-frame")!;
     expect(frame.classList.contains("notch-frame--shape-card")).toBe(true);
     expect(el.querySelectorAll(".notch--card .notch__row")).toHaveLength(2);
-    expect(document.documentElement.style.getPropertyValue("--notch-card-row-height")).toBe("32px");
+    expect(document.documentElement.style.getPropertyValue("--notch-card-row-height")).toBe("34px");
   });
 
   it("CSS do Cartão: a linha da IA continua em linha, e o reinício usa a cor do texto", () => {

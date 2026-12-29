@@ -218,6 +218,29 @@ export function Settings({ api }: { api: SettingsApi }) {
     );
   };
 
+  // Tamanho arrastado no slider (spec 015): mesma regra da opacidade, para o
+  // marcador não voltar ao valor antigo e uma resposta atrasada não valer.
+  const [scaleDraft, setScaleDraft] = useState<number | null>(null);
+  const scaleSeq = useRef(0);
+  const changeScale = (percent: number) => {
+    setScaleDraft(percent);
+    const seq = ++scaleSeq.current;
+    track(api.setScaleExact(percent / 100)).then(
+      (next) => {
+        if (seq !== scaleSeq.current) return;
+        revision.current += 1;
+        show(next);
+        setScaleDraft(null);
+        setActionError(false);
+      },
+      () => {
+        if (seq !== scaleSeq.current) return;
+        setScaleDraft(null);
+        setActionError(true);
+      },
+    );
+  };
+
   // Cancelar e X: volta cada preferência mudada ao valor da abertura e fecha.
   // Se algum passo falhar, a tela fica aberta com o aviso (FR-009).
   const undo = (step: UndoStep): Promise<SettingsView> => {
@@ -576,7 +599,7 @@ export function Settings({ api }: { api: SettingsApi }) {
                     −
                   </button>
                   <output className="value-chip" htmlFor="notch-size" aria-live="polite">
-                    {view.scalePercent}%
+                    {scaleDraft ?? view.scalePercent}%
                   </output>
                   <button
                     type="button"
@@ -604,9 +627,9 @@ export function Settings({ api }: { api: SettingsApi }) {
                 min={MIN_SIZE}
                 max={MAX_SIZE}
                 step={10}
-                value={view.scalePercent}
-                aria-valuetext={`${view.scalePercent}%`}
-                onChange={(e) => run(api.setScaleExact(Number(e.target.value) / 100))}
+                value={scaleDraft ?? view.scalePercent}
+                aria-valuetext={`${scaleDraft ?? view.scalePercent}%`}
+                onChange={(e) => changeScale(Number(e.target.value))}
               />
             </div>
           </div>
@@ -681,7 +704,16 @@ export function Settings({ api }: { api: SettingsApi }) {
         <span className={`settings__saved${dirty ? " settings__saved--pending" : ""}`} role="status">
           {dirty ? "Alterações pendentes" : saved ? "Alterações salvas" : ""}
         </span>
-        <button type="button" className="ghost" disabled={!dirty || cancelling} onClick={() => void cancel(false)}>
+        <button
+          type="button"
+          className="ghost"
+          // aria-disabled (não disabled): o foco fica no botão quando o
+          // Descartar termina (spec 015, FR-008).
+          aria-disabled={!dirty || cancelling}
+          onClick={() => {
+            if (dirty && !cancelling) void cancel(false);
+          }}
+        >
           Descartar
         </button>
         <button

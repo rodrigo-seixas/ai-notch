@@ -44,6 +44,9 @@ No Furo na tela, o percentual é desenhado dentro do anel e encolhe quando o ane
 - **FR-006**: Anel da semana e modo DEVEM ser controles segmentados; efeitos, pílulas; opacidade e tamanho, sliders.
 - **FR-007**: O rodapé DEVE mostrar "Alterações pendentes", "Descartar" e "Salvar alterações"; Descartar desfaz sem fechar; Esc e o X desfazem e fecham, como antes.
 - **FR-008**: Os controles DEVEM continuar acessíveis por teclado e leitor de tela.
+- **FR-009**: O tema DEVE ser recusado quando a forma não couber o anel com o da semana (linha do Cartão) ou o percentual do Furo; a linha padrão do Cartão passa a 34 px.
+- **FR-010**: A tela de Configurações abre com 900 × 700 e redimensionável (substitui o FR-001 da spec 008), sem passar da área de trabalho do monitor.
+- **FR-011**: No alto contraste do Windows, a opção escolhida DEVE continuar visível.
 
 ## Critérios de Sucesso *(obrigatório)*
 

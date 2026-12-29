@@ -826,7 +826,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const el = await render(api);
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
     await act(async () => pressEsc());
-    expect(button(el, "Descartar").disabled).toBe(true);
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
     await act(async () => pressEsc());
     await act(async () => release());
     expect(api.setShape).toHaveBeenCalledTimes(2);
@@ -1080,11 +1080,11 @@ describe("nova Aparência (spec 015)", () => {
       const test = button(el, "Testar animação");
       await act(async () => test.click());
       expect(frame().classList.contains("notch-frame--concealed")).toBe(true);
-      expect(test.disabled).toBe(true);
+      expect(test.getAttribute("aria-disabled")).toBe("true");
       await act(async () => vi.advanceTimersByTime(200 + PREVIEW_PAUSE_MS));
       expect(frame().classList.contains("notch-frame--concealed")).toBe(false);
       await act(async () => vi.advanceTimersByTime(200));
-      expect(test.disabled).toBe(false);
+      expect(test.getAttribute("aria-disabled")).toBe("false");
     } finally {
       vi.useRealTimers();
     }
@@ -1119,18 +1119,63 @@ describe("nova Aparência (spec 015)", () => {
     api.setShape = vi.fn(async (shape) => (state = { ...state, appearance: { ...state.appearance, shape } }));
     const el = await render(api);
     const status = () => el.querySelector(".settings__saved")!;
-    expect(button(el, "Descartar").disabled).toBe(true);
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
     expect(status().textContent).toBe("Alterações pendentes");
-    expect(button(el, "Descartar").disabled).toBe(false);
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("false");
     await act(async () => button(el, "Descartar").click());
     expect(api.setShape).toHaveBeenLastCalledWith("pill");
     expect(api.closeWindow).not.toHaveBeenCalled();
     expect(status().textContent).toBe("");
-    expect(button(el, "Descartar").disabled).toBe(true);
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
     // Esc continua desfazendo e fechando.
     await act(async () => pressEsc());
     expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("slider: o marcador fica no valor arrastado e o Descartar volta o tamanho (revisão de QA)", async () => {
+    const { api } = fakeApi();
+    let state = base;
+    const pending: Array<() => void> = [];
+    api.setScaleExact = vi.fn(
+      (scale: number) =>
+        new Promise<SettingsView>((done) =>
+          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round(scale * 100), isDefaultSize: scale === 1 }))),
+        ),
+    );
+    const el = await render(api);
+    const size = el.querySelector<HTMLInputElement>("#notch-size")!;
+    const drag = async (v: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(size, v);
+        size.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await drag("120");
+    await drag("140");
+    // Antes da resposta, o marcador e o número já mostram o arrastado.
+    expect(size.value).toBe("140");
+    expect(el.querySelector(".size-buttons output")!.textContent).toBe("140%");
+    // A resposta do passo antigo chega por último e não vale.
+    await act(async () => {
+      pending[1]();
+      pending[0]();
+    });
+    expect(el.querySelector(".size-buttons output")!.textContent).toBe("140%");
+    const discard = act(async () => button(el, "Descartar").click());
+    await act(async () => {
+      while (pending.length < 3) await Promise.resolve();
+      pending[2]();
+    });
+    await discard;
+    expect(api.setScaleExact).toHaveBeenLastCalledWith(1);
+    expect(api.closeWindow).not.toHaveBeenCalled();
+  });
+
+  it("alto contraste: a opção escolhida ganha contorno do sistema; Descartar e Testar não perdem o foco", async () => {
+    const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");
+    expect(css).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?\.segmented label:has\(input:checked\)[\s\S]*?Highlight/);
+    const el = await render(fakeApi(withPreview).api);
+    for (const name of ["Descartar", "Testar animação"]) expect(button(el, name).hasAttribute("disabled")).toBe(false);
   });
 
   it("tela escura com destaque lilás; vence o fundo transparente do notch (FR-004)", () => {

@@ -76,7 +76,7 @@ body,
 
 .settings__tab:focus-visible,
 .settings button:focus-visible,
-.settings input:focus-visible + *,
+.settings :not(.shape-card) > input:focus-visible + *,
 .settings input[type="range"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -179,7 +179,8 @@ body,
   cursor: pointer;
 }
 
-:where(.settings button):disabled {
+:where(.settings button):disabled,
+:where(.settings button)[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
 }
@@ -189,7 +190,7 @@ body,
   border-color: transparent;
 }
 
-:where(.settings button).ghost:not(:disabled):hover {
+:where(.settings button).ghost:not(:disabled):not([aria-disabled="true"]):hover {
   background: var(--control);
 }
 
@@ -658,4 +659,21 @@ fieldset.setting-row {
 .settings section > .row,
 .settings section > .provider-rows {
   margin-left: 0;
+}
+
+/* Alto contraste do Windows (revisão de QA da spec 015): o fundo e a cor da
+   borda somem, então a opção escolhida ganha um contorno na cor do sistema. */
+@media (forced-colors: active) {
+  .shape-card:has(input:checked),
+  .segmented label:has(input:checked),
+  .chip:has(input:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .shape-card:has(input:focus-visible),
+  .segmented label:has(input:focus-visible),
+  .chip:has(input:focus-visible) {
+    outline: 3px dashed CanvasText;
+    outline-offset: 2px;
+  }
 }

@@ -84,7 +84,7 @@ impl Default for CardShape {
     fn default() -> Self {
         CardShape {
             width: 280.0,
-            row_height: 32.0,
+            row_height: 34.0,
             padding: 8.0,
             corner_radius: 12.0,
         }
@@ -460,8 +460,8 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
         None => default_usage(),
     };
     let shapes = match raw.shapes {
-        Some(value) => parse_shapes(value, raw.font.size)?,
-        None => parse_shapes(serde_json::json!({}), raw.font.size)?,
+        Some(value) => parse_shapes(value, raw.font.size, raw.size.height)?,
+        None => parse_shapes(serde_json::json!({}), raw.font.size, raw.size.height)?,
     };
     let visibility = match raw.visibility {
         Some(value) => parse_visibility(value)?,
@@ -497,13 +497,22 @@ pub fn parse_and_validate(text: &str) -> Result<Theme, ThemeError> {
 
 /// Valida a seção `shapes`, com as faixas e as regras cruzadas de
 /// research.md R7 da spec 006: a forma precisa caber o anel e o texto.
-fn parse_shapes(value: serde_json::Value, font_size: f64) -> Result<Shapes, ThemeError> {
+///
+/// Spec 015: o anel é o mesmo em todas as formas (60% da altura do tema) e
+/// pode ter o anel da semana por fora (46/36 maior). No Furo, o percentual
+/// fica dentro do anel na fonte do tema: o anel tem 3,2 × a fonte.
+fn parse_shapes(
+    value: serde_json::Value,
+    font_size: f64,
+    height: f64,
+) -> Result<Shapes, ThemeError> {
     let s: Shapes = serde_json::from_value(value).map_err(|_| ThemeError::Format)?;
-    let ring = font_size * 1.6;
+    let ring = height * 0.6;
+    let with_week = |r: f64| r * 46.0 / 36.0;
     let c = s.card;
     check(in_range(c.width, 160.0, 600.0), "shapes.card.width")?;
     check(
-        in_range(c.row_height, 20.0, 64.0) && c.row_height >= ring,
+        in_range(c.row_height, 20.0, 64.0) && c.row_height >= with_week(ring),
         "shapes.card.rowHeight",
     )?;
     check(in_range(c.padding, 0.0, 24.0), "shapes.card.padding")?;
@@ -533,7 +542,7 @@ fn parse_shapes(value: serde_json::Value, font_size: f64) -> Result<Shapes, Them
     )?;
     // Formas com partes (spec 010): cada parte cabe o anel.
     check(
-        in_range(s.punch.size, 24.0, 120.0) && s.punch.size >= ring + 8.0,
+        in_range(s.punch.size, 24.0, 120.0) && s.punch.size >= with_week(font_size * 3.2),
         "shapes.punch.size",
     )?;
     check(in_range(s.punch.gap, 2.0, 48.0), "shapes.punch.gap")?;
@@ -1020,7 +1029,7 @@ mod tests {
     fn card_and_drop_are_read_with_their_measures() {
         let theme = parse_and_validate(&fixture("formas-validas.json")).unwrap();
         assert_eq!(theme.shape, Shape::Card);
-        assert_eq!(theme.shapes.card.row_height, 28.0);
+        assert_eq!(theme.shapes.card.row_height, 32.0);
         assert_eq!(theme.shapes.drop.width_two, 160.0);
         let drop =
             fixture("formas-validas.json").replace("\"shape\": \"card\"", "\"shape\": \"drop\"");
@@ -1113,11 +1122,21 @@ mod tests {
         let mut raw: serde_json::Value =
             serde_json::from_str(&fixture("visibilidade-004b.json")).unwrap();
         raw["font"]["size"] = serde_json::json!(24);
-        // Linha de 32 não cabe o anel de 38,4 px.
+        // Spec 015: o percentual do Furo (24 × 3,2 com o anel da semana,
+        // 98 px) não cabe no furo padrão de 64 px.
+        assert_eq!(
+            parse_and_validate(&raw.to_string()),
+            Err(ThemeError::Field("shapes.punch.size"))
+        );
+        raw["font"]["size"] = serde_json::json!(14);
+        raw["size"]["height"] = serde_json::json!(60);
+        // Anel de 36 px (60% da altura), 46 px com o da semana: não cabe na
+        // linha padrão de 34 px do Cartão.
         assert_eq!(
             parse_and_validate(&raw.to_string()),
             Err(ThemeError::Field("shapes.card.rowHeight"))
         );
+        raw["size"]["height"] = serde_json::json!(40);
         raw["font"]["size"] = serde_json::json!(15.6);
         raw["shapes"] = serde_json::json!({ "drop": { "width": 60 } });
         // Largura mínima de 4 × 15,6 = 62,4 px.
