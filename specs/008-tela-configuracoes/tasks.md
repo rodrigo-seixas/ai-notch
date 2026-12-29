@@ -19,5 +19,5 @@
 - [x] T005 [US1] `src/settings/Settings.tsx`: abas verticais acessíveis (research.md R5) com ícones `aria-hidden`; testes: Geral selecionada ao abrir, setas/Home/End, `aria-selected` e `aria-controls`, cada opção na seção certa
 - [x] T006 [US2] Rodapé com Cancelar e Salvar e o X da janela (`main.tsx`, research.md R3): Salvar desabilitado sem mudança; Cancelar e X chamam os passos de `undoSteps` e fecham; falha mantém a tela aberta com o aviso (FR-009); testes com a API falsa
 - [x] T007 [P] [US1] `src/settings/settings.css`: grade menu/painel/rodapé, tema claro e escuro, contraste de 4,5:1 (FR-011)
-- [ ] T008 Revisão do QA, versão continua 0.9.x até a 0.10.0 (a versão sobe no último PR do lote); todas as checagens
-- [ ] T009 Validação do Rodrigo no Windows: Cenário A
+- [x] T008 Revisão do QA, versão continua 0.9.x até a 0.10.0 (a versão sobe no último PR do lote); todas as checagens
+- [x] T009 Validação do Rodrigo no Windows: Cenário A
