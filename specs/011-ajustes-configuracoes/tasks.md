@@ -23,4 +23,4 @@
 
 - [x] T007 Versão 0.11.0 em `package.json`, `src-tauri/Cargo.toml` e lockfiles; `docs/backlog-proximos.md`
 - [x] T008 Revisão do QA; todas as checagens
-- [ ] T009 Validação do Rodrigo no Windows: Cenário A
+- [x] T009 Validação do Rodrigo no Windows: Cenário A

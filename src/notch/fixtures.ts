@@ -95,3 +95,18 @@ export const codexSnapshot: ProviderSnapshot = {
   retryAt: null,
   nextAttemptAt: NOW + 4 * MIN,
 };
+
+/** Grok com a cota semanal (spec 012): valores sintéticos. */
+export const grokSnapshot: ProviderSnapshot = {
+  provider: "grok",
+  status: "ok",
+  noneReason: null,
+  ring: { label: "Semana", percent: 40, expired: false },
+  windows: [
+    { id: "period", label: "Semana", percent: 40, resetsAt: NOW + 3 * 24 * 60 * MIN, expired: false },
+  ],
+  plan: "Plano SuperGrok",
+  fetchedAt: NOW - MIN,
+  retryAt: null,
+  nextAttemptAt: NOW + 4 * MIN,
+};

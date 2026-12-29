@@ -1,6 +1,6 @@
 // Textos de estado, idade e reinício (specs/003-provedor-claude/contracts/provider-snapshot.md).
 // Funções puras, com o "agora" injetado, para os testes não dependerem do relógio.
-import { PROVIDER_NAMES, isStarting } from "./provider";
+import { PROVIDER_NAMES, isCliProvider, isStarting } from "./provider";
 import type { ProviderSnapshot, UsageWindow } from "./provider";
 
 const MINUTE = 60_000;
@@ -71,9 +71,10 @@ export function band(percent: number, warningAt: number, criticalAt: number): Ba
 
 /// Texto curto dentro do notch quando não há anel.
 export function notchText(s: ProviderSnapshot): string {
-  if (s.provider === "codex") {
-    // O Codex só aparece sem anel com login pendente ou esperando.
-    return s.status === "backoff" ? "Codex aguardando" : "Codex";
+  if (isCliProvider(s.provider)) {
+    // Codex e Grok só aparecem sem anel com login pendente ou esperando.
+    const name = PROVIDER_NAMES[s.provider];
+    return s.status === "backoff" ? `${name} aguardando` : name;
   }
   switch (s.status) {
     case "needsAuth":
@@ -89,13 +90,19 @@ export function notchText(s: ProviderSnapshot): string {
   }
 }
 
-/// O Codex aparece no notch? Em `none` e em `error` sem leitura, não (FR-014).
-export function codexInNotch(s: ProviderSnapshot | null): boolean {
+/// Codex ou Grok aparecem no notch? Em `none` e em `error` sem leitura, não
+/// (spec 005, FR-014; spec 012).
+export function cliInNotch(s: ProviderSnapshot | null): boolean {
   if (!s) return false;
   return s.status === "ok" || s.status === "stale" || s.status === "backoff" || s.status === "needsAuth";
 }
 
 function needsAuthText(s: ProviderSnapshot, now: number): string {
+  if (s.provider === "grok") {
+    return s.fetchedAt === null
+      ? "Entre no Grok (grok login no terminal) para ver seu consumo aqui."
+      : `Lido há ${age(s.fetchedAt, now)}. Rode grok login no terminal para atualizar.`;
+  }
   if (s.provider === "codex") {
     return s.fetchedAt === null
       ? "Entre no Codex para ver seu consumo aqui."
@@ -107,6 +114,14 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
 }
 
 function noneText(s: ProviderSnapshot): string {
+  if (s.provider === "grok") {
+    if (s.noneReason === "notInstalled") {
+      return "Grok: não instalado. Instale o Grok Build para ver o consumo aqui.";
+    }
+    return s.noneReason === "nothingMeasured"
+      ? "O Grok não informou um percentual de uso para esta conta."
+      : "Lendo o consumo do Grok...";
+  }
   if (s.provider === "codex") {
     if (s.noneReason === "notInstalled") {
       return "Codex: não instalado. Instale o Codex CLI para ver o consumo aqui.";
@@ -149,8 +164,8 @@ export function footerText(s: ProviderSnapshot, now: number): string {
 /// Linha da tela de Configurações (spec 003, FR-017; spec 005, FR-016).
 export function settingsLine(s: ProviderSnapshot, now: number): string {
   const name = PROVIDER_NAMES[s.provider];
-  if (isStarting(s)) return s.provider === "codex" ? "Codex: lendo..." : "Claude: sem dados";
-  const auth = s.provider === "codex" ? "login necessário" : "login expirado";
+  if (isStarting(s)) return isCliProvider(s.provider) ? `${name}: lendo...` : "Claude: sem dados";
+  const auth = isCliProvider(s.provider) ? "login necessário" : "login expirado";
   switch (s.status) {
     case "ok":
       return `${name}: conectado, lido há ${s.fetchedAt === null ? "agora" : age(s.fetchedAt, now)}`;

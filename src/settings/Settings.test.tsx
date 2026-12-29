@@ -382,6 +382,33 @@ describe("tela de Configurações", () => {
     expect(empty.textContent).toContain("Claude: sem dados");
   });
 
+  it("Grok abaixo do Codex, com o ícone oficial e o estado (spec 012, história 3)", async () => {
+    const row = (provider: "claude" | "codex" | "grok", over = {}) => ({
+      provider,
+      status: "ok" as const,
+      noneReason: null,
+      ring: null,
+      windows: [],
+      plan: null,
+      fetchedAt: Date.now(),
+      retryAt: null,
+      nextAttemptAt: null,
+      ...over,
+    });
+    const el = await render(
+      fakeApi({
+        ...base,
+        providers: [row("claude"), row("codex"), row("grok", { status: "none", noneReason: "notInstalled", fetchedAt: null })],
+      }).api,
+    );
+    const rows = [...el.querySelectorAll(".provider-row")];
+    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex", "grok"]);
+    expect(rows[2].querySelector(".provider-row__name")!.textContent).toBe("Grok");
+    expect(rows[2].querySelector('[data-logo="grok"]')).not.toBeNull();
+    expect(rows[2].querySelector(".provider-row__detail")!.textContent).toBe("não instalado");
+    expect(rows[2].querySelector(".provider-row__state")!.getAttribute("aria-label")).toBe("Não conectado");
+  });
+
   it("mostra erro se o Rust não responder", async () => {
     const api = { ...fakeApi().api, load: vi.fn(async () => Promise.reject(new Error("x"))) };
     const el = await render(api);

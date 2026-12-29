@@ -14,6 +14,20 @@ function render(node: React.ReactNode) {
   return container;
 }
 
+/** Fração desenhada pelo arco: ângulo do ponto final, do topo no sentido horário. */
+function drawn(el: Element): number {
+  const value = el.querySelector(".ring__value");
+  if (!value) return 0;
+  const d = value.getAttribute("d")!;
+  if ((d.match(/A/g) ?? []).length === 2) return 1;
+  const large = Number(d.split("A")[1].trim().split(/\s+/)[3]);
+  const [x, y] = d.trim().split(/\s+/).slice(-2).map(Number);
+  let t = (Math.atan2(y - 18, x - 18) + Math.PI / 2) / (2 * Math.PI);
+  if (t < 0) t += 1;
+  if (large === 1 && t < 0.5) t += 1;
+  return t;
+}
+
 const ring = (percent: number, dimmed = false) =>
   render(<Ring percent={percent} warningAt={70} criticalAt={90} dimmed={dimmed} label="Sessão atual (5 h)" />);
 
@@ -21,9 +35,7 @@ describe("anel", () => {
   it("desenha o percentual e o escreve ao lado", () => {
     const el = ring(37);
     expect(el.textContent).toBe("37%");
-    const value = el.querySelector(".ring__value")!;
-    const [filled] = value.getAttribute("stroke-dasharray")!.split(" ").map(Number);
-    expect(filled).toBeCloseTo(37, 0);
+    expect(drawn(el)).toBeCloseTo(0.37, 3);
     expect(el.querySelector("[role=img]")!.getAttribute("aria-label")).toBe(
       "Sessão atual (5 h): 37% usado",
     );
@@ -37,9 +49,17 @@ describe("anel", () => {
 
   it("acima de 100 desenha cheio e escreve o valor informado", () => {
     const el = ring(104);
-    const [filled] = el.querySelector(".ring__value")!.getAttribute("stroke-dasharray")!.split(" ").map(Number);
-    expect(filled).toBeCloseTo(100, 0);
+    expect(drawn(el)).toBe(1);
     expect(el.textContent).toBe("104%");
+  });
+
+  it("o arco segue o percentual em qualquer tamanho: caminho, sem tracejado (bug do anel do Claude)", () => {
+    for (const p of [1, 4, 25, 26, 50, 51, 70, 99]) {
+      const el = ring(p);
+      expect(drawn(el)).toBeCloseTo(p / 100, 3);
+      expect(el.querySelector(".ring__value")!.getAttribute("stroke-dasharray")).toBeNull();
+    }
+    expect(ring(0).querySelector(".ring__value")).toBeNull();
   });
 
   it("esmaecido avisa no rótulo acessível", () => {
@@ -106,9 +126,7 @@ describe("login vencido (v0.3.1)", () => {
     });
     expect(el.textContent).toContain("—");
     expect(el.textContent).not.toContain("37%");
-    const value = el.querySelector(".ring__value")!;
-    const [filled] = value.getAttribute("stroke-dasharray")!.split(" ").map(Number);
-    expect(filled).toBe(0);
+    expect(el.querySelector(".ring__value")).toBeNull();
     // Sem faixa de cor para um dado que já não vale.
     expect(el.querySelector(".ring--expired")).not.toBeNull();
     expect(el.querySelector(".ring")!.getAttribute("aria-label")).toBe(

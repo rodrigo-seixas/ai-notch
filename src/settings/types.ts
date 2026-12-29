@@ -22,7 +22,7 @@ export interface SettingsView {
   autoUpdate: boolean;
   warnings: string[];
   update: UpdateView | null;
-  /** Claude e Codex, nessa ordem (spec 005, FR-016). */
+  /** Claude, Codex e Grok, nessa ordem (spec 005, FR-016; spec 012). */
   providers: ProviderSnapshot[];
   /** Seção "Aparência" (spec 004, contracts/appearance-ipc.md). */
   appearance: {

@@ -24,6 +24,21 @@ const percentFont = (text: string) => (text.length >= 4 ? 9 : 10.5);
 const R = 15.9155; // circunferência = 100
 const C = 2 * Math.PI * R;
 
+/// Arco do consumo, do topo no sentido horário, como caminho e não como
+/// traço tracejado: com `vector-effect: non-scaling-stroke`, o tracejado é
+/// medido em px de tela e o anel mostrava um percentual errado fora de 36 px
+/// (v0.11.1, bug do anel do Claude).
+export function arcPath(fraction: number): string {
+  const f = Math.min(1, Math.max(0, fraction));
+  const at = (t: number) => {
+    const a = 2 * Math.PI * t - Math.PI / 2;
+    return `${(18 + R * Math.cos(a)).toFixed(3)} ${(18 + R * Math.sin(a)).toFixed(3)}`;
+  };
+  // Volta inteira: dois meios arcos (um arco só, do ponto a ele mesmo, some).
+  if (f >= 1) return `M ${at(0)} A ${R} ${R} 0 1 1 ${at(0.5)} A ${R} ${R} 0 1 1 ${at(0)}`;
+  return `M ${at(0)} A ${R} ${R} 0 ${f > 0.5 ? 1 : 0} 1 ${at(f)}`;
+}
+
 export function Ring({
   percent,
   warningAt,
@@ -49,14 +64,7 @@ export function Ring({
     >
       <svg className="ring__svg" viewBox="0 0 36 36" aria-hidden="true">
         <circle className="ring__track" cx="18" cy="18" r={R} />
-        <circle
-          className="ring__value"
-          cx="18"
-          cy="18"
-          r={R}
-          strokeDasharray={`${filled} ${C - filled}`}
-          strokeDashoffset={C / 4}
-        />
+        {filled > 0 && <path className="ring__value" d={arcPath(filled / C)} />}
         {provider && !inside && <ProviderLogo provider={provider} x={10} y={10} size={16} />}
         {inside && (
           <text

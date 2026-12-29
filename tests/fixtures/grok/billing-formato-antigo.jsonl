@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":false},"authMethods":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"config":{"monthlyLimit":{"val":2000},"usage":{"totalUsed":{"val":500}},"billingPeriodStart":"2026-12-01T00:00:00.000+00:00","billingPeriodEnd":"2026-12-31T00:00:00.000+00:00"},"subscriptionTier":"SuperGrok"}}

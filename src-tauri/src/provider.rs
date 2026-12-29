@@ -85,6 +85,9 @@ pub enum Outcome {
     Read(Reading),
     NothingMeasured,
     NoLogin,
+    /// O CLI foi consultado e respondeu que não há login (spec 012): igual a
+    /// `NoLogin` no notch ("!" que some), mas conta para os 5 minutos.
+    SignedOut,
     /// Codex CLI não encontrado: não houve consulta (spec 005).
     NotInstalled,
     AuthFailed,
@@ -130,7 +133,8 @@ pub fn notch_rows(snapshots: &[ProviderSnapshot]) -> u8 {
         .filter(|s| !s.hidden)
         .filter(|s| match s.provider {
             // Sem login, o Codex também aparece como "!" até sumir (spec 011).
-            "codex" => {
+            // O Grok segue a mesma regra (spec 012).
+            "codex" | "grok" => {
                 matches!(
                     s.status,
                     ProviderStatus::Ok
@@ -237,7 +241,7 @@ impl ProviderMachine {
             self.last_attempt = Some(now);
         }
         // Conta o tempo do "!" a partir da primeira tentativa sem login.
-        if matches!(outcome, Outcome::NoLogin) {
+        if matches!(outcome, Outcome::NoLogin | Outcome::SignedOut) {
             self.disconnected_since.get_or_insert(now);
         } else {
             self.disconnected_since = None;
@@ -253,7 +257,7 @@ impl ProviderMachine {
                 self.reading = None;
                 self.retry_at = None;
             }
-            Outcome::NoLogin => {
+            Outcome::NoLogin | Outcome::SignedOut => {
                 self.base = Base::NotConnected;
                 self.reading = None;
                 self.retry_at = None;
@@ -788,10 +792,10 @@ mod tests {
                 .unwrap()
                 .iter()
                 .map(|s| ProviderSnapshot {
-                    provider: if s["provider"] == "codex" {
-                        "codex"
-                    } else {
-                        "claude"
+                    provider: match s["provider"].as_str().unwrap() {
+                        "codex" => "codex",
+                        "grok" => "grok",
+                        _ => "claude",
                     },
                     status: match s["status"].as_str().unwrap() {
                         "ok" => ProviderStatus::Ok,

@@ -4,7 +4,9 @@ use tauri::Manager;
 
 mod autostart;
 mod claude;
+mod cli_rpc;
 mod codex;
+mod grok;
 mod notch_window;
 mod placement;
 mod preferences;
