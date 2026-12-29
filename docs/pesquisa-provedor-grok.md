@@ -1,6 +1,6 @@
 # Pesquisa do provedor Grok (insumo para o `/speckit-specify`)
 
-Preparada em 29/12/2026 com a skill `spec-provider`, a pedido do Rodrigo ("implementar o próximo provedor como sendo o Grok"). Ainda não virou spec: espera o ok do Rodrigo.
+Preparada em 29/12/2026 com a skill `spec-provider`, a pedido do Rodrigo ("implementar o próximo provedor como sendo o Grok"). Virou o rascunho da spec 012 (`specs/012-provedor-grok/`), com o caminho pelo CLI como proposta para o Rodrigo confirmar.
 
 ## 1. Fatos (com fonte) e hipóteses
 
