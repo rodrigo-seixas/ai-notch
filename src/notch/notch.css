@@ -645,3 +645,66 @@ body,
 .notch__row.notch__provider {
   display: flex;
 }
+
+/* Laterais (spec 014): a Pílula fica em pé, com os anéis de cima para baixo
+   e os textos na vertical (FR-002, FR-011). O Cartão não gira. */
+.notch-frame--vertical .notch {
+  flex-direction: column;
+}
+
+.notch-frame--vertical .notch__name,
+.notch-frame--vertical .notch__status {
+  writing-mode: vertical-rl;
+}
+
+/* O percentual fica embaixo do anel, menor, para caber na largura. */
+.notch-frame--vertical .ring {
+  flex-direction: column;
+  gap: calc(var(--notch-gap) / 4);
+}
+
+.notch-frame--vertical .ring__text {
+  font-size: 0.8em;
+}
+
+/* Em pé, as pontas de redimensionar são as de cima e de baixo (FR-006). */
+.notch-frame--vertical.notch-frame--edge,
+.notch-frame--vertical.notch-frame--edge .notch {
+  cursor: ns-resize;
+}
+
+/* Traço em pé junto da borda lateral (FR-007): o lado da tela fica reto e
+   sem destaque, como no topo. */
+.notch-frame--side .notch-strip {
+  left: var(--notch-x);
+  top: var(--notch-strip-top);
+  width: var(--notch-strip-thickness);
+  height: var(--notch-strip-height);
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-left: none;
+  border-radius: 0 var(--notch-strip-radius) var(--notch-strip-radius) 0;
+}
+
+.notch-frame--right .notch-strip {
+  left: calc(var(--notch-x) + var(--notch-width) - var(--notch-strip-thickness));
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-right: none;
+  border-radius: var(--notch-strip-radius) 0 0 var(--notch-strip-radius);
+}
+
+/* Deslizar e Zoom pela lateral (FR-008). */
+.notch-frame--slide.notch-frame--left.notch-frame--concealed .notch {
+  transform: translateX(calc(-1 * (var(--notch-x) + var(--notch-width))));
+}
+
+.notch-frame--slide.notch-frame--right.notch-frame--concealed .notch {
+  transform: translateX(calc(var(--notch-width) + var(--notch-margin)));
+}
+
+.notch-frame--zoom.notch-frame--left .notch {
+  transform-origin: left center;
+}
+
+.notch-frame--zoom.notch-frame--right .notch {
+  transform-origin: right center;
+}

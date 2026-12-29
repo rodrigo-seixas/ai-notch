@@ -311,7 +311,7 @@ export function Notch({
   return (
     <main className="notch">
       <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
-      {ids.length === 0 && <span>AI Notch</span>}
+      {ids.length === 0 && <span className="notch__name">AI Notch</span>}
       <Rings snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} />
     </main>
   );

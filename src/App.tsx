@@ -18,7 +18,7 @@ import { ResizeSession, classifyPress, isDrag } from "./notch/pointer";
 import { applyCssVars, revealDuration, themeToCss } from "./notch/themeToCss";
 import { hasParts, partsGap } from "./notch/parts";
 import { RevealMachine, browserTimers, type Phase, type RevealConfig } from "./notch/reveal";
-import type { NotchState } from "./notch/types";
+import { isSideEdge, type NotchState } from "./notch/types";
 import { DissolveAnimator, browserClock, dissolveIntercept } from "./notch/dissolve";
 import { DissolveFilter } from "./notch/DissolveFilter";
 
@@ -201,6 +201,10 @@ function App() {
     return null;
   }
 
+  // Laterais (spec 014): a Pílula fica em pé; o Cartão não gira.
+  const side = isSideEdge(state.visibility.edge);
+  const vertical = side && state.shape !== "card";
+
   const shown = notchProviders(snapshots);
   const cardProvider = hovered && shown.includes(hovered) ? hovered : shown[0];
   const cardSnapshot = cardProvider ? find(snapshots, cardProvider) : null;
@@ -298,7 +302,7 @@ function App() {
     // Não abre o card no meio de um aperto; se ele já estiver aberto, fecha
     // quando o arraste ou o redimensionar começar.
     cancelCardTimer();
-    if (classifyPress(event.clientX, state.pill) === "resize") {
+    if (classifyPress(event.clientX, state.pill, vertical, event.clientY) === "resize") {
       // O centro da pílula, em coordenadas de tela, não muda ao redimensionar
       // (nem quando o card fecha: a janela encolhe em volta da pílula).
       const center = {
@@ -308,9 +312,12 @@ function App() {
       resize.current = new ResizeSession(
         center,
         { x: event.screenX, y: event.screenY },
-        state.pill.width / 2,
+        vertical ? state.pill.height / 2 : state.pill.width / 2,
         state.scale,
         setScale,
+        undefined,
+        undefined,
+        vertical ? "y" : "x",
       );
       event.currentTarget.setPointerCapture(event.pointerId);
     } else {
@@ -336,7 +343,7 @@ function App() {
     }
     if (!resize.current && !press.current) {
       // Cursor de redimensionar só nas pontas (FR-023).
-      setOverEdge(classifyPress(event.clientX, state.pill) === "resize");
+      setOverEdge(classifyPress(event.clientX, state.pill, vertical, event.clientY) === "resize");
     }
     if (resize.current) {
       resize.current.move({ x: event.screenX, y: event.screenY });
@@ -371,6 +378,8 @@ function App() {
     overEdge && !concealed ? "notch-frame--edge" : "",
     concealed ? "notch-frame--concealed" : "",
     state.visibility.edge === "bottom" ? "notch-frame--bottom" : "",
+    side ? `notch-frame--side notch-frame--${state.visibility.edge}` : "",
+    vertical ? "notch-frame--vertical" : "",
     `notch-frame--shape-${state.shape}`,
     state.weekRing === "dotted" ? "notch-frame--week-dotted" : "",
     state.visibility.effect === "slide" ? "notch-frame--slide" : "",

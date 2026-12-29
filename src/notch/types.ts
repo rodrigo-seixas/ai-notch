@@ -43,7 +43,10 @@ export interface Usage {
 
 // Spec 004 (specs/004-visibilidade-notch/contracts/appearance-ipc.md).
 export type VisibilityMode = "always" | "hover";
-export type Edge = "top" | "bottom" | "free";
+export type Edge = "top" | "bottom" | "left" | "right" | "free";
+
+/// Laterais, com o notch na vertical (spec 014).
+export const isSideEdge = (edge: Edge) => edge === "left" || edge === "right";
 export type Effect = "none" | "fade" | "slide" | "zoom" | "blur" | "dissolve";
 
 export interface VisibilityState {
@@ -65,7 +68,7 @@ export interface CardRect {
   y: number;
   width: number;
   height: number;
-  side: "below" | "above";
+  side: "below" | "above" | "left" | "right";
 }
 
 export type WeekRing = "solid" | "dotted";

@@ -929,7 +929,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
     } else {
         160.0
     };
-    let (layout, card_width, closed_origin) = {
+    let (layout, card_width, closed_origin, edge) = {
         let rt = runtime.lock().unwrap();
         if rt.live_scale.is_some() {
             return;
@@ -942,7 +942,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
             },
         };
         let width = rt.loaded.theme.usage.card.width * rt.scale();
-        (rt.layout(), width, closed)
+        (rt.layout(), width, closed, rt.visibility().edge)
     };
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
     let (list, _) = monitors(&window);
@@ -954,7 +954,8 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
     else {
         return;
     };
-    let placed = placement::card_placement(
+    let placed = placement::card_placement_for(
+        edge,
         closed_origin,
         &layout,
         monitor_scale,

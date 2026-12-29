@@ -96,6 +96,9 @@ pub enum Mode {
 pub enum Edge {
     Top,
     Bottom,
+    /// Laterais, com o notch na vertical (spec 014).
+    Left,
+    Right,
     #[default]
     Free,
 }
@@ -416,7 +419,7 @@ mod tests {
     #[test]
     fn unknown_visibility_values_do_not_reset_the_other_preferences() {
         let text = r#"{ "activeTheme": "azul", "scale": 1.5,
-            "visibility": { "mode": "hover", "edge": "left", "effect": "explode", "restOpacity": "x" } }"#;
+            "visibility": { "mode": "hover", "edge": "diagonal", "effect": "explode", "restOpacity": "x" } }"#;
         let prefs: Preferences = serde_json::from_str(text).unwrap();
         assert_eq!(prefs.active_theme, "azul");
         assert_eq!(prefs.scale, 1.5);
@@ -424,6 +427,18 @@ mod tests {
         assert_eq!(prefs.visibility.edge, Edge::Free);
         assert_eq!(prefs.visibility.effect, None);
         assert_eq!(prefs.visibility.rest_opacity, None);
+    }
+
+    #[test]
+    fn side_edges_are_read_and_saved() {
+        // Spec 014 (contracts/side-edges.md).
+        for (text, edge) in [("left", Edge::Left), ("right", Edge::Right)] {
+            let json = format!(r#"{{ "visibility": {{ "edge": "{text}" }} }}"#);
+            let prefs: Preferences = serde_json::from_str(&json).unwrap();
+            assert_eq!(prefs.visibility.edge, edge);
+            let back = serde_json::to_value(&prefs).unwrap();
+            assert_eq!(back["visibility"]["edge"], text);
+        }
     }
 
     #[test]

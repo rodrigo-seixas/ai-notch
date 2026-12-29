@@ -246,9 +246,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
-        view.appearance.shape_hint = chosen == Shape::Drop
-            && rt.prefs.visibility.edge == Edge::Free
-            && v.mode == Mode::Always;
+        view.appearance.shape_hint = placement::effective_shape(chosen, v.edge) != chosen;
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());

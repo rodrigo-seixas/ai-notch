@@ -1,6 +1,6 @@
 [package]
 name = "ai-notch"
-version = "0.13.1"
+version = "0.14.0"
 description = "Notch para Windows que mostra o consumo de cota dos assistentes de IA"
 authors = ["Rodrigo Seixas"]
 license = "MIT"

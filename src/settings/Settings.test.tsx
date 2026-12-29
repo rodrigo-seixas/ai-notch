@@ -153,6 +153,22 @@ describe("tela de Configurações", () => {
     expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
   });
 
+  it("forma: aviso de Pílula nas laterais (spec 014, FR-003)", async () => {
+    const { api } = fakeApi({
+      ...base,
+      appearance: {
+        ...base.appearance,
+        shape: "liquid",
+        shapes: [...base.appearance.shapes, { id: "liquid", name: "Líquido" }],
+        shapeHint: true,
+      },
+    });
+    const el = await render(api);
+    expect(el.querySelector("#shape-hint")!.textContent).toBe(
+      "Nas laterais da tela, esta forma aparece como pílula por enquanto.",
+    );
+  });
+
   it("efeito: Nenhum, Fade, Deslizar, Zoom, Desfoque ou Dissolver, salvo pelo Rust (FR-013, 004b FR-012, 009 FR-001)", async () => {
     const { api } = fakeApi();
     const el = await render(api);

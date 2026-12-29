@@ -1,7 +1,7 @@
 // Converte o estado do notch nas variáveis CSS de
 // specs/002-notch-base/contracts/theme-format.md (Mapeamento). É o único lugar
 // do frontend que produz cores e medidas (princípio VII).
-import type { NotchState } from "./types";
+import { isSideEdge, type NotchState } from "./types";
 
 export type NotchCssVars = Record<`--${"notch" | "ring" | "card"}-${string}`, string>;
 
@@ -41,6 +41,9 @@ export function themeToCss(
   const { theme, scale, pill, margin, card, visibility } = state;
   // O traço desenhado nunca passa da região de 8 px físicos.
   const strip = stripBox(pill.x, pill.width, visibility.stripLength);
+  // Na lateral, o traço fica em pé, na altura da forma (spec 014, R6).
+  const side = isSideEdge(visibility.edge);
+  const sideStrip = stripBox(pill.y, pill.height, visibility.stripLength);
   const stripMax = STRIP_REGION_PX / (devicePixelRatio > 0 ? devicePixelRatio : 1);
   const usage = theme.usage;
   const shadow = theme.shadow
@@ -74,9 +77,12 @@ export function themeToCss(
     "--ring-track": usage.colors.track,
     "--ring-stale-opacity": String(usage.staleOpacity),
     "--ring-width": px(usage.ringWidth * scale),
-    // No Cartão, o anel segue a linha, não a forma inteira (spec 006).
+    // No Cartão, o anel segue a linha, não a forma inteira (spec 006). Em pé
+    // numa lateral, segue a largura, o lado curto (spec 014).
     "--ring-size": px(
-      Math.round(state.shape === "card" ? theme.shapes.card.rowHeight * scale * 0.75 : pill.height * 0.6),
+      Math.round(
+        state.shape === "card" ? theme.shapes.card.rowHeight * scale * 0.75 : Math.min(pill.width, pill.height) * 0.6,
+      ),
     ),
     // Cartão (specs/006-formas-notch/contracts/theme-shapes.md).
     "--notch-card-row-height": px(Math.round(theme.shapes.card.rowHeight * scale)),
@@ -101,6 +107,8 @@ export function themeToCss(
     "--notch-strip-color": visibility.stripColor,
     "--notch-strip-left": px(strip.left),
     "--notch-strip-width": px(strip.width),
+    "--notch-strip-top": px(side ? sideStrip.left : pill.y),
+    "--notch-strip-height": px(side ? sideStrip.width : 0),
     "--notch-strip-border": visibility.stripBorderColor,
     // Borda de 1 px físico, para ficar fina em qualquer DPI.
     "--notch-strip-border-width": px(1 / (devicePixelRatio > 0 ? devicePixelRatio : 1)),

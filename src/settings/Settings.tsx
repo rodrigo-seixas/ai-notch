@@ -95,6 +95,13 @@ function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: numbe
   );
 }
 
+/// Aviso de forma desenhada como Pílula (spec 006; spec 014, FR-003).
+function shapeHintText(shape: string): string {
+  return shape === "drop"
+    ? "A gota aparece quando o notch encosta no topo ou na base."
+    : "Nas laterais da tela, esta forma aparece como pílula por enquanto.";
+}
+
 export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -426,7 +433,7 @@ export function Settings({ api }: { api: SettingsApi }) {
               </label>
             ))}
             <p id="shape-hint" className="warning-text" role="status">
-              {view.appearance.shapeHint ? "A gota aparece quando o notch encosta no topo ou na base." : ""}
+              {view.appearance.shapeHint ? shapeHintText(view.appearance.shape) : ""}
             </p>
           </fieldset>
           <fieldset className="choices">
