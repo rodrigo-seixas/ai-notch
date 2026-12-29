@@ -172,9 +172,12 @@ describe("themeToCss", () => {
     expect(vars["--notch-card-row-height"]).toBe("48px");
     expect(vars["--notch-card-padding"]).toBe("12px");
     expect(vars["--notch-card-radius"]).toBe("18px");
-    expect(vars["--ring-size"]).toBe("36px");
-    // Na pílula, o anel continua seguindo a altura dela.
-    expect(themeToCss(defaultState)["--ring-size"]).toBe(`${Math.round(36 * 0.6)}px`);
+    // Anel e ícone iguais em todas as formas: vêm da altura do tema (spec 015).
+    expect(vars["--ring-size"]).toBe(`${Math.round(36 * 1.5 * 0.6)}px`);
+    expect(vars["--notch-logo-size"]).toBe(`${Math.round(Math.round(36 * 1.5 * 0.6) / 2)}px`);
+    for (const shape of ["pill", "drop", "punch", "split", "liquid"] as const) {
+      expect(themeToCss({ ...card, shape })["--ring-size"]).toBe(vars["--ring-size"]);
+    }
   });
 
   it("card de detalhes fechado: no máximo a largura da janela fechada (spec 006, R8)", () => {

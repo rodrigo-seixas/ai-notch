@@ -11,7 +11,7 @@ export const defaultState: NotchState = {
     shapes: {
       card: { width: 280, rowHeight: 32, padding: 8, cornerRadius: 12 },
       drop: { width: 96, widthTwo: 152, height: 40, shoulderRadius: 10 },
-      punch: { size: 44, gap: 12 },
+      punch: { size: 64, gap: 12 },
       split: { size: 104, gap: 12 },
       liquid: { size: 96, gap: 6 },
     },

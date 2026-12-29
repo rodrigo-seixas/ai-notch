@@ -113,9 +113,10 @@ describe("anel duplo", () => {
       <Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside outer={week(99)} />,
     );
     const plain = render(<Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside />);
-    expect(el.querySelector(".ring__inside")!.getAttribute("font-size")).toBe(
-      plain.querySelector(".ring__inside")!.getAttribute("font-size"),
-    );
+    // O texto é HTML, na fonte do tema; só o anel cresce (spec 015, FR-001).
+    expect(el.querySelector(".ring__inside")!.tagName).toBe("SPAN");
+    expect(el.querySelector(".ring__inside")!.getAttribute("style")).toBe(plain.querySelector(".ring__inside")!.getAttribute("style"));
+    expect(el.querySelector(".ring__inside")!.textContent).toBe("100%");
     expect(el.querySelector("[role=img]")!.getAttribute("aria-label")).toBe(
       "Sessão: 100% usado (dado antigo); Semana: 99% usado (dado antigo)",
     );

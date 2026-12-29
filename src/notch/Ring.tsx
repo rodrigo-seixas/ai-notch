@@ -22,8 +22,6 @@ interface RingProps {
 }
 
 // Geometria em unidades do viewBox (não são px de tela).
-/** Texto dentro do anel (Furo): menor quando tem 4 caracteres ("100%"). */
-const percentFont = (text: string) => (text.length >= 4 ? 9 : 10.5);
 const R = 15.9155; // circunferência = 100
 /** Anel da semana (spec 013, ajustado na 0.13.1): por fora do anel da sessão,
  * que não muda. O desenho ganha margem e cresce; o ícone fica do mesmo tamanho. */
@@ -97,24 +95,12 @@ export function Ring({
         <circle className="ring__track" cx="18" cy="18" r={R} />
         {filled > 0 && <path className="ring__value" d={arcPath(filled)} />}
         {provider && !inside && <ProviderLogo provider={provider} x={18 - LOGO / 2} y={18 - LOGO / 2} size={LOGO} />}
-        {inside && (
-          <text
-            className="ring__inside"
-            x="18"
-            y="18"
-            fontSize={percentFont(text)}
-            textAnchor="middle"
-            dominantBaseline="central"
-          >
-            {text}
-          </text>
-        )}
       </svg>
-      {!inside && (
-        <span className="ring__text" aria-hidden="true">
-          {text}
-        </span>
-      )}
+      {/* No Furo, o percentual fica sobre o anel, na fonte do tema como nas
+          outras formas (spec 015, FR-001). */}
+      <span className={inside ? "ring__text ring__inside" : "ring__text"} aria-hidden="true">
+        {text}
+      </span>
     </span>
   );
 }

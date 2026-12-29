@@ -17,7 +17,7 @@ No Furo na tela, o percentual é desenhado dentro do anel e encolhe quando o ane
 ### Sessão 2026-12-29
 
 - P: O que pode variar de tamanho? → R: Só o notch e os anéis. Fonte e ícone são sempre os mesmos em todas as formas (Rodrigo).
-- P: Como o Furo cabe a fonte padrão? → R: pendente (card enviado ao Rodrigo; recomendação do Claude: o círculo cresce).
+- P: Como o Furo cabe a fonte padrão? → R: proposta do Claude, implementada enquanto o Rodrigo decide no card: o círculo cresce (44 → 64 px em 100%). A alternativa é cada furo virar cápsula, como a Pílula.
 - P: O que entra no redesenho? → R (proposta do Claude, enviada ao Rodrigo): pré-visualização ao vivo com "Testar animação"; formas em cartões 3×2 com desenho; anel da semana e modo em controles segmentados; efeitos em pílulas; opacidade e tamanho em sliders (tamanho também com −, + e Padrão); rodapé fixo com "Alterações pendentes", "Descartar" (desfaz e continua aberta) e "Salvar alterações"; o estilo vale para a janela toda.
 
 ## Cenários de Usuário e Testes *(obrigatório)*

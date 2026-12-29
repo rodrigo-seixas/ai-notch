@@ -176,9 +176,10 @@ body,
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 34%;
-  height: 34%;
-  padding: 6%;
+  /* Ícone de 13 px em 100%, como nas outras formas (spec 015, FR-002). */
+  width: calc(var(--notch-logo-size) * 1.5);
+  height: calc(var(--notch-logo-size) * 1.5);
+  padding: calc(var(--notch-logo-size) * 0.25);
   box-sizing: border-box;
   border-radius: 50%;
   background: var(--notch-bg);
@@ -237,8 +238,8 @@ body,
 }
 
 .notch__part-logo {
-  width: var(--notch-icon-size);
-  height: var(--notch-icon-size);
+  width: var(--notch-logo-size);
+  height: var(--notch-logo-size);
 }
 
 .notch-frame--concealed .notch--liquid .notch__blob,
@@ -618,14 +619,29 @@ body,
 
 /* Furo na tela (spec 010): o percentual dentro do anel, que ocupa quase
    todo o círculo; o tamanho do texto vem do viewBox do anel. */
+/* No Furo, o percentual fica no meio do anel, na fonte do tema (spec 015,
+   FR-001). O anel é que cresce: o miolo cabe "100%" nessa fonte, e o anel
+   da semana fica por fora, sem encolher o da sessão. */
+.ring--inside {
+  position: relative;
+}
+
 .ring__inside {
-  fill: var(--notch-fg);
-  font-weight: inherit;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ring--inside .ring__svg {
-  width: calc(var(--notch-height) * 0.84);
-  height: calc(var(--notch-height) * 0.84);
+  width: calc(var(--notch-font-size) * 3.2);
+  height: calc(var(--notch-font-size) * 3.2);
+}
+
+.ring--inside.ring--outer .ring__svg {
+  width: calc(var(--notch-font-size) * 3.2 * 46 / 36);
+  height: calc(var(--notch-font-size) * 3.2 * 46 / 36);
 }
 
 /* Uma seção por provedor no card (spec 005, história 3). */

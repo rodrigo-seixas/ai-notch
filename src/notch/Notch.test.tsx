@@ -232,8 +232,9 @@ describe("Furo na tela, Dividido e Líquido", () => {
     await act(async () =>
       r.render(<Notch shape="punch" snapshots={three.slice(0, 1)} parts={{ width: 44, gap: 12, scale: 1 }} />),
     );
-    expect(el.querySelector(".ring--inside text")!.textContent).toBe("37%");
-    expect(el.querySelector(".ring__text")).toBeNull();
+    // Texto HTML na fonte do tema, como nas outras formas (spec 015, FR-001).
+    expect(el.querySelector(".ring--inside .ring__inside")!.textContent).toBe("37%");
+    expect(el.querySelector(".ring--inside text")).toBeNull();
     expect(el.querySelector('.notch__badge[data-logo="claude"]')).not.toBeNull();
     r.unmount();
   });

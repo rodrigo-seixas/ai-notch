@@ -1661,7 +1661,7 @@ mod tests {
         let punch = shape_layout(&default_theme(), 1.0, Shape::Punch, 3);
         assert_eq!(
             (punch.pill.width, punch.pill.height),
-            (3.0 * 44.0 + 2.0 * 12.0, 44.0)
+            (3.0 * 64.0 + 2.0 * 12.0, 64.0)
         );
         let Region::Union(parts) = shape_region(&punch, 1.0, Edge::Bottom) else {
             panic!()

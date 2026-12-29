@@ -154,7 +154,7 @@ macro_rules! parts_default {
     };
 }
 
-parts_default!(PunchShape, 44.0, 12.0);
+parts_default!(PunchShape, 64.0, 12.0);
 parts_default!(SplitShape, 104.0, 12.0);
 parts_default!(LiquidShape, 96.0, 6.0);
 
