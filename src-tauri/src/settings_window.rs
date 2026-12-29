@@ -246,14 +246,18 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
-        view.appearance.shape_hint = chosen == Shape::Drop
-            && rt.prefs.visibility.edge == Edge::Free
-            && v.mode == Mode::Always;
+        view.appearance.shape_hint = shape_hint(chosen, v.edge);
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
     }
     view
+}
+
+/// Aviso de forma desenhada de outro jeito: a Gota solta e, nas laterais,
+/// as formas que ainda não têm versão vertical (spec 006; spec 014, FR-003).
+fn shape_hint(chosen: Shape, edge: Edge) -> bool {
+    placement::effective_shape(chosen, edge) != chosen
 }
 
 /// Avisa a tela (se estiver aberta) que algo mudou.
@@ -769,5 +773,17 @@ mod tests {
             appearance_view(Mode::Always, Edge::Top, Effect::Fade, 1.0, &theme).shape,
             Shape::Card
         );
+    }
+
+    #[test]
+    fn shape_hint_warns_about_shapes_drawn_as_a_pill() {
+        assert!(shape_hint(Shape::Drop, Edge::Free));
+        assert!(!shape_hint(Shape::Drop, Edge::Top));
+        for shape in [Shape::Drop, Shape::Punch, Shape::Split, Shape::Liquid] {
+            assert!(shape_hint(shape, Edge::Left) && shape_hint(shape, Edge::Right));
+            assert!(!shape_hint(shape, Edge::Bottom));
+        }
+        assert!(!shape_hint(Shape::Card, Edge::Left));
+        assert!(!shape_hint(Shape::Pill, Edge::Right));
     }
 }

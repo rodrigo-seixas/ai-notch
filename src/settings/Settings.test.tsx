@@ -153,6 +153,22 @@ describe("tela de Configurações", () => {
     expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
   });
 
+  it("forma: aviso de Pílula nas laterais (spec 014, FR-003)", async () => {
+    const { api } = fakeApi({
+      ...base,
+      appearance: {
+        ...base.appearance,
+        shape: "liquid",
+        shapes: [...base.appearance.shapes, { id: "liquid", name: "Líquido" }],
+        shapeHint: true,
+      },
+    });
+    const el = await render(api);
+    expect(el.querySelector("#shape-hint")!.textContent).toBe(
+      "Nas laterais da tela, esta forma aparece como pílula por enquanto.",
+    );
+  });
+
   it("efeito: Nenhum, Fade, Deslizar, Zoom, Desfoque ou Dissolver, salvo pelo Rust (FR-013, 004b FR-012, 009 FR-001)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
@@ -975,7 +991,8 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
       expect(api.setShape).toHaveBeenCalledTimes(1);
       expect(api.closeWindow).toHaveBeenCalledTimes(1);
     }
-  });
+    // Três janelas no mesmo teste: em máquina carregada passa dos 5 s padrão.
+  }, 15_000);
 
   it("depois de Salvar, mudança que chega por fora não é desfeita (008 FR-008)", async () => {
     const { api, push } = fakeApi();

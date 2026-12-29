@@ -457,6 +457,14 @@ body,
   stroke: var(--ring-critical);
 }
 
+/* Com o anel da semana, o desenho cresce para fora: o anel da sessão e o
+   ícone continuam do mesmo tamanho (0.13.1). No Furo, o círculo é fixo e o
+   desenho inteiro cabe nele. */
+.ring--outer:not(.ring--inside) .ring__svg {
+  width: calc(var(--ring-size) * 46 / 36);
+  height: calc(var(--ring-size) * 46 / 36);
+}
+
 /* Com os dois anéis, a espessura tem teto pelo tamanho do anel: com um
    ringWidth alto no tema, os anéis não se fundem nem cobrem o ícone. */
 .ring--outer .ring__track,
@@ -636,4 +644,70 @@ body,
    (revisão de QA da spec 006): duas classes vencem o display: contents. */
 .notch__row.notch__provider {
   display: flex;
+}
+
+/* Laterais (spec 014): a Pílula fica em pé, com os anéis de cima para baixo
+   e os textos na vertical (FR-002, FR-011). O Cartão não gira. */
+.notch-frame--vertical .notch {
+  flex-direction: column;
+}
+
+.notch-frame--vertical .notch__name,
+.notch-frame--vertical .notch__status {
+  writing-mode: vertical-rl;
+}
+
+/* O percentual fica embaixo do anel, no tamanho do tema (princípio III). */
+.notch-frame--vertical .ring {
+  flex-direction: column;
+  gap: 0;
+}
+
+/* Em pé, as pontas de redimensionar são as de cima e de baixo (FR-006). */
+.notch-frame--vertical.notch-frame--edge,
+.notch-frame--vertical.notch-frame--edge .notch {
+  cursor: ns-resize;
+}
+
+/* Traço em pé junto da borda lateral (FR-007): o lado da tela fica reto e
+   sem destaque, como no topo. */
+.notch-frame--side .notch-strip {
+  left: var(--notch-x);
+  top: var(--notch-strip-top);
+  width: var(--notch-strip-thickness);
+  height: var(--notch-strip-height);
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-left: none;
+  border-radius: 0 var(--notch-strip-radius) var(--notch-strip-radius) 0;
+}
+
+.notch-frame--right .notch-strip {
+  left: calc(var(--notch-x) + var(--notch-width) - var(--notch-strip-thickness));
+  border: var(--notch-strip-border-width) solid var(--notch-strip-border);
+  border-right: none;
+  border-radius: var(--notch-strip-radius) 0 0 var(--notch-strip-radius);
+}
+
+/* Deslizar e Zoom pela lateral (FR-008). */
+.notch-frame--slide.notch-frame--left.notch-frame--concealed .notch {
+  transform: translateX(calc(-1 * (var(--notch-x) + var(--notch-width))));
+}
+
+.notch-frame--slide.notch-frame--right.notch-frame--concealed .notch {
+  transform: translateX(calc(var(--notch-width) + var(--notch-margin)));
+}
+
+.notch-frame--zoom.notch-frame--left .notch {
+  transform-origin: left center;
+}
+
+.notch-frame--zoom.notch-frame--right .notch {
+  transform-origin: right center;
+}
+
+/* Reduzir movimento vence o Deslizar das laterais, como no topo (FR-014). */
+@media (prefers-reduced-motion: reduce) {
+  .notch-frame--slide.notch-frame--side.notch-frame--concealed .notch {
+    transform: none;
+  }
 }

@@ -10,7 +10,7 @@ Aditiva ao [formato do tema versão 1](../../002-notch-base/contracts/theme-form
   "staleOpacity": 0.45,
   "warningAt": 70,
   "criticalAt": 90,
-  "ringWidth": 3.6,
+  "ringWidth": 3,
   "disconnectedHideSeconds": 180,
   "card": { "background": "#111111F7", "text": "#F5F5F5", "muted": "#A3A3A3", "width": 336, "cornerRadius": 14.4 }
 }

@@ -16,9 +16,13 @@ export type PressKind = "press" | "resize";
 /// Região sob o cursor: as pontas (margem lateral, cantos e os primeiros
 /// px da pílula) redimensionam; o resto arrasta. Só o x importa, para os
 /// cantos e a diagonal também redimensionarem.
-export function classifyPress(x: number, pill: NotchState["pill"]): PressKind {
-  const edge = Math.min(EDGE_INSIDE, pill.width / 4);
-  const atEnd = x < pill.x + edge || x > pill.x + pill.width - edge;
+///
+/// Com o notch em pé numa lateral (spec 014, FR-006), as pontas são as de
+/// cima e de baixo, e só o y importa.
+export function classifyPress(x: number, pill: NotchState["pill"], vertical = false, y = 0): PressKind {
+  const [pos, start, length] = vertical ? [y, pill.y, pill.height] : [x, pill.x, pill.width];
+  const edge = Math.min(EDGE_INSIDE, length / 4);
+  const atEnd = pos < start + edge || pos > start + length - edge;
   return atEnd ? "resize" : "press";
 }
 
@@ -53,9 +57,13 @@ export function normalizedDistance(
   center: Point,
   halfWidth: number,
   side: 1 | -1,
+  axis: Axis = "x",
 ): number {
-  return Math.max(0, side * (point.x - center.x)) / Math.max(halfWidth, 1);
+  return Math.max(0, side * (point[axis] - center[axis])) / Math.max(halfWidth, 1);
 }
+
+/// Eixo do redimensionar: x na horizontal, y com o notch em pé (spec 014).
+export type Axis = "x" | "y";
 
 export type SetScale = (scale: number, commit: boolean) => void;
 export type Schedule = (callback: () => void) => number;
@@ -71,7 +79,7 @@ export class ResizeSession {
   private readonly startDistance: number;
   private readonly side: 1 | -1;
 
-  /// `halfWidth`: meia largura da pílula, em px de tela.
+  /// `halfWidth`: meia largura da pílula (meia altura em pé), em px de tela.
   constructor(
     private readonly center: Point,
     start: Point,
@@ -80,16 +88,17 @@ export class ResizeSession {
     private readonly setScale: SetScale,
     private readonly schedule: Schedule = (cb) => requestAnimationFrame(cb),
     private readonly cancel: Cancel = (h) => cancelAnimationFrame(h),
+    private readonly axis: Axis = "x",
   ) {
-    this.side = start.x >= center.x ? 1 : -1;
-    this.startDistance = normalizedDistance(start, center, halfWidth, this.side);
+    this.side = start[axis] >= center[axis] ? 1 : -1;
+    this.startDistance = normalizedDistance(start, center, halfWidth, this.side, axis);
     this.latest = clampScale(startScale);
     this.sent = this.latest;
   }
 
   move(point: Point) {
     if (this.ended) return;
-    const distance = normalizedDistance(point, this.center, this.halfWidth, this.side);
+    const distance = normalizedDistance(point, this.center, this.halfWidth, this.side, this.axis);
     this.latest = scaleFromDistance(this.startScale, this.startDistance, distance);
     // Escala arredondada igual à última enviada: nada a fazer.
     if (this.latest === this.sent) return;

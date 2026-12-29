@@ -25,9 +25,13 @@ interface RingProps {
 /** Texto dentro do anel (Furo): menor quando tem 4 caracteres ("100%"). */
 const percentFont = (text: string) => (text.length >= 4 ? 9 : 10.5);
 const R = 15.9155; // circunferência = 100
-/** Com o anel da semana (spec 013): a sessão encolhe e a semana fica por fora. */
-export const R_INNER = 11.8;
-export const R_OUTER = 16.8;
+/** Anel da semana (spec 013, ajustado na 0.13.1): por fora do anel da sessão,
+ * que não muda. O desenho ganha margem e cresce; o ícone fica do mesmo tamanho. */
+export const R_OUTER = 21;
+/** Margem do desenho com o anel da semana, em unidades do viewBox. */
+export const OUTER_PAD = 5;
+/** Ícone do provedor: metade da caixa do anel (13 px no tema padrão em 100%). */
+export const LOGO = 18;
 
 /// Arco do consumo, do topo no sentido horário, como caminho e não como
 /// traço tracejado: com `vector-effect: non-scaling-stroke`, o tracejado é
@@ -66,7 +70,6 @@ export function Ring({
   const level = expired ? "expired" : band(percent, warningAt, criticalAt);
   const filled = expired ? 0 : drawPercent(percent) / 100;
   const text = expired ? "—" : percentText(percent);
-  const r = outer ? R_INNER : R;
   const outerFilled = outer && !outer.expired ? drawPercent(outer.percent) / 100 : 0;
   const outerLevel = outer ? (outer.expired ? "expired" : band(outer.percent, warningAt, criticalAt)) : null;
   const spoken =
@@ -78,7 +81,11 @@ export function Ring({
       role="img"
       aria-label={spoken}
     >
-      <svg className="ring__svg" viewBox="0 0 36 36" aria-hidden="true">
+      <svg
+        className="ring__svg"
+        viewBox={outer ? `${-OUTER_PAD} ${-OUTER_PAD} ${36 + 2 * OUTER_PAD} ${36 + 2 * OUTER_PAD}` : "0 0 36 36"}
+        aria-hidden="true"
+      >
         {outer && (
           <g className={`ring__outer ring__outer--${outerLevel}`} data-ring="week">
             {/* Trilho como caminho, do topo: no pontilhado, os pontos do arco
@@ -87,20 +94,15 @@ export function Ring({
             {outerFilled > 0 && <path className="ring__outer-value" d={arcPath(outerFilled, R_OUTER)} />}
           </g>
         )}
-        <circle className="ring__track" cx="18" cy="18" r={r} />
-        {filled > 0 && <path className="ring__value" d={arcPath(filled, r)} />}
-        {provider && !inside && (outer ? (
-          <ProviderLogo provider={provider} x={12} y={12} size={12} />
-        ) : (
-          <ProviderLogo provider={provider} x={10} y={10} size={16} />
-        ))}
+        <circle className="ring__track" cx="18" cy="18" r={R} />
+        {filled > 0 && <path className="ring__value" d={arcPath(filled)} />}
+        {provider && !inside && <ProviderLogo provider={provider} x={18 - LOGO / 2} y={18 - LOGO / 2} size={LOGO} />}
         {inside && (
           <text
             className="ring__inside"
             x="18"
             y="18"
-            // Com o anel da semana, a sessão encolhe e o texto acompanha.
-            fontSize={percentFont(text) * (r / R)}
+            fontSize={percentFont(text)}
             textAnchor="middle"
             dominantBaseline="central"
           >

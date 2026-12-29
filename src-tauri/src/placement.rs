@@ -58,6 +58,9 @@ pub struct Layout {
     /// Espaço acima da pílula para o card abrir sem mover a janela, com o
     /// notch na borda de baixo (spec 004, research.md R2); 0 nas outras.
     pub reserve_above: f64,
+    /// Espaço do lado de dentro da tela para o card abrir ao lado, com o
+    /// notch numa lateral (spec 014, research.md R2); 0 nas outras bordas.
+    pub reserve_side: f64,
     /// Partes lado a lado no Furo, no Dividido e no Líquido (spec 010,
     /// research.md R1); 1 nas outras formas.
     pub parts: u8,
@@ -136,11 +139,21 @@ impl Default for Form {
 
 /// Forma desenhada: a Gota só existe encostada numa borda; solta, vira
 /// Pílula (spec 006, research.md R1).
+///
+/// Nas laterais (spec 014, FR-003), só a Pílula e o Cartão: as outras formas
+/// viram Pílula até ganharem a versão vertical.
 pub fn effective_shape(chosen: Shape, edge: Edge) -> Shape {
     match (chosen, edge) {
         (Shape::Drop, Edge::Free) => Shape::Pill,
+        (Shape::Card, _) => Shape::Card,
+        (_, Edge::Left | Edge::Right) => Shape::Pill,
         (shape, _) => shape,
     }
+}
+
+/// Bordas laterais, onde o notch fica na vertical (spec 014).
+pub fn is_side(edge: Edge) -> bool {
+    matches!(edge, Edge::Left | Edge::Right)
 }
 
 /// Como `layout`, com a forma efetiva da borda e a reserva para o card
@@ -153,7 +166,32 @@ pub fn layout_for(theme: &Theme, scale: f64, edge: Edge, form: Form) -> Layout {
         l.pill.y += reserve;
         l.window_size.height += reserve;
     }
+    if is_side(edge) {
+        side_layout(&mut l, theme, scale, edge);
+    }
     l
+}
+
+/// Layout nas laterais (spec 014, research.md R2): a Pílula fica em pé
+/// (largura e altura trocadas), e a janela reserva, do lado de dentro da
+/// tela, a largura do card e o espaço até ele; a altura cabe o card mais alto,
+/// com a forma no meio.
+fn side_layout(l: &mut Layout, theme: &Theme, scale: f64, edge: Edge) {
+    let m = l.margin;
+    if l.shape == Shape::Pill {
+        std::mem::swap(&mut l.pill.width, &mut l.pill.height);
+    }
+    let reserve = (theme.usage.card.width * scale).round() + (CARD_GAP * scale).ceil();
+    // Folga acima e abaixo da forma: o card mais alto cabe mesmo preso ao pé
+    // ou ao topo da área útil, sem a janela mover o canto (revisão de QA).
+    let pad = ((CARD_RESERVE * scale).ceil() - l.pill.height).max(0.0);
+    l.reserve_side = reserve;
+    l.window_size = WindowSize {
+        width: l.pill.width + 2.0 * m + reserve,
+        height: l.pill.height + 2.0 * pad + 2.0 * m,
+    };
+    l.pill.x = if edge == Edge::Right { m + reserve } else { m };
+    l.pill.y = m + pad;
 }
 
 /// Margem = maior entre 6 px e o alcance da sombra (desfoque + deslocamento).
@@ -238,6 +276,7 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
         },
         margin,
         reserve_above: 0.0,
+        reserve_side: 0.0,
         parts,
         gap,
     }
@@ -399,28 +438,45 @@ pub struct Settled {
     pub edge: Edge,
 }
 
-/// Borda escolhida ao soltar (FR-008 a FR-010): a até `snap` px lógicos (na
-/// escala do monitor) do topo ou da base da área útil, encosta; no modo
-/// escondido, sempre a mais próxima.
+/// Borda escolhida ao soltar (FR-008 a FR-010; spec 014, research.md R1): a
+/// até `snap` px lógicos (na escala do monitor) de uma borda da área útil,
+/// encosta na mais próxima; no modo escondido, sempre a mais próxima. No
+/// empate, fica a borda atual (`prefer`), para o notch não trocar de borda
+/// sozinho no canto; sem ela, vale a ordem topo, base, esquerda, direita.
+/// Uma lateral encostada em outro monitor (`shared`: esquerda, direita) não
+/// conta: o traço ficaria no caminho do mouse entre os monitores.
 pub fn choose_edge(
-    pill_top: f64,
-    pill_h: f64,
+    pill: (f64, f64, f64, f64),
     work: &MonitorRect,
     snap_px: f64,
     hover: bool,
+    prefer: Edge,
+    shared: (bool, bool),
 ) -> Edge {
-    let to_top = pill_top - work.y as f64;
-    let to_bottom = (work.y as f64 + work.height as f64) - (pill_top + pill_h);
-    if hover {
-        if to_bottom < to_top {
-            Edge::Bottom
-        } else {
-            Edge::Top
-        }
-    } else if to_top <= snap_px && to_top <= to_bottom {
-        Edge::Top
-    } else if to_bottom <= snap_px {
-        Edge::Bottom
+    let (left, top, w, h) = pill;
+    let (wx, wy) = (work.x as f64, work.y as f64);
+    let (wr, wb) = (wx + work.width as f64, wy + work.height as f64);
+    let candidates: Vec<(Edge, f64)> = [
+        (Edge::Top, top - wy),
+        (Edge::Bottom, wb - (top + h)),
+        (Edge::Left, left - wx),
+        (Edge::Right, wr - (left + w)),
+    ]
+    .into_iter()
+    .filter(|(e, _)| !(*e == Edge::Left && shared.0 || *e == Edge::Right && shared.1))
+    .collect();
+    let (mut edge, distance) = candidates
+        .iter()
+        .copied()
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap_or((Edge::Top, 0.0));
+    if let Some(&(_, d)) = candidates.iter().find(|(e, _)| *e == prefer)
+        && d <= distance + 0.5
+    {
+        edge = prefer;
+    }
+    if hover || distance <= snap_px {
+        edge
     } else {
         Edge::Free
     }
@@ -436,14 +492,19 @@ pub fn origin_at_edge(
     edge: Edge,
 ) -> (i32, i32) {
     let s = m.scale;
-    let ph = layout.pill.height * s;
+    let (pw, ph) = (layout.pill.width * s, layout.pill.height * s);
     let top = match edge {
         Edge::Top => m.work.y as f64,
         Edge::Bottom => m.work.y as f64 + m.work.height as f64 - ph,
-        Edge::Free => pill_top,
+        Edge::Free | Edge::Left | Edge::Right => pill_top,
+    };
+    let left = match edge {
+        Edge::Left => m.work.x as f64,
+        Edge::Right => m.work.x as f64 + m.work.width as f64 - pw,
+        _ => pill_left,
     };
     (
-        (pill_left - layout.pill.x * s).round() as i32,
+        (left - layout.pill.x * s).round() as i32,
         (top - layout.pill.y * s).round() as i32,
     )
 }
@@ -462,22 +523,81 @@ pub fn settle_with_edge(
     let (clamped, position) = settle_after_move(origin, current, monitors)?;
     let m = monitors.iter().find(|m| m.rect == position.monitor_rect)?;
     let s = m.scale;
-    let pill_left = clamped.0 as f64 + current.pill.x * s;
-    let pill_top = clamped.1 as f64 + current.pill.y * s;
+    let mut pill_left = clamped.0 as f64 + current.pill.x * s;
+    let mut pill_top = clamped.1 as f64 + current.pill.y * s;
+    let (cw, ch) = (current.pill.width * s, current.pill.height * s);
     let edge = choose_edge(
-        pill_top,
-        current.pill.height * s,
+        (pill_left, pill_top, cw, ch),
         &m.work,
         snap_distance * s,
         hover,
+        layout_edge(current),
+        shared_sides(m, monitors),
     );
     let next = layout_of(edge);
+    // Troca de orientação (spec 014, research.md R5): o centro da forma fica
+    // no lugar ao longo da borda, dentro da área útil.
+    let (nw, nh) = (next.pill.width * s, next.pill.height * s);
+    if (nw - cw).abs() > 0.5 || (nh - ch).abs() > 0.5 {
+        if is_side(edge) {
+            let w = &m.work;
+            pill_top = clamp_axis(
+                pill_top + ch / 2.0 - nh / 2.0,
+                nh,
+                w.y as f64,
+                w.height as f64,
+            );
+        } else if current.pill.height > current.pill.width && next.pill.width > next.pill.height {
+            let w = &m.work;
+            pill_left = clamp_axis(
+                pill_left + cw / 2.0 - nw / 2.0,
+                nw,
+                w.x as f64,
+                w.width as f64,
+            );
+            pill_top = clamp_axis(
+                pill_top + ch / 2.0 - nh / 2.0,
+                nh,
+                w.y as f64,
+                w.height as f64,
+            );
+        }
+    }
     let origin = origin_at_edge(pill_left, pill_top, &next, m, edge);
     Some(Settled {
         origin,
         position: position_for(origin, &next, m),
         edge,
     })
+}
+
+/// Borda de um layout, para o empate de `choose_edge`: a lateral ou a base
+/// pela reserva; o resto conta como topo.
+fn layout_edge(l: &Layout) -> Edge {
+    if l.reserve_side > 0.0 {
+        if l.pill.x > l.margin + 0.5 {
+            Edge::Right
+        } else {
+            Edge::Left
+        }
+    } else if l.reserve_above > 0.0 {
+        Edge::Bottom
+    } else {
+        Edge::Top
+    }
+}
+
+/// Laterais do monitor encostadas em outro monitor (esquerda, direita).
+fn shared_sides(m: &MonitorInfo, monitors: &[MonitorInfo]) -> (bool, bool) {
+    let r = &m.rect;
+    let overlaps = |o: &MonitorRect| o.y < r.y + r.height as i32 && r.y < o.y + o.height as i32;
+    let left = monitors
+        .iter()
+        .any(|o| o.rect != *r && o.rect.x + o.rect.width as i32 == r.x && overlaps(&o.rect));
+    let right = monitors
+        .iter()
+        .any(|o| o.rect != *r && o.rect.x == r.x + r.width as i32 && overlaps(&o.rect));
+    (left, right)
 }
 
 /// Ao abrir o app: com a borda salva, a pílula volta encostada nela, mesmo
@@ -503,14 +623,15 @@ pub fn place_at_edge(
     };
     let s = m.scale;
     let pill_left = origin.0 as f64 + layout.pill.x * s;
-    origin_at_edge(pill_left, 0.0, layout, m, edge)
+    let pill_top = origin.1 as f64 + layout.pill.y * s;
+    origin_at_edge(pill_left, pill_top, layout, m, edge)
 }
 
 /// Borda ao reabrir: se o monitor salvo sumiu, o notch vai para o topo do
 /// principal, como na spec 002 (caso de borda da spec 004).
 pub fn edge_after_reopen(saved: Option<&Position>, monitors: &[MonitorInfo], edge: Edge) -> Edge {
     let missing = saved.is_some_and(|p| find_saved_monitor(p, monitors).is_none());
-    if missing && edge == Edge::Bottom {
+    if missing && matches!(edge, Edge::Bottom | Edge::Left | Edge::Right) {
         Edge::Top
     } else {
         edge
@@ -548,6 +669,24 @@ pub struct RegionRect {
 /// (tests/fixtures/strip-width-cases.json).
 pub fn strip_region(layout: &Layout, monitor_scale: f64, edge: Edge, length: f64) -> RegionRect {
     let s = monitor_scale;
+    if is_side(edge) {
+        // Na lateral, o traço fica em pé junto da borda (spec 014, R6).
+        let p = &layout.pill;
+        let center = (p.y + p.height / 2.0) * s;
+        let half = p.height * length / 2.0 * s;
+        let y = (center - half).round() as i32;
+        let bottom = (center + half).round() as i32;
+        let x = match edge {
+            Edge::Right => ((p.x + p.width) * s).round() as i32 - STRIP_REGION_PX,
+            _ => (p.x * s).round() as i32,
+        };
+        return RegionRect {
+            x,
+            y,
+            width: STRIP_REGION_PX,
+            height: bottom - y,
+        };
+    }
     let center = (layout.pill.x + layout.pill.width / 2.0) * s;
     let half = layout.pill.width * length / 2.0 * s;
     let x = (center - half).round() as i32;
@@ -768,6 +907,9 @@ pub const CARD_GAP: f64 = 6.0;
 pub enum CardSide {
     Below,
     Above,
+    /// Nas laterais, à esquerda ou à direita da forma (spec 014).
+    Left,
+    Right,
 }
 
 /// Retângulo do card dentro da janela, em px lógicos.
@@ -854,6 +996,90 @@ pub fn card_placement(
             x: (card_x - left) / s,
             y: (card_y - top) / s,
             width: cw / s,
+            height: card_height,
+            side,
+        },
+    }
+}
+
+/// Onde o card abre, pela borda (spec 014, FR-005).
+pub fn card_placement_for(
+    edge: Edge,
+    closed_origin: (i32, i32),
+    layout: &Layout,
+    monitor_scale: f64,
+    card_width: f64,
+    card_height: f64,
+    work: &MonitorRect,
+) -> CardPlacement {
+    if is_side(edge) {
+        side_card_placement(
+            edge,
+            closed_origin,
+            layout,
+            monitor_scale,
+            card_width,
+            card_height,
+            work,
+        )
+    } else {
+        card_placement(
+            closed_origin,
+            layout,
+            monitor_scale,
+            card_width,
+            card_height,
+            work,
+        )
+    }
+}
+
+/// Card ao lado da forma, para dentro da tela, centralizado na altura dela e
+/// preso à área útil (spec 014, research.md R4). A reserva do layout faz a
+/// janela quase nunca mexer o canto; se o card passar dela, a janela cresce.
+pub fn side_card_placement(
+    edge: Edge,
+    closed_origin: (i32, i32),
+    layout: &Layout,
+    monitor_scale: f64,
+    card_width: f64,
+    card_height: f64,
+    work: &MonitorRect,
+) -> CardPlacement {
+    let s = monitor_scale;
+    let (ox, oy) = (closed_origin.0 as f64, closed_origin.1 as f64);
+    let (closed_w, closed_h) = physical_window_size(layout, s);
+    let pill_left = ox + layout.pill.x * s;
+    let pill_top = oy + layout.pill.y * s;
+    let (pw, ph) = (layout.pill.width * s, layout.pill.height * s);
+    let (cw, ch, gap) = (card_width * s, card_height * s, CARD_GAP * s);
+    let (card_x, side) = if edge == Edge::Right {
+        (pill_left - gap - cw, CardSide::Left)
+    } else {
+        (pill_left + pw + gap, CardSide::Right)
+    };
+    let card_y = clamp_axis(
+        pill_top + ph / 2.0 - ch / 2.0,
+        ch,
+        work.y as f64,
+        work.height as f64,
+    );
+    let left = ox.min(card_x).floor();
+    let top = oy.min(card_y).floor();
+    let right = (ox + closed_w).max(card_x + cw);
+    let bottom = (oy + closed_h).max(card_y + ch);
+    CardPlacement {
+        origin: (left as i32, top as i32),
+        window_size: WindowSize {
+            width: ((right - left) / s).ceil(),
+            height: ((bottom - top) / s).ceil(),
+        },
+        pill_x: (ox - left) / s + layout.pill.x,
+        pill_y: (oy - top) / s + layout.pill.y,
+        card: CardRect {
+            x: (card_x - left) / s,
+            y: (card_y - top) / s,
+            width: card_width,
             height: card_height,
             side,
         },
@@ -1074,7 +1300,7 @@ mod tests {
         assert_eq!(down.origin.1 as f64 + bl.pill.y + bl.pill.height, 1032.0);
         assert_eq!(down.origin.0, 500);
         // No monitor a 150%, a margem conta em px físicos.
-        assert_eq!(settle((2500, 600), &l, &ms, true).origin.1, -15);
+        assert_eq!(settle((2800, 300), &l, &ms, true).origin.1, -15);
     }
 
     #[test]
@@ -2081,5 +2307,385 @@ mod tests {
         };
         let p = card_placement((300, 80), &l, 1.0, 280.0, 400.0, &small);
         assert_eq!(p.card.side, CardSide::Below);
+    }
+
+    // Spec 014: notch vertical nas laterais.
+
+    fn side_reserve(theme: &Theme) -> f64 {
+        theme.usage.card.width.round() + CARD_GAP.ceil()
+    }
+
+    #[test]
+    fn side_edges_stand_the_pill_up_and_reserve_room_for_the_card() {
+        let theme = test_theme();
+        let top = layout_for(&theme, 1.0, Edge::Top, Form::default());
+        let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
+        let right = layout_for(&theme, 1.0, Edge::Right, Form::default());
+        // Largura e altura trocadas, mesmo raio (FR-002).
+        assert_eq!((left.pill.width, left.pill.height), (36.0, 200.0));
+        assert_eq!(left.pill.radius, top.pill.radius);
+        assert_eq!(left.shape, Shape::Pill);
+        let reserve = side_reserve(&theme);
+        assert_eq!(left.reserve_side, reserve);
+        assert_eq!(left.reserve_above, 0.0);
+        assert_eq!(left.window_size.width, 36.0 + 2.0 * left.margin + reserve);
+        // Folga acima e abaixo para o card mais alto caber preso ao topo ou ao pé.
+        let pad = CARD_RESERVE - 200.0;
+        assert_eq!(
+            left.window_size.height,
+            200.0 + 2.0 * pad + 2.0 * left.margin
+        );
+        // A forma fica no meio da altura; a reserva, do lado de dentro.
+        assert_eq!(left.pill.x, left.margin);
+        assert_eq!(right.pill.x, right.margin + reserve);
+        assert_eq!(left.pill.y, left.margin + pad);
+        assert_eq!(left.pill.y, right.pill.y);
+        // Com 3 IAs a Pílula fica mais alta, como na horizontal fica mais larga.
+        let three = layout_for(&default_theme(), 1.0, Edge::Left, form(Shape::Pill, 3));
+        let three_top = layout_for(&default_theme(), 1.0, Edge::Top, form(Shape::Pill, 3));
+        assert_eq!(three.pill.height, three_top.pill.width);
+    }
+
+    #[test]
+    fn side_edges_draw_only_the_pill_and_the_card() {
+        for edge in [Edge::Left, Edge::Right] {
+            for shape in [
+                Shape::Pill,
+                Shape::Drop,
+                Shape::Punch,
+                Shape::Split,
+                Shape::Liquid,
+            ] {
+                assert_eq!(effective_shape(shape, edge), Shape::Pill, "{shape:?}");
+            }
+            assert_eq!(effective_shape(Shape::Card, edge), Shape::Card);
+            // O Cartão não gira (FR-003).
+            let theme = default_theme();
+            let card = layout_for(&theme, 1.0, edge, form(Shape::Card, 2));
+            let card_top = layout_for(&theme, 1.0, Edge::Top, form(Shape::Card, 2));
+            assert_eq!(card.pill.width, card_top.pill.width);
+            assert_eq!(card.pill.height, card_top.pill.height);
+            assert!(card.reserve_side > 0.0);
+        }
+        assert!(is_side(Edge::Left) && is_side(Edge::Right));
+        assert!(!is_side(Edge::Top) && !is_side(Edge::Bottom) && !is_side(Edge::Free));
+    }
+
+    #[test]
+    fn choose_edge_looks_at_the_four_edges() {
+        let work = rect(0, 0, 1920, 1032);
+        // Perto da esquerda: encosta nela; longe de tudo: fica solta.
+        assert_eq!(
+            choose_edge(
+                (10.0, 400.0, 200.0, 36.0),
+                &work,
+                24.0,
+                false,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Left
+        );
+        assert_eq!(
+            choose_edge(
+                (1700.0, 400.0, 200.0, 36.0),
+                &work,
+                24.0,
+                false,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Right
+        );
+        assert_eq!(
+            choose_edge(
+                (500.0, 400.0, 200.0, 36.0),
+                &work,
+                24.0,
+                false,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Free
+        );
+        // No canto, o topo ganha o empate (comportamento de antes).
+        assert_eq!(
+            choose_edge(
+                (0.0, 0.0, 200.0, 36.0),
+                &work,
+                24.0,
+                false,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Top
+        );
+        // Modo escondido: sempre a mais próxima (FR-009).
+        assert_eq!(
+            choose_edge(
+                (300.0, 500.0, 200.0, 36.0),
+                &work,
+                24.0,
+                true,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Left
+        );
+        assert_eq!(
+            choose_edge(
+                (1500.0, 500.0, 200.0, 36.0),
+                &work,
+                24.0,
+                true,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Right
+        );
+        assert_eq!(
+            choose_edge(
+                (900.0, 100.0, 200.0, 36.0),
+                &work,
+                24.0,
+                true,
+                Edge::Top,
+                (false, false)
+            ),
+            Edge::Top
+        );
+    }
+
+    #[test]
+    fn snapping_to_a_side_stands_the_pill_up_at_the_same_height() {
+        let ms = monitors();
+        let l = base_layout();
+        // Pílula a 10 px da esquerda, centro em y = 400 + 10 + 18.
+        let s = settle((0, 400), &l, &ms, false);
+        assert_eq!(s.edge, Edge::Left);
+        let v = layout_for(&test_theme(), 1.0, Edge::Left, Form::default());
+        assert_eq!(s.origin.0 as f64 + v.pill.x, 0.0);
+        let center_y = s.origin.1 as f64 + v.pill.y + v.pill.height / 2.0;
+        assert_eq!(center_y, 428.0);
+        // Reabrir volta ao mesmo lugar (FR-004).
+        assert_eq!(decide_origin(Some(&s.position), &ms, 0, &v), Some(s.origin));
+        assert_eq!(place_at_edge(s.origin, &v, &ms, Edge::Left), s.origin);
+        // Na direita, encosta na borda direita da área útil.
+        let r = settle((1700, 400), &l, &ms[..1], false);
+        assert_eq!(r.edge, Edge::Right);
+        let rl = layout_for(&test_theme(), 1.0, Edge::Right, Form::default());
+        assert_eq!(r.origin.0 as f64 + rl.pill.x + rl.pill.width, 1920.0);
+        // Perto do canto, a Pílula em pé não passa da área útil.
+        let low = settle((0, 960), &l, &ms, false);
+        assert_eq!(low.edge, Edge::Left);
+        assert!(low.origin.1 as f64 + v.pill.y + v.pill.height <= 1032.0);
+    }
+
+    #[test]
+    fn leaving_a_side_lays_the_pill_down_at_the_same_place() {
+        let ms = monitors();
+        let v = layout_for(&test_theme(), 1.0, Edge::Left, Form::default());
+        // Pílula em pé solta a 5 px do topo, com o centro em x = 318.
+        let origin = (300 - v.pill.x as i32, 5 - v.pill.y as i32);
+        let s = settle(origin, &v, &ms, false);
+        assert_eq!(s.edge, Edge::Top);
+        let h = layout_for(&test_theme(), 1.0, Edge::Top, Form::default());
+        assert_eq!(s.origin.0 as f64 + h.pill.x + h.pill.width / 2.0, 318.0);
+        assert_eq!(s.origin.1 as f64 + h.pill.y, 0.0);
+        // Perto do canto, deitada, ela não passa da esquerda da área útil.
+        let corner = settle((40 - v.pill.x as i32, 5 - v.pill.y as i32), &v, &ms, false);
+        assert_eq!(corner.edge, Edge::Top);
+        assert_eq!(corner.origin.0 as f64 + h.pill.x, 0.0);
+        // Solta no meio da tela, vira horizontal com o mesmo centro.
+        let mid = (800 - v.pill.x as i32, 400 - v.pill.y as i32);
+        let free = settle(mid, &v, &ms, false);
+        assert_eq!(free.edge, Edge::Free);
+        let f = layout_for(&test_theme(), 1.0, Edge::Free, Form::default());
+        assert_eq!(free.origin.0 as f64 + f.pill.x + f.pill.width / 2.0, 818.0);
+        assert_eq!(free.origin.1 as f64 + f.pill.y + f.pill.height / 2.0, 500.0);
+    }
+
+    #[test]
+    fn a_missing_monitor_moves_a_side_to_the_top() {
+        let ms = monitors();
+        let gone = saved("\\\\.\\DISPLAY9", rect(5000, 0, 800, 600), 0.0, 0.5);
+        for edge in [Edge::Left, Edge::Right] {
+            assert_eq!(edge_after_reopen(Some(&gone), &ms, edge), Edge::Top);
+            let here = saved("\\\\.\\DISPLAY1", rect(0, 0, 1920, 1080), 0.0, 0.5);
+            assert_eq!(edge_after_reopen(Some(&here), &ms, edge), edge);
+        }
+    }
+
+    #[test]
+    fn side_strip_stands_up_against_the_edge() {
+        let theme = test_theme();
+        let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
+        let r = strip_region(&left, 1.0, Edge::Left, 0.5);
+        assert_eq!(r.x, left.pill.x as i32);
+        assert_eq!(r.width, STRIP_REGION_PX);
+        assert_eq!(r.height, 100);
+        assert_eq!(r.y as f64, left.pill.y + 50.0);
+        let right = layout_for(&theme, 1.0, Edge::Right, Form::default());
+        let r = strip_region(&right, 2.0, Edge::Right, 0.5);
+        assert_eq!(
+            r.x,
+            ((right.pill.x + right.pill.width) * 2.0) as i32 - STRIP_REGION_PX
+        );
+        assert_eq!(r.width, STRIP_REGION_PX);
+        assert_eq!(r.height, 200);
+        // Fora do traço, a região é a forma ampliada pela margem (FR-010).
+        let Region::RoundRect { rect: shape, .. } = shape_region(&left, 1.0, Edge::Left) else {
+            panic!("a Pílula em pé é um retângulo arredondado");
+        };
+        assert_eq!(shape.width as f64, left.pill.width + 2.0 * left.margin);
+        assert_eq!(shape.height as f64, left.pill.height + 2.0 * left.margin);
+    }
+
+    #[test]
+    fn side_card_opens_beside_the_pill_without_moving_the_window() {
+        let theme = test_theme();
+        let work = rect(0, 0, 1920, 1032);
+        let card_w = theme.usage.card.width;
+        // Na esquerda: o card abre à direita da Pílula, dentro da reserva.
+        let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
+        let origin = (-(left.pill.x as i32), 300);
+        let p = card_placement_for(Edge::Left, origin, &left, 1.0, card_w, 200.0, &work);
+        assert_eq!(p.card.side, CardSide::Right);
+        assert_eq!(p.origin, origin);
+        assert_eq!(p.card.x, left.pill.x + left.pill.width + CARD_GAP);
+        assert_eq!(p.card.y + 100.0, left.pill.y + left.pill.height / 2.0);
+        assert_eq!((p.pill_x, p.pill_y), (left.pill.x, left.pill.y));
+        assert!(p.card.x + p.card.width <= p.window_size.width);
+        // Na direita: à esquerda da Pílula, também sem mover.
+        let right = layout_for(&theme, 1.0, Edge::Right, Form::default());
+        let rx = 1920 - (right.pill.x + right.pill.width) as i32;
+        let p = card_placement_for(Edge::Right, (rx, 300), &right, 1.0, card_w, 200.0, &work);
+        assert_eq!(p.card.side, CardSide::Left);
+        assert_eq!(p.origin, (rx, 300));
+        assert_eq!(p.card.x + card_w + CARD_GAP, right.pill.x);
+        assert!(p.card.x >= 0.0);
+        // Perto do topo, o card desce para caber no monitor, ao lado.
+        let high = (-(left.pill.x as i32), -(left.pill.y as i32));
+        let p = card_placement_for(Edge::Left, high, &left, 1.0, card_w, 280.0, &work);
+        assert_eq!(high.1 as f64 + p.card.y - (p.pill_y - left.pill.y), 0.0);
+        assert_eq!(p.card.side, CardSide::Right);
+        // Card mais alto que a reserva: a janela cresce e a Pílula fica parada.
+        let p = card_placement_for(Edge::Left, origin, &left, 1.0, card_w, 600.0, &work);
+        let pill_screen = p.origin.1 as f64 + p.pill_y;
+        assert_eq!(pill_screen, origin.1 as f64 + left.pill.y);
+        assert!(p.card.y >= 0.0 && p.card.y + 600.0 <= p.window_size.height);
+        // No topo e na base, o card continua abrindo embaixo ou em cima.
+        let top = layout_for(&theme, 1.0, Edge::Top, Form::default());
+        let t = card_placement_for(Edge::Top, (500, -10), &top, 1.0, card_w, 200.0, &work);
+        assert_eq!(
+            t,
+            card_placement((500, -10), &top, 1.0, card_w, 200.0, &work)
+        );
+    }
+
+    #[test]
+    fn a_second_settle_keeps_the_side_near_the_corners() {
+        // Revisão de QA: a Pílula em pé presa no canto empatava com o topo ou a
+        // base, e o `settle` seguinte (do Moved) trocava a borda.
+        let one = &monitors()[..1];
+        let l = base_layout();
+        for hover in [false, true] {
+            for (origin, edge) in [
+                ((0, 30), Edge::Left),
+                ((0, 960), Edge::Left),
+                ((1700, 30), Edge::Right),
+                ((1700, 960), Edge::Right),
+            ] {
+                let first = settle(origin, &l, one, hover);
+                assert_eq!(first.edge, edge, "{origin:?}");
+                let now = layout_for(&test_theme(), 1.0, first.edge, Form::default());
+                let again = settle(first.origin, &now, one, hover);
+                assert_eq!(
+                    (again.edge, again.origin),
+                    (first.edge, first.origin),
+                    "{origin:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_side_taskbar_moves_the_edge_of_the_work_area() {
+        // Barra de tarefas de 48 px na esquerda.
+        let ms = vec![MonitorInfo {
+            name: Some("\\\\.\\DISPLAY1".into()),
+            rect: rect(0, 0, 1920, 1080),
+            work: rect(48, 0, 1872, 1080),
+            scale: 1.5,
+        }];
+        let l = base_layout();
+        let s = settle((60, 400), &l, &ms, false);
+        assert_eq!(s.edge, Edge::Left);
+        let v = layout_for(&test_theme(), 1.0, Edge::Left, Form::default());
+        assert_eq!(s.origin.0 as f64 + v.pill.x * 1.5, 48.0);
+        // A barra some: ao reabrir, a Pílula volta a encostar na borda.
+        let mut wide = ms.clone();
+        wide[0].work = rect(0, 0, 1920, 1080);
+        let back = place_at_edge(s.origin, &v, &wide, Edge::Left);
+        assert_eq!(back.0 as f64 + v.pill.x * 1.5, 0.0);
+        assert_eq!(back.1, s.origin.1);
+        // Na direita, a barra de 48 px fica fora da área útil.
+        let mut right = ms.clone();
+        right[0].work = rect(0, 0, 1872, 1080);
+        let r = settle((1650, 400), &l, &right, false);
+        assert_eq!(r.edge, Edge::Right);
+        let rl = layout_for(&test_theme(), 1.0, Edge::Right, Form::default());
+        assert_eq!(
+            r.origin.0 as f64 + (rl.pill.x + rl.pill.width) * 1.5,
+            1872.0
+        );
+    }
+
+    #[test]
+    fn a_side_shared_with_another_monitor_is_not_an_edge() {
+        // Monitor 1 (1,0) à esquerda do 2 (1,5): a borda entre eles não conta.
+        let ms = monitors();
+        assert_eq!(shared_sides(&ms[0], &ms), (false, true));
+        assert_eq!(shared_sides(&ms[1], &ms), (true, false));
+        let l = base_layout();
+        // Perto da borda compartilhada, no modo escondido, vai para o topo.
+        assert_eq!(settle((1700, 400), &l, &ms, true).edge, Edge::Top);
+        assert_eq!(settle((1930, 500), &l, &ms, true).edge, Edge::Top);
+        // A borda direita do monitor 2 continua valendo.
+        assert_eq!(settle((4300, 600), &l, &ms, true).edge, Edge::Right);
+    }
+
+    #[test]
+    fn side_card_near_the_bottom_does_not_move_the_window() {
+        let theme = default_theme();
+        let work = rect(0, 0, 1920, 1032);
+        let card_w = theme.usage.card.width;
+        let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
+        // Pílula com o pé no pé da área útil, e o card mais alto do tema.
+        let oy = 1032 - (left.pill.y + left.pill.height) as i32;
+        let origin = (-(left.pill.x as i32), oy);
+        for h in [200.0, 300.0, CARD_RESERVE] {
+            let p = card_placement_for(Edge::Left, origin, &left, 1.0, card_w, h, &work);
+            assert_eq!(p.origin, origin, "card de {h}");
+            assert!(origin.1 as f64 + p.card.y + h <= 1032.0, "card de {h}");
+            assert!(p.card.y >= 0.0, "card de {h}");
+        }
+        // E no topo da área útil.
+        let top = (-(left.pill.x as i32), -(left.pill.y as i32));
+        let p = card_placement_for(Edge::Left, top, &left, 1.0, card_w, CARD_RESERVE, &work);
+        assert_eq!(p.origin, top);
+        assert_eq!(top.1 as f64 + p.card.y, 0.0);
+    }
+
+    #[test]
+    fn right_side_region_is_the_pill_with_the_margin() {
+        let right = layout_for(&test_theme(), 1.0, Edge::Right, Form::default());
+        let Region::RoundRect { rect: r, .. } = shape_region(&right, 1.0, Edge::Right) else {
+            panic!("a Pílula em pé é um retângulo arredondado");
+        };
+        assert_eq!(r.x as f64, right.pill.x - right.margin);
+        assert_eq!(r.width as f64, right.pill.width + 2.0 * right.margin);
+        // A reserva do card fica fora da região (FR-010).
+        assert!(r.x as f64 >= right.reserve_side);
     }
 }
