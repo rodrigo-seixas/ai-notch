@@ -115,6 +115,9 @@ pub struct ProviderSnapshot {
     pub fetched_at: Option<i64>,
     pub retry_at: Option<i64>,
     pub next_attempt_at: Option<i64>,
+    /// IA sem login há mais que o tempo do tema: fora do notch (spec 011,
+    /// FR-009). O Rust decide, para a janela e o desenho contarem igual.
+    pub hidden: bool,
 }
 
 /// Quantas IAs o notch mostra (spec 006, research.md R4), com a mesma regra
@@ -124,14 +127,18 @@ pub struct ProviderSnapshot {
 pub fn notch_rows(snapshots: &[ProviderSnapshot]) -> u8 {
     let shown = snapshots
         .iter()
+        .filter(|s| !s.hidden)
         .filter(|s| match s.provider {
-            "codex" => matches!(
-                s.status,
-                ProviderStatus::Ok
-                    | ProviderStatus::Stale
-                    | ProviderStatus::Backoff
-                    | ProviderStatus::NeedsAuth
-            ),
+            // Sem login, o Codex também aparece como "!" até sumir (spec 011).
+            "codex" => {
+                matches!(
+                    s.status,
+                    ProviderStatus::Ok
+                        | ProviderStatus::Stale
+                        | ProviderStatus::Backoff
+                        | ProviderStatus::NeedsAuth
+                ) || s.none_reason == Some(NoneReason::NotConnected)
+            }
             _ => !(s.status == ProviderStatus::None && s.none_reason.is_none()),
         })
         .count();
@@ -163,7 +170,15 @@ pub struct ProviderMachine {
     reading: Option<Reading>,
     last_attempt: Option<i64>,
     retry_at: Option<i64>,
+    /// Primeira tentativa sem login desde a última mudança de estado. Só na
+    /// memória: ao reabrir, o "!" volta pelo tempo inteiro (spec 011).
+    disconnected_since: Option<i64>,
+    /// Tempo do "!" antes de sumir, do tema (`usage.disconnectedHideSeconds`).
+    hide_after_ms: i64,
 }
+
+/// Padrão do tempo do "!" (spec 011, FR-009): 3 minutos.
+pub const DEFAULT_HIDE_AFTER_MS: i64 = 3 * MINUTE_MS;
 
 impl ProviderMachine {
     pub fn new(provider: &'static str, saved: Saved) -> Self {
@@ -178,7 +193,14 @@ impl ProviderMachine {
             reading: saved.reading,
             last_attempt: saved.last_attempt,
             retry_at: saved.retry_at,
+            disconnected_since: None,
+            hide_after_ms: DEFAULT_HIDE_AFTER_MS,
         }
+    }
+
+    /// Tempo do tema para a IA sem login sumir do notch (spec 011).
+    pub fn set_hide_after(&mut self, ms: i64) {
+        self.hide_after_ms = ms.max(0);
     }
 
     /// Momento da próxima tentativa permitida. Horários no futuro distante
@@ -213,6 +235,12 @@ impl ProviderMachine {
         // intervalo mínimo.
         if !outcome.is_local() {
             self.last_attempt = Some(now);
+        }
+        // Conta o tempo do "!" a partir da primeira tentativa sem login.
+        if matches!(outcome, Outcome::NoLogin) {
+            self.disconnected_since.get_or_insert(now);
+        } else {
+            self.disconnected_since = None;
         }
         match outcome {
             Outcome::Read(reading) => {
@@ -327,6 +355,10 @@ impl ProviderMachine {
                 None
             },
             next_attempt_at: Some(self.next_attempt_at(now)),
+            hidden: self.base == Base::NotConnected
+                && self
+                    .disconnected_since
+                    .is_some_and(|t| now - t >= self.hide_after_ms),
         }
     }
 
@@ -707,6 +739,44 @@ mod tests {
     }
 
     #[test]
+    fn disconnected_ai_hides_after_the_theme_time_and_only_without_login() {
+        let mut m = fresh();
+        m.set_hide_after(3 * MINUTE_MS);
+        m.finish(T0, Outcome::NoLogin);
+        assert!(!m.snapshot(T0).hidden, "\"!\" à mostra no começo");
+        // As tentativas seguintes sem login não reiniciam a conta.
+        m.finish(T0 + 30_000, Outcome::NoLogin);
+        assert!(!m.snapshot(T0 + 3 * MINUTE_MS - 1).hidden);
+        assert!(m.snapshot(T0 + 3 * MINUTE_MS).hidden);
+        // Entrou na conta: volta na próxima leitura.
+        m.finish(
+            T0 + 4 * MINUTE_MS,
+            Outcome::Read(reading(T0 + 4 * MINUTE_MS)),
+        );
+        assert!(!m.snapshot(T0 + 4 * MINUTE_MS).hidden);
+        // Caiu de novo: a conta recomeça dali.
+        let t = T0 + 10 * MINUTE_MS;
+        m.finish(t, Outcome::NoLogin);
+        assert!(!m.snapshot(t + 2 * MINUTE_MS).hidden);
+        assert!(m.snapshot(t + 3 * MINUTE_MS).hidden);
+
+        // Login vencido nunca some (FR-010).
+        let mut v = fresh();
+        v.finish(T0, Outcome::AuthFailed);
+        assert!(!v.snapshot(T0 + 60 * MINUTE_MS).hidden);
+
+        // Tempo zero: some já na primeira tentativa.
+        let mut z = fresh();
+        z.set_hide_after(0);
+        z.finish(T0, Outcome::NoLogin);
+        assert!(z.snapshot(T0).hidden);
+
+        // Ao reabrir com o estado guardado, o tempo não vem junto.
+        let reopened = ProviderMachine::new("claude", m.saved());
+        assert!(!reopened.snapshot(t + 60 * MINUTE_MS).hidden);
+    }
+
+    #[test]
     fn notch_rows_follow_the_shared_table_with_the_frontend() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../tests/fixtures/notch-rows-cases.json");
@@ -743,6 +813,7 @@ mod tests {
                     fetched_at: None,
                     retry_at: None,
                     next_attempt_at: None,
+                    hidden: s["hidden"].as_bool().unwrap_or(false),
                 })
                 .collect();
             assert_eq!(

@@ -105,6 +105,7 @@ impl ProviderRuntime {
                 fetched_at: None,
                 retry_at: None,
                 next_attempt_at: None,
+                hidden: false,
             };
         }
         self.machine.snapshot(now)
@@ -127,6 +128,13 @@ impl Providers {
                 .map(|id| Mutex::new(ProviderRuntime::new(id, dir.clone())))
                 .collect(),
         )
+    }
+
+    /// Passa o tempo do "!" do tema a cada provedor (spec 011).
+    pub fn set_hide_after(&self, ms: i64) {
+        for rt in &self.0 {
+            rt.lock().unwrap().machine.set_hide_after(ms);
+        }
     }
 
     pub fn snapshots(&self, now: i64) -> Vec<ProviderSnapshot> {

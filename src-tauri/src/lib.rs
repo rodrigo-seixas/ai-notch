@@ -59,9 +59,14 @@ pub fn run() {
                 installed,
                 update::Schedule::default(),
             ));
-            app.manage(Mutex::new(notch_window::load_runtime(app.handle())));
+            let runtime = notch_window::load_runtime(app.handle());
+            // Tempo do "!" da IA sem login, do tema (spec 011).
+            let hide_after = runtime.loaded.theme.usage.disconnected_hide_ms();
+            app.manage(Mutex::new(runtime));
             app.manage(shortcut::ShortcutRuntime::default());
-            app.manage(providers::Providers::load(app.handle()));
+            let providers = providers::Providers::load(app.handle());
+            providers.set_hide_after(hide_after);
+            app.manage(providers);
             autostart::apply_first_run(app.handle());
             tray::create(app.handle())?;
             notch_window::create(app.handle())?;

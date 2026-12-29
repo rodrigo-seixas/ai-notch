@@ -1,6 +1,6 @@
 # Próximas melhorias (pedidas pelo Rodrigo em 28/12/2026)
 
-_Registradas depois da validação da versão 0.10.0 (spec 010). Cada item vira spec pelo Spec Kit antes de implementar. Nada aqui está implementado ainda._
+_Registradas depois da validação da versão 0.10.0 (spec 010). Os itens 1 a 4 estão na spec 011 (versão 0.11.0, em validação pelo Rodrigo)._
 
 ## Decidido pelo Rodrigo
 
@@ -9,7 +9,7 @@ _Registradas depois da validação da versão 0.10.0 (spec 010). Cada item vira 
 3. **Seção Provedores das Configurações.** Cada linha mostra o ícone oficial da IA e o nome. Abaixo do nome, em fonte pequena e discreta, a última leitura. No canto direito da linha, um ícone diferente para conectado e não conectado.
 4. **IA não conectada no notch.** Em vez do texto "Claude não conectado", o notch mostra só um ponto de exclamação vermelho por alguns minutos. Depois ele some, e o notch fica só com as IAs conectadas.
 
-## Pontos de conflito do item 4 (proposta, para o Rodrigo decidir)
+## Pontos de conflito do item 4 (decididos pelo Rodrigo em 29/12/2026: propostas aprovadas)
 
 - **Sem login e login vencido são estados diferentes.** "Não conectado" (`notConnected`) é quem nunca entrou ou não usa aquela IA. "Login necessário" (`needsAuth`) é quem usava e o login venceu. Proposta: só o primeiro some depois de alguns minutos; o segundo mantém o "!" até o usuário entrar de novo, porque ele perde a medição sem saber.
 - **Todas as IAs sem login.** Se nenhuma estiver conectada, o notch fica só com "AI Notch". Proposta: manter assim e deixar a seção Provedores mostrar o que falta.

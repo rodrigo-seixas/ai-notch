@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
+import { CircleCheck, CircleX, Clock, Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
 import type { Effect, Shape, VisibilityMode } from "../notch/types";
+import { ProviderLogo } from "../notch/ProviderLogo";
+import { PROVIDER_NAMES, isStarting, type ProviderSnapshot } from "../notch/provider";
 import { settingsLine } from "../notch/usageText";
 
 // Tela de Configurações (spec 002, FR-022). O estado vem sempre do Rust: cada
@@ -49,6 +51,44 @@ const EFFECTS: [Effect, string][] = [
   ["dissolve", "Dissolver"],
 ];
 
+/// Estado da IA nos Provedores (spec 011, research.md R3).
+export function connection(s: ProviderSnapshot): "connected" | "disconnected" | "checking" {
+  if (isStarting(s)) return "checking";
+  if (s.status === "needsAuth") return "disconnected";
+  if (s.status === "none" && s.noneReason !== "nothingMeasured") return "disconnected";
+  return "connected";
+}
+
+const CONNECTION = {
+  connected: { Icon: CircleCheck, label: "Conectado" },
+  disconnected: { Icon: CircleX, label: "Não conectado" },
+  checking: { Icon: Clock, label: "Verificando" },
+} as const;
+
+/// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena e
+/// o estado à direita (spec 011, FR-007).
+function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: number }) {
+  const name = PROVIDER_NAMES[snapshot.provider];
+  const state = connection(snapshot);
+  const { Icon, label } = CONNECTION[state];
+  // A linha de estado da spec 003, sem o nome (que já está ao lado).
+  const detail = settingsLine(snapshot, now).replace(`${name}: `, "");
+  return (
+    <li className="provider-row" data-provider={snapshot.provider}>
+      <ProviderLogo provider={snapshot.provider} className="provider-row__logo" />
+      <span className="provider-row__text">
+        <span className="provider-row__name">{name}</span>
+        <span className="provider-row__detail" role="status">
+          {detail}
+        </span>
+      </span>
+      <span className={`provider-row__state provider-row__state--${state}`} role="img" aria-label={label} title={label}>
+        <Icon aria-hidden="true" focusable="false" />
+      </span>
+    </li>
+  );
+}
+
 export function Settings({ api }: { api: SettingsApi }) {
   const [view, setView] = useState<SettingsView | null>(null);
   const [failed, setFailed] = useState(false);
@@ -56,6 +96,8 @@ export function Settings({ api }: { api: SettingsApi }) {
   // Cancelar que não conseguiu voltar tudo: aviso próprio (FR-009).
   const [undoError, setUndoError] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  // Atalho escolhido que não está valendo: o Salvar espera (spec 011, FR-005).
+  const [shortcutBlocked, setShortcutBlocked] = useState(false);
   // A idade nas linhas dos provedores ("lido há 3 min") anda a cada 30 s.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -167,6 +209,20 @@ export function Settings({ api }: { api: SettingsApi }) {
         return step.value === null ? api.clearShortcut() : api.setShortcut(step.value);
     }
   };
+  // Salvar (spec 011, FR-001 e FR-002): as mudanças já valem; o estado
+  // atual vira a referência do Cancelar, e a tela continua aberta.
+  const [saved, setSaved] = useState(false);
+  const savedTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(savedTimer.current), []);
+  const save = async () => {
+    await Promise.allSettled([...pending.current]);
+    if (latest.current) snapshot.current = takeSnapshot(latest.current);
+    touched.current.clear();
+    setUndoError(false);
+    setSaved(true);
+    window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSaved(false), 4000);
+  };
   const closing = useRef(false);
   const close = async () => {
     try {
@@ -218,6 +274,7 @@ export function Settings({ api }: { api: SettingsApi }) {
   }, []);
 
   const run = (action: Promise<SettingsView>) => {
+    setSaved(false);
     track(action).then(
       (next) => {
         revision.current += 1;
@@ -339,6 +396,7 @@ export function Settings({ api }: { api: SettingsApi }) {
               setActionError(false);
             }}
             onError={() => setActionError(true)}
+            onBlocked={setShortcutBlocked}
           />
         </section>
 
@@ -454,11 +512,11 @@ export function Settings({ api }: { api: SettingsApi }) {
               Claude: sem dados
             </p>
           )}
-          {view.providers.map((s) => (
-            <p key={s.provider} className="row" role="status">
-              {settingsLine(s, now)}
-            </p>
-          ))}
+          <ul className="provider-rows" aria-label="IAs">
+            {view.providers.map((s) => (
+              <ProviderRow key={s.provider} snapshot={s} now={now} />
+            ))}
+          </ul>
         </section>
 
         <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={tab !== "about"}>
@@ -502,7 +560,16 @@ export function Settings({ api }: { api: SettingsApi }) {
         <button type="button" disabled={cancelling} onClick={() => void cancel()}>
           Cancelar
         </button>
-        <button type="button" className="primary" disabled={!dirty || cancelling} onClick={() => void close()}>
+        {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
+        <span className="settings__saved" role="status">
+          {saved && !dirty ? "Alterações salvas" : ""}
+        </span>
+        <button
+          type="button"
+          className="primary"
+          disabled={!dirty || cancelling || shortcutBlocked}
+          onClick={() => void save()}
+        >
           Salvar
         </button>
       </footer>

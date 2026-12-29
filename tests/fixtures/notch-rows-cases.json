@@ -1,11 +1,179 @@
 {
-  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1.",
+  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta.",
   "cases": [
-    { "name": "nada lido ainda", "snapshots": [ { "provider": "claude", "status": "none", "noneReason": null }, { "provider": "codex", "status": "none", "noneReason": null } ], "shown": 0, "rows": 1 },
-    { "name": "só o Claude", "snapshots": [ { "provider": "claude", "status": "ok", "noneReason": null }, { "provider": "codex", "status": "none", "noneReason": "notInstalled" } ], "shown": 1, "rows": 1 },
-    { "name": "Claude sem login e Codex ok", "snapshots": [ { "provider": "claude", "status": "none", "noneReason": "notConnected" }, { "provider": "codex", "status": "ok", "noneReason": null } ], "shown": 2, "rows": 2 },
-    { "name": "os dois", "snapshots": [ { "provider": "claude", "status": "stale", "noneReason": null }, { "provider": "codex", "status": "needsAuth", "noneReason": null } ], "shown": 2, "rows": 2 },
-    { "name": "Codex com erro não aparece", "snapshots": [ { "provider": "claude", "status": "backoff", "noneReason": null }, { "provider": "codex", "status": "error", "noneReason": null } ], "shown": 1, "rows": 1 },
-    { "name": "Codex em espera aparece", "snapshots": [ { "provider": "claude", "status": "error", "noneReason": null }, { "provider": "codex", "status": "backoff", "noneReason": null } ], "shown": 2, "rows": 2 }
+    {
+      "name": "nada lido ainda",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "none",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": null
+        }
+      ],
+      "shown": 0,
+      "rows": 1
+    },
+    {
+      "name": "só o Claude",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": "notInstalled"
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "Claude sem login e Codex ok",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "none",
+          "noneReason": "notConnected"
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "os dois",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "stale",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "needsAuth",
+          "noneReason": null
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "Codex com erro não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "backoff",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "error",
+          "noneReason": null
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "Codex em espera aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "error",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "backoff",
+          "noneReason": null
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "Codex sem login aparece como !",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": "notConnected"
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "Codex sem login já escondido",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": "notConnected",
+          "hidden": true
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "os dois sem login e escondidos",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "none",
+          "noneReason": "notConnected",
+          "hidden": true
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": "notConnected",
+          "hidden": true
+        }
+      ],
+      "shown": 0,
+      "rows": 1
+    },
+    {
+      "name": "Claude sem login escondido e Codex ok",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "none",
+          "noneReason": "notConnected",
+          "hidden": true
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    }
   ]
 }

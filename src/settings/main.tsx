@@ -35,8 +35,6 @@ const api: SettingsApi = {
   },
   setShortcut: (shortcut) => invoke<SettingsView>("set_shortcut", { shortcut }),
   clearShortcut: () => invoke<SettingsView>("clear_shortcut"),
-  pauseShortcut: () => invoke<void>("pause_shortcut"),
-  resumeShortcut: () => invoke<SettingsView>("resume_shortcut"),
   onChanged: (apply) => {
     const unlisten = listen<SettingsView>(SETTINGS_CHANGED, (event) => apply(event.payload));
     return () => void unlisten.then((stop) => stop());

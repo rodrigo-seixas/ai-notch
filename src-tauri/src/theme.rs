@@ -225,6 +225,21 @@ pub struct Usage {
     pub critical_at: f64,
     pub ring_width: f64,
     pub card: Card,
+    /// Segundos que uma IA sem login fica no notch como "!" antes de sumir
+    /// (spec 011, FR-009 e FR-012); ausente vale 180.
+    #[serde(
+        default,
+        rename = "disconnectedHideSeconds",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub disconnected_hide_seconds: Option<f64>,
+}
+
+impl Usage {
+    /// Tempo do "!" da IA sem login, em ms (spec 011).
+    pub fn disconnected_hide_ms(&self) -> i64 {
+        (self.disconnected_hide_seconds.unwrap_or(180.0) * 1000.0).round() as i64
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -581,6 +596,9 @@ fn parse_usage(value: serde_json::Value) -> Result<Usage, ThemeError> {
     check(in_range(usage.critical_at, 1.0, 100.0), "usage.criticalAt")?;
     check(usage.warning_at < usage.critical_at, "usage.warningAt")?;
     check(in_range(usage.ring_width, 1.0, 8.0), "usage.ringWidth")?;
+    if let Some(s) = usage.disconnected_hide_seconds {
+        check(in_range(s, 0.0, 3600.0), "usage.disconnectedHideSeconds")?;
+    }
     let card = &usage.card;
     check(
         parse_color(&card.background).is_some(),
@@ -817,6 +835,37 @@ mod tests {
             parse_and_validate(&fixture("usage-cor-invalida.json")).err(),
             Some(ThemeError::Field("usage.colors.critical"))
         );
+    }
+
+    #[test]
+    fn disconnected_hide_time_comes_from_the_theme() {
+        // Ausente: 3 minutos (spec 011, FR-009).
+        assert_eq!(default_theme().usage.disconnected_hide_ms(), 180_000);
+        let with = |v: serde_json::Value| {
+            let mut json: serde_json::Value = serde_json::from_str(DEFAULT_THEME_JSON).unwrap();
+            json["usage"]["disconnectedHideSeconds"] = v;
+            parse_and_validate(&json.to_string())
+        };
+        assert_eq!(
+            with(serde_json::json!(0))
+                .unwrap()
+                .usage
+                .disconnected_hide_ms(),
+            0
+        );
+        assert_eq!(
+            with(serde_json::json!(90.5))
+                .unwrap()
+                .usage
+                .disconnected_hide_ms(),
+            90_500
+        );
+        for bad in [serde_json::json!(-1), serde_json::json!(3601)] {
+            assert_eq!(
+                with(bad).err(),
+                Some(ThemeError::Field("usage.disconnectedHideSeconds"))
+            );
+        }
     }
 
     #[test]

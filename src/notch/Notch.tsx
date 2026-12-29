@@ -47,9 +47,22 @@ interface ProviderPartProps {
   inside?: boolean;
 }
 
+/// IA sem login (spec 011, FR-008): no notch, só o "!" vermelho.
+export const isDisconnected = (s: ProviderSnapshot) => s.status === "none" && s.noneReason === "notConnected";
+
+/// "!" vermelho da IA sem login, com o nome para o leitor de tela.
+function Disconnected({ provider }: { provider: ProviderId }) {
+  return (
+    <span className="notch__alert notch__alert--disconnected" role="img" aria-label={`${PROVIDER_NAMES[provider]}: não conectado`}>
+      !
+    </span>
+  );
+}
+
 /// Anel (ou texto curto) de um provedor, com o ícone oficial (spec 010).
 export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = false }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
+  if (isDisconnected(snapshot)) return <Disconnected provider={snapshot.provider} />;
   const alert = snapshot.status === "needsAuth" && (
     <span
       className="notch__alert"
@@ -92,11 +105,16 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
 // regra do Claude. Sem nada para mostrar, o nome do app.
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
 export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
+  // IA sem login há mais que o tempo do tema: o Rust marca `hidden` e ela
+  // sai do notch (spec 011, FR-009 a FR-011).
+  const visible = snapshots.filter((s) => !s.hidden);
   const out: ProviderId[] = [];
-  if (find(snapshots, "claude")) out.push("claude");
-  if (codexInNotch(find(snapshots, "codex"))) out.push("codex");
+  if (find(visible, "claude")) out.push("claude");
+  const codex = find(visible, "codex");
+  // Sem login, o Codex também aparece como "!" até sumir (spec 011).
+  if (codexInNotch(codex) || (codex && isDisconnected(codex))) out.push("codex");
   for (const id of ["copilot", "grok"] as const) {
-    const s = find(snapshots, id);
+    const s = find(visible, id);
     if (s && !(s.status === "none" && s.noneReason === null)) out.push(id);
   }
   return out;
@@ -214,6 +232,13 @@ export function PartsContent({
           );
         }
         const snapshot = find(props.snapshots, item.id)!;
+        if (isDisconnected(snapshot)) {
+          return (
+            <span key={item.id} className="notch__part notch__provider" data-provider={item.id} style={place(xs[i])}>
+              <Disconnected provider={item.id} />
+            </span>
+          );
+        }
         if (!snapshot.ring) {
           // Sem anel, o texto de estado não cabe na parte: o ícone da IA e
           // um sinal curto ("!" para login, "—" para o resto); o texto
