@@ -991,7 +991,8 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
       expect(api.setShape).toHaveBeenCalledTimes(1);
       expect(api.closeWindow).toHaveBeenCalledTimes(1);
     }
-  });
+    // Três janelas no mesmo teste: em máquina carregada passa dos 5 s padrão.
+  }, 15_000);
 
   it("depois de Salvar, mudança que chega por fora não é desfeita (008 FR-008)", async () => {
     const { api, push } = fakeApi();

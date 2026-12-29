@@ -39,3 +39,12 @@ A borda ganha `left` e `right`. Nas laterais, o Rust troca a largura e a altura 
 ## Contrato
 
 [contracts/side-edges.md](contracts/side-edges.md).
+
+## Ajustes da revisão de QA
+
+- No empate de distância, fica a borda atual: perto do canto, a Pílula em pé presa à área útil empatava com o topo ou a base, e o `settle` seguinte trocava a borda. Teste: um segundo `settle` não muda nada.
+- Uma lateral encostada em outro monitor não conta como borda: o traço ficaria no caminho do mouse entre os monitores.
+- Nas laterais, a janela tem folga acima e abaixo da forma (`CARD_RESERVE` − altura da forma, de cada lado), para o card mais alto caber preso ao topo ou ao pé da área útil sem a janela mover o canto.
+- O percentual embaixo do anel fica no tamanho do tema (sem medida nova no CSS).
+- Reduzir movimento também desliga o Deslizar das laterais.
+- Testes novos: barra de tarefas na lateral, borda compartilhada, card perto da base, região da direita, aviso de forma no Rust.

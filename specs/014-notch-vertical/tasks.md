@@ -9,5 +9,5 @@
 - [x] T007 [US1] Redimensionar pelo eixo vertical em `src/notch/pointer.ts` e `App.tsx`, com testes (FR-006)
 - [x] T008 [US2] Traço e efeitos na lateral em `themeToCss.ts` e `notch.css`, com testes (FR-007, FR-008)
 - [x] T009 Versão 0.14.0 (FR-012)
-- [ ] T010 Revisão do qa-engineer
+- [x] T010 Revisão do qa-engineer
 - [ ] T011 Validação do Rodrigo no Windows (SC-001 a SC-003)

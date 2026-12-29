@@ -657,14 +657,10 @@ body,
   writing-mode: vertical-rl;
 }
 
-/* O percentual fica embaixo do anel, menor, para caber na largura. */
+/* O percentual fica embaixo do anel, no tamanho do tema (princípio III). */
 .notch-frame--vertical .ring {
   flex-direction: column;
-  gap: calc(var(--notch-gap) / 4);
-}
-
-.notch-frame--vertical .ring__text {
-  font-size: 0.8em;
+  gap: 0;
 }
 
 /* Em pé, as pontas de redimensionar são as de cima e de baixo (FR-006). */
@@ -707,4 +703,11 @@ body,
 
 .notch-frame--zoom.notch-frame--right .notch {
   transform-origin: right center;
+}
+
+/* Reduzir movimento vence o Deslizar das laterais, como no topo (FR-014). */
+@media (prefers-reduced-motion: reduce) {
+  .notch-frame--slide.notch-frame--side.notch-frame--concealed .notch {
+    transform: none;
+  }
 }
