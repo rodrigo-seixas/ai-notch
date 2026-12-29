@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-29
 
-**Status**: Implementada, aguardando a validação do Rodrigo no Windows
+**Status**: Validada pelo Rodrigo no Windows em 29/12/2026
 
 **Entrada**: descrição do usuário: "vamos ter um círculo para a sessão atual e outro para a sessão semanal. Praticamente a mesma coisa que foi implementada no codenotch" (Rodrigo, 29/12/2026, 10:31) e "O certo seria ter uma segunda linha mais fina ao redor dessa central. Esta linha tem que poder ser contínua ou pontilhada" (Rodrigo, 29/12/2026, 16:01). Junto: "Sobre a proposta do desvio do Codex, ok. Pode fazer."
 
