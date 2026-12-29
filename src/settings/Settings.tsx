@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, Settings as SettingsIcon } from "lucide-react";
+import { Preview } from "./Preview";
+import { ShapeIcon } from "./ShapeIcon";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
@@ -40,8 +42,26 @@ type Tab = "general" | "appearance" | "providers" | "about";
 // Textos de contracts/appearance-ipc.md (spec 004).
 const MODES: [VisibilityMode, string][] = [
   ["always", "Sempre visível"],
-  ["hover", "Escondido, aparece ao passar o mouse"],
+  ["hover", "Ao passar o mouse"],
 ];
+
+const WEEK_RINGS: [WeekRing, string][] = [
+  ["solid", "Contínuo"],
+  ["dotted", "Pontilhado"],
+];
+
+/** Limites do slider de tamanho, em % (os mesmos do Rust: 50% a 200%). */
+const MIN_SIZE = 50;
+const MAX_SIZE = 200;
+
+/// Legenda da pré-visualização: forma, anel, efeito e tamanho (spec 015).
+export function previewCaption(view: SettingsView): string {
+  const a = view.appearance;
+  const shape = a.shapes.find((s) => s.id === a.shape)?.name ?? a.shape;
+  const ring = a.weekRing === "dotted" ? "Anel pontilhado" : "Anel contínuo";
+  const effect = EFFECTS.find(([id]) => id === a.effect)?.[1] ?? a.effect;
+  return `${shape} · ${ring} · ${effect} · ${view.scalePercent}%`;
+}
 
 const EFFECTS: [Effect, string][] = [
   ["none", "Nenhum"],
@@ -246,7 +266,9 @@ export function Settings({ api }: { api: SettingsApi }) {
       setActionError(true);
     }
   };
-  const cancel = async () => {
+  // Descartar (spec 015, FR-007): desfaz e a tela continua aberta. Esc e o X
+  // desfazem e fecham, como o Cancelar de antes.
+  const cancel = async (closeAfter = true) => {
     if (closing.current) return;
     closing.current = true;
     setCancelling(true);
@@ -271,7 +293,11 @@ export function Settings({ api }: { api: SettingsApi }) {
       setCancelling(false);
       return;
     }
-    await close();
+    if (closeAfter) await close();
+    else {
+      touched.current.clear();
+      setUndoError(false);
+    }
     closing.current = false;
     setCancelling(false);
   };
@@ -368,7 +394,7 @@ export function Settings({ api }: { api: SettingsApi }) {
       <div className="settings__body">
         {undoError && (
           <p role="alert" className="error">
-            Não foi possível desfazer todas as mudanças. Tente Cancelar de novo ou clique em Salvar para manter
+            Não foi possível desfazer todas as mudanças. Tente Descartar de novo ou clique em Salvar alterações para manter
             como está.
           </p>
         )}
@@ -380,158 +406,209 @@ export function Settings({ api }: { api: SettingsApi }) {
 
         <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" hidden={tab !== "general"}>
           <h2>Geral</h2>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.visible}
-              onChange={(e) => {
-                touch("visible", e.target.checked);
-                run(api.setVisible(e.target.checked));
+          <p className="section-lead">Como o notch aparece e o atalho para chamá-lo.</p>
+          <div className="card">
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.visible}
+                onChange={(e) => {
+                  touch("visible", e.target.checked);
+                  run(api.setVisible(e.target.checked));
+                }}
+              />
+              Mostrar o notch na tela
+            </label>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.autostart}
+                onChange={(e) => {
+                  touch("autostart", e.target.checked);
+                  run(api.setAutostart(e.target.checked));
+                }}
+              />
+              Iniciar com o Windows
+            </label>
+            <ShortcutField
+              view={view}
+              api={api}
+              onView={(next) => {
+                revision.current += 1;
+                show(next);
+                setActionError(false);
               }}
+              onError={() => setActionError(true)}
+              onBlocked={setShortcutBlocked}
+              request={track}
             />
-            Mostrar o notch na tela
-          </label>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.autostart}
-              onChange={(e) => {
-                touch("autostart", e.target.checked);
-                run(api.setAutostart(e.target.checked));
-              }}
-            />
-            Iniciar com o Windows
-          </label>
-          <ShortcutField
-            view={view}
-            api={api}
-            onView={(next) => {
-              revision.current += 1;
-              show(next);
-              setActionError(false);
-            }}
-            onError={() => setActionError(true)}
-            onBlocked={setShortcutBlocked}
-            request={track}
-          />
+          </div>
         </section>
 
         <section role="tabpanel" id="panel-appearance" aria-labelledby="tab-appearance" hidden={tab !== "appearance"}>
           <h2>Aparência</h2>
-          <fieldset className="choices">
-            <legend>Forma:</legend>
-            {view.appearance.shapes.map(({ id, name }) => (
-              <label key={id} className="row">
-                <input
-                  type="radio"
-                  name="notch-shape"
-                  value={id}
-                  checked={view.appearance.shape === id}
-                  onChange={() => run(api.setShape(id))}
-                />
-                {name}
-              </label>
-            ))}
+          <p className="section-lead">Personalize o formato, o comportamento e a animação do AI Notch na sua tela.</p>
+          {view.preview && (
+            <Preview state={view.preview} snapshots={view.providers} caption={previewCaption(shown)} now={now} />
+          )}
+          <fieldset className="card">
+            <legend className="card__title">Forma do notch</legend>
+            <p className="card__lead">Escolha como o indicador se integra à borda do monitor.</p>
+            <div className="shape-grid">
+              {view.appearance.shapes.map(({ id, name }) => (
+                <label key={id} className="shape-card">
+                  <input
+                    type="radio"
+                    name="notch-shape"
+                    value={id}
+                    checked={view.appearance.shape === id}
+                    onChange={() => run(api.setShape(id))}
+                  />
+                  <ShapeIcon shape={id} />
+                  {name}
+                </label>
+              ))}
+            </div>
             <p id="shape-hint" className="warning-text" role="status">
               {view.appearance.shapeHint ? shapeHintText(view.appearance.shape) : ""}
             </p>
           </fieldset>
-          <fieldset className="choices">
-            <legend>Anel da semana:</legend>
-            {(
-              [
-                ["solid", "Contínuo"],
-                ["dotted", "Pontilhado"],
-              ] as const
-            ).map(([id, name]) => (
-              <label key={id} className="row">
-                <input
-                  type="radio"
-                  name="week-ring"
-                  value={id}
-                  checked={view.appearance.weekRing === id}
-                  onChange={() => run(api.setWeekRing(id))}
-                />
-                {name}
-              </label>
-            ))}
-            <p className="muted">Fica em volta do anel da sessão, no Claude e no Codex pago.</p>
-          </fieldset>
-          <fieldset className="choices">
-            <legend>Modo</legend>
-            {MODES.map(([mode, text]) => (
-              <label key={mode} className="row">
-                <input
-                  type="radio"
-                  name="visibility-mode"
-                  value={mode}
-                  checked={view.appearance.mode === mode}
-                  onChange={() => run(api.setVisibilityMode(mode))}
-                />
-                {text}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="choices">
-            <legend>Ao aparecer e sumir:</legend>
-            {EFFECTS.map(([effect, text]) => (
-              <label key={effect} className="row">
-                <input
-                  type="radio"
-                  name="reveal-effect"
-                  value={effect}
-                  checked={view.appearance.effect === effect}
-                  onChange={() => run(api.setEffect(effect))}
-                />
-                {text}
-              </label>
-            ))}
-          </fieldset>
-          <label className="row" htmlFor="rest-opacity">
-            Opacidade em repouso: {opacityDraft ?? view.appearance.restOpacityPercent}%
-          </label>
-          <input
-            id="rest-opacity"
-            type="range"
-            min={30}
-            max={100}
-            step={10}
-            value={opacityDraft ?? view.appearance.restOpacityPercent}
-            aria-valuetext={`${opacityDraft ?? view.appearance.restOpacityPercent}%`}
-            aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
-            onChange={(e) => changeOpacity(Number(e.target.value))}
-          />
-          {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
-          <p id="rest-opacity-warning" className="warning-text" role="status">
-            {view.appearance.lowContrast
-              ? "Com essa opacidade, o consumo pode ficar difícil de ler."
-              : ""}
-          </p>
-          <div className="row" role="group" aria-labelledby="size-label">
-            <span id="size-label" aria-live="polite">Tamanho: {view.scalePercent}%</span>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(-1))}
-              disabled={!view.canShrink}
-              aria-label="Diminuir o notch"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(1))}
-              disabled={!view.canGrow}
-              aria-label="Aumentar o notch"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(0))}
-              disabled={view.isDefaultSize}
-            >
-              Tamanho padrão
-            </button>
+          <div className="card">
+            <div className="setting-row" role="radiogroup" aria-labelledby="week-ring-title">
+              <div className="setting-row__text">
+                <h3 id="week-ring-title" className="card__title">
+                  Anel da semana
+                </h3>
+                <p className="card__lead">Fica em volta do anel da sessão, no Claude e no Codex pago.</p>
+              </div>
+              <div className="segmented">
+                {WEEK_RINGS.map(([id, name]) => (
+                  <label key={id}>
+                    <input
+                      type="radio"
+                      name="week-ring"
+                      value={id}
+                      checked={view.appearance.weekRing === id}
+                      onChange={() => run(api.setWeekRing(id))}
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="setting-row setting-row--divided" role="radiogroup" aria-labelledby="mode-title">
+              <div className="setting-row__text">
+                <h3 id="mode-title" className="card__title">
+                  Modo de exibição
+                </h3>
+                <p className="card__lead">Defina se o notch fica fixo ou escondido até passar o mouse.</p>
+              </div>
+              <div className="segmented">
+                {MODES.map(([mode, text]) => (
+                  <label key={mode}>
+                    <input
+                      type="radio"
+                      name="visibility-mode"
+                      value={mode}
+                      checked={view.appearance.mode === mode}
+                      onChange={() => run(api.setVisibilityMode(mode))}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="card">
+            <fieldset className="plain">
+              <legend className="card__title">Ao aparecer e sumir</legend>
+              <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
+              <div className="chips">
+                {EFFECTS.map(([effect, text]) => (
+                  <label key={effect} className="chip">
+                    <input
+                      type="radio"
+                      name="reveal-effect"
+                      value={effect}
+                      checked={view.appearance.effect === effect}
+                      onChange={() => run(api.setEffect(effect))}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div className="slider-row setting-row--divided">
+              <div className="slider-row__head">
+                <label htmlFor="rest-opacity">Opacidade em repouso</label>
+                <output className="value-chip" htmlFor="rest-opacity">
+                  {opacityDraft ?? view.appearance.restOpacityPercent}%
+                </output>
+              </div>
+              <input
+                id="rest-opacity"
+                type="range"
+                min={30}
+                max={100}
+                step={10}
+                value={opacityDraft ?? view.appearance.restOpacityPercent}
+                aria-valuetext={`${opacityDraft ?? view.appearance.restOpacityPercent}%`}
+                aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
+                onChange={(e) => changeOpacity(Number(e.target.value))}
+              />
+              {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
+              <p id="rest-opacity-warning" className="warning-text" role="status">
+                {view.appearance.lowContrast ? "Com essa opacidade, o consumo pode ficar difícil de ler." : ""}
+              </p>
+            </div>
+            <div className="slider-row setting-row--divided" role="group" aria-labelledby="size-label">
+              <div className="slider-row__head">
+                <label id="size-label" htmlFor="notch-size">
+                  Tamanho
+                </label>
+                <div className="size-buttons">
+                  <button
+                    type="button"
+                    onClick={() => run(api.changeSize(-1))}
+                    disabled={!view.canShrink}
+                    aria-label="Diminuir o notch"
+                  >
+                    −
+                  </button>
+                  <output className="value-chip" htmlFor="notch-size" aria-live="polite">
+                    {view.scalePercent}%
+                  </output>
+                  <button
+                    type="button"
+                    onClick={() => run(api.changeSize(1))}
+                    disabled={!view.canGrow}
+                    aria-label="Aumentar o notch"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => run(api.changeSize(0))}
+                    disabled={view.isDefaultSize}
+                    aria-label="Tamanho padrão"
+                  >
+                    <RotateCcw aria-hidden="true" className="size-buttons__reset" />
+                    Padrão
+                  </button>
+                </div>
+              </div>
+              <input
+                id="notch-size"
+                type="range"
+                min={MIN_SIZE}
+                max={MAX_SIZE}
+                step={10}
+                value={view.scalePercent}
+                aria-valuetext={`${view.scalePercent}%`}
+                onChange={(e) => run(api.setScaleExact(Number(e.target.value) / 100))}
+              />
+            </div>
           </div>
           {view.warnings.length > 0 && (
             <ul className="warnings" role="status" aria-label="Avisos do tema">
@@ -544,70 +621,77 @@ export function Settings({ api }: { api: SettingsApi }) {
 
         <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" tabIndex={0} hidden={tab !== "providers"}>
           <h2>Provedores</h2>
-          {view.providers.length === 0 && (
-            <p className="row" role="status">
-              Claude: sem dados
-            </p>
-          )}
-          <ul className="provider-rows" aria-label="IAs">
-            {view.providers.map((s) => (
-              <ProviderRow key={s.provider} snapshot={s} now={now} />
-            ))}
-          </ul>
+          <p className="section-lead">As IAs que o AI Notch acompanha e o estado de cada uma.</p>
+          <div className="card">
+            {view.providers.length === 0 && (
+              <p className="row" role="status">
+                Claude: sem dados
+              </p>
+            )}
+            <ul className="provider-rows" aria-label="IAs">
+              {view.providers.map((s) => (
+                <ProviderRow key={s.provider} snapshot={s} now={now} />
+              ))}
+            </ul>
+          </div>
         </section>
 
         <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={tab !== "about"}>
           <h2>Sobre</h2>
-          <p className="row">AI Notch v{view.version}</p>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.autoUpdate}
-              aria-describedby="auto-update-help"
-              onChange={(e) => run(api.setAutoUpdate(e.target.checked))}
-            />
-            Procurar atualizações automaticamente
-          </label>
-          <p id="auto-update-help" className="muted">
-            Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases.
-          </p>
-          {view.update ? (
-            <button
-              type="button"
-              onClick={() => run(api.installUpdate())}
-              disabled={!view.update.enabled}
-            >
-              {view.update.label}
-            </button>
-          ) : (
-            <p className="muted">Você está na versão mais recente.</p>
-          )}
-          <p className="row">
-            <button type="button" className="link" onClick={() => api.openPolicyLink("privacy").catch(() => setActionError(true))}>
-              Política de privacidade
-            </button>
-            <button type="button" className="link" onClick={() => api.openPolicyLink("signing").catch(() => setActionError(true))}>
-              Política de assinatura de código
-            </button>
-          </p>
+          <p className="section-lead">Versão, atualizações e políticas.</p>
+          <div className="card">
+            <p className="row">AI Notch v{view.version}</p>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.autoUpdate}
+                aria-describedby="auto-update-help"
+                onChange={(e) => run(api.setAutoUpdate(e.target.checked))}
+              />
+              Procurar atualizações automaticamente
+            </label>
+            <p id="auto-update-help" className="muted">
+              Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases.
+            </p>
+            {view.update ? (
+              <button
+                type="button"
+                onClick={() => run(api.installUpdate())}
+                disabled={!view.update.enabled}
+              >
+                {view.update.label}
+              </button>
+            ) : (
+              <p className="muted">Você está na versão mais recente.</p>
+            )}
+            <p className="row">
+              <button type="button" className="link" onClick={() => api.openPolicyLink("privacy").catch(() => setActionError(true))}>
+                Política de privacidade
+              </button>
+              <button type="button" className="link" onClick={() => api.openPolicyLink("signing").catch(() => setActionError(true))}>
+                Política de assinatura de código
+              </button>
+            </p>
+          </div>
         </section>
       </div>
 
       <footer className="settings__footer">
-        <button type="button" disabled={cancelling} onClick={() => void cancel()}>
-          Cancelar
-        </button>
         {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
-        <span className="settings__saved" role="status">
-          {saved && !dirty ? "Alterações salvas" : ""}
+        <span className={`settings__saved${dirty ? " settings__saved--pending" : ""}`} role="status">
+          {dirty ? "Alterações pendentes" : saved ? "Alterações salvas" : ""}
         </span>
+        <button type="button" className="ghost" disabled={!dirty || cancelling} onClick={() => void cancel(false)}>
+          Descartar
+        </button>
         <button
           type="button"
           className="primary"
           disabled={!dirty || cancelling || shortcutBlocked}
           onClick={() => void save()}
         >
-          Salvar
+          <Check aria-hidden="true" className="settings__save-icon" />
+          Salvar alterações
         </button>
       </footer>
     </main>

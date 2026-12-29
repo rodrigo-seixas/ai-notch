@@ -222,14 +222,12 @@ export function PartsContent({
         if (item.id === null) {
           return (
             <span key="app" className="notch__part" style={place(xs[i])}>
-              {/* No Furo não cabe o nome: o ícone do app leva o nome. */}
+              {/* No Furo não cabe o nome: o ícone do app leva o nome. Nas outras
+                  formas, só o nome (spec 015, FR-003). */}
               {shape === "punch" ? (
                 <img className="notch__icon" src={icon} alt="AI Notch" draggable={false} />
               ) : (
-                <>
-                  <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
-                  <span>AI Notch</span>
-                </>
+                <span className="notch__name">AI Notch</span>
               )}
             </span>
           );
@@ -310,7 +308,6 @@ export function Notch({
   }
   return (
     <main className="notch">
-      <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
       {ids.length === 0 && <span className="notch__name">AI Notch</span>}
       <Rings snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} />
     </main>

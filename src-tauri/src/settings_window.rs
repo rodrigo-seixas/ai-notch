@@ -52,6 +52,8 @@ pub struct SettingsView {
     pub providers: Vec<ProviderSnapshot>,
     /// Seção "Aparência" (spec 004, contracts/appearance-ipc.md).
     pub appearance: AppearanceView,
+    /// Notch da pré-visualização ao vivo (spec 015); `None` sem o notch.
+    pub preview: Option<notch_window::NotchState>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -215,6 +217,7 @@ pub fn build_view(
             enabled: u.enabled,
         }),
         providers: Vec::new(),
+        preview: None,
         appearance: AppearanceView::default(),
     }
 }
@@ -247,6 +250,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = shape_hint(chosen, v.edge);
+        view.preview = Some(rt.preview_state());
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
@@ -282,7 +286,9 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
 }
 
 /// Tamanho fixo da tela (spec 008, FR-001); a janela não redimensiona.
-pub const WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
+pub const WINDOW_SIZE: (f64, f64) = (900.0, 700.0);
+/// Menor tamanho ao redimensionar: o da tela de antes (spec 008).
+pub const MIN_WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
 
 fn create<R: Runtime>(app: &AppHandle<R>) {
     // Dois cliques rápidos podem chegar aqui juntos.
@@ -293,7 +299,10 @@ fn create<R: Runtime>(app: &AppHandle<R>) {
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
             .title("Configurações do AI Notch")
             .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
-            .resizable(false)
+            // Spec 015: maior por causa da pré-visualização; redimensionável
+            // para caber em telas pequenas, com o conteúdo rolando.
+            .min_inner_size(MIN_WINDOW_SIZE.0, MIN_WINDOW_SIZE.1)
+            .resizable(true)
             .maximizable(false)
             .minimizable(false)
             .center()
@@ -626,7 +635,8 @@ mod tests {
         assert_eq!(exact_scale(9.0), MAX_SCALE);
         assert_eq!(exact_scale(0.1), MIN_SCALE);
         assert_eq!(exact_scale(f64::NAN), 1.0);
-        assert_eq!(WINDOW_SIZE, (720.0, 520.0));
+        assert_eq!(WINDOW_SIZE, (900.0, 700.0));
+        assert_eq!(MIN_WINDOW_SIZE, (720.0, 520.0));
         assert_eq!(
             policy_url("privacy"),
             Some("https://github.com/rodrigo-seixas/ai-notch/blob/main/PRIVACY.md")

@@ -76,6 +76,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       warnings: [],
       update: null,
       providers: [],
+      preview: null,
       appearance: {
         mode: "always",
         edge: "free",

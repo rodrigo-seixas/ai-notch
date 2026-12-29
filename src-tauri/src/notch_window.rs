@@ -159,6 +159,22 @@ impl NotchRuntime {
         }
     }
 
+    /// Notch da pré-visualização das Configurações (spec 015): o estado de
+    /// agora, sempre no topo, visível e sem o card, com a forma escolhida.
+    pub fn preview_state(&self) -> NotchState {
+        let mut state = self.state();
+        let layout = self.layout_at(self.scale(), Edge::Top);
+        state.window_size = layout.window_size;
+        state.pill = layout.pill;
+        state.margin = layout.margin;
+        state.shape = layout.shape;
+        state.card = None;
+        state.visibility.edge = Edge::Top;
+        state.visibility.mode = Mode::Always;
+        state.revealed = true;
+        state
+    }
+
     /// Troca as preferências e salva. Uma falha ao salvar não impede o app de
     /// seguir; a escolha só não é lembrada na próxima abertura.
     /// Muda a parte de visibilidade das preferências, salva e devolve o
@@ -1267,6 +1283,24 @@ mod tests {
             revealed: false,
             rows: 1,
         }
+    }
+
+    #[test]
+    fn preview_is_always_at_the_top_visible_and_with_the_chosen_shape() {
+        // Spec 015: a pré-visualização não segue a lateral nem o modo escondido.
+        let mut prefs = Preferences::default();
+        prefs.visibility.edge = Edge::Right;
+        prefs.visibility.mode = Mode::Hover;
+        prefs.shape = Some(Shape::Liquid);
+        let rt = runtime_with(prefs, 1.0);
+        assert_eq!(rt.state().shape, Shape::Pill);
+        let p = rt.preview_state();
+        assert_eq!(p.visibility.edge, Edge::Top);
+        assert_eq!(p.visibility.mode, Mode::Always);
+        assert!(p.revealed);
+        assert_eq!(p.shape, Shape::Liquid);
+        assert_eq!(p.card, None);
+        assert_eq!(p.pill, rt.layout_at(rt.scale(), Edge::Top).pill);
     }
 
     #[test]

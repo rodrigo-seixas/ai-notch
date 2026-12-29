@@ -60,12 +60,12 @@ describe("IAs no notch", () => {
 });
 
 describe("Notch", () => {
-  it("mostra o ícone e o nome AI Notch", () => {
+  it("sem IA, mostra só o nome AI Notch, sem o ícone (spec 015, FR-003)", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const container = document.createElement("div");
     act(() => createRoot(container).render(<Notch />));
     expect(container.textContent).toBe("AI Notch");
-    expect(container.querySelector("img.notch__icon")).not.toBeNull();
+    expect(container.querySelector("img.notch__icon")).toBeNull();
   });
 });
 
