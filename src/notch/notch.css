@@ -457,6 +457,14 @@ body,
   stroke: var(--ring-critical);
 }
 
+/* Com o anel da semana, o desenho cresce para fora: o anel da sessão e o
+   ícone continuam do mesmo tamanho (0.13.1). No Furo, o círculo é fixo e o
+   desenho inteiro cabe nele. */
+.ring--outer:not(.ring--inside) .ring__svg {
+  width: calc(var(--ring-size) * 46 / 36);
+  height: calc(var(--ring-size) * 46 / 36);
+}
+
 /* Com os dois anéis, a espessura tem teto pelo tamanho do anel: com um
    ringWidth alto no tema, os anéis não se fundem nem cobrem o ícone. */
 .ring--outer .ring__track,

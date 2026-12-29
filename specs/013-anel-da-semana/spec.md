@@ -21,6 +21,12 @@ O anel de cada IA mostra uma janela só. No Claude é a sessão de 5 h, e o cons
 - P: Quais IAs ganham o anel de fora? → R (proposta do Claude): só as que têm sessão e semana. Hoje são o Claude e o Codex pago. O Grok e o Codex Free têm uma janela só e ficam com um anel.
 - P: O Codex sem login some do notch? → R: Sim. O Rodrigo aprovou corrigir o desvio da spec 011: o Codex que nunca entrou mostra o "!" e some depois do tempo do tema, como as outras IAs.
 
+### Ajustes da validação (Rodrigo, 29/12/2026, 16:56) → versão 0.13.1
+
+- O ícone do provedor tem sempre a mesma proporção, com ou sem o anel da semana. O anel da semana fica por fora e o desenho cresce, em vez de o anel da sessão encolher.
+- O ícone passa de cerca de 11–12 px para 13 px (tema padrão em 100%), crescendo com o tamanho do notch.
+- A espessura do anel no tema padrão passa de 3,6 px para 3 px.
+
 ## Cenários de Usuário e Testes *(obrigatório)*
 
 ### História 1 - Ver a sessão e a semana no mesmo anel (P1)

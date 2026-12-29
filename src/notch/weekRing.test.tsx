@@ -5,7 +5,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { Notch } from "./Notch";
-import { R_INNER, R_OUTER, Ring } from "./Ring";
+import { LOGO, OUTER_PAD, R_OUTER, Ring } from "./Ring";
 import { codexSnapshot, grokSnapshot, okSnapshot } from "./fixtures";
 import type { ProviderSnapshot } from "./provider";
 
@@ -36,11 +36,15 @@ describe("anel duplo", () => {
     const el = render(
       <Ring percent={1} warningAt={70} criticalAt={90} dimmed={false} label="Sessão atual (5 h)" outer={week(10)} />,
     );
-    expect(el.querySelector(".ring__track")!.getAttribute("r")).toBe(String(R_INNER));
+    // O anel da sessão não muda: a semana fica por fora, e o desenho ganha margem.
+    const single = render(<Ring percent={1} warningAt={70} criticalAt={90} dimmed={false} label="Sessão" />);
+    expect(el.querySelector(".ring__track")!.getAttribute("r")).toBe(single.querySelector(".ring__track")!.getAttribute("r"));
+    expect(el.querySelector(".ring__svg")!.getAttribute("viewBox")).toBe(`${-OUTER_PAD} ${-OUTER_PAD} ${36 + 2 * OUTER_PAD} ${36 + 2 * OUTER_PAD}`);
+    expect(R_OUTER + 1).toBeLessThanOrEqual(18 + OUTER_PAD);
     // Trilho e arco de fora começam no topo (pontilhado alinhado).
     const track = el.querySelector(".ring__outer-track")!.getAttribute("d")!;
     expect(track.startsWith(`M 18.000 ${(18 - R_OUTER).toFixed(3)}`)).toBe(true);
-    expect(R_OUTER).toBeGreaterThan(R_INNER);
+    expect(R_OUTER).toBeGreaterThan(Number(el.querySelector(".ring__track")!.getAttribute("r")) + 3);
     expect(fraction(el.querySelector(".ring__value")!.getAttribute("d")!)).toBeCloseTo(0.01, 3);
     expect(fraction(el.querySelector(".ring__outer-value")!.getAttribute("d")!)).toBeCloseTo(0.1, 3);
     // O texto ao lado continua sendo a sessão; os dois vão para o leitor de tela.
@@ -74,9 +78,7 @@ describe("anel duplo", () => {
   it("sem semana, o anel fica como antes (Grok e Codex Free)", () => {
     const el = render(<Notch snapshots={[grokSnapshot, codexSnapshot]} />);
     expect(el.querySelector('[data-ring="week"]')).toBeNull();
-    for (const track of el.querySelectorAll(".ring__track")) {
-      expect(Number(track.getAttribute("r"))).toBeGreaterThan(R_OUTER - 1);
-    }
+    for (const svg of el.querySelectorAll(".ring__svg")) expect(svg.getAttribute("viewBox")).toBe("0 0 36 36");
   });
 
   it("no notch, o Claude ganha o anel da semana", () => {
@@ -91,16 +93,29 @@ describe("anel duplo", () => {
     const css = readFileSync(join(__dirname, "notch.css"), "utf8");
     expect(css).toMatch(/\.notch-frame--week-dotted \.ring__outer-value[\s\S]*?stroke-dasharray: 0 calc\(min\(var\(--ring-width\)/);
     expect(css).toMatch(/\.ring__outer-value \{[\s\S]*?stroke-width: calc\(var\(--ring-width\) \* 0\.5\)/);
+    // O desenho com a semana cresce para fora, fora do Furo.
+    expect(css).toMatch(/\.ring--outer:not\(\.ring--inside\) \.ring__svg \{[\s\S]*?calc\(var\(--ring-size\) \* 46 \/ 36\)/);
     // Teto de espessura com os dois anéis (ringWidth alto no tema).
     expect(css).toMatch(/\.ring--outer \.ring__value \{[\s\S]*?min\(var\(--ring-width\), calc\(var\(--ring-size\) \* 0\.14\)\)/);
   });
 
-  it("no Furo, o texto dentro encolhe com a sessão e o aviso de dado antigo vale para a semana", () => {
+  it("o ícone tem o mesmo tamanho com e sem o anel da semana (0.13.1)", () => {
+    const logo = (outer: ReturnType<typeof week> | null) =>
+      render(
+        <Ring percent={5} warningAt={70} criticalAt={90} dimmed={false} label="S" provider="claude" outer={outer} />,
+      ).querySelector(".provider-logo")!;
+    for (const attr of ["width", "x"]) expect(logo(week(10)).getAttribute(attr)).toBe(logo(null).getAttribute(attr));
+    expect(logo(null).getAttribute("width")).toBe(String(LOGO));
+  });
+
+  it("no Furo, o texto dentro não muda e o aviso de dado antigo vale para a semana", () => {
     const el = render(
       <Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside outer={week(99)} />,
     );
-    const size = Number(el.querySelector(".ring__inside")!.getAttribute("font-size"));
-    expect(size).toBeLessThan(9);
+    const plain = render(<Ring percent={100} warningAt={70} criticalAt={90} dimmed label="Sessão" inside />);
+    expect(el.querySelector(".ring__inside")!.getAttribute("font-size")).toBe(
+      plain.querySelector(".ring__inside")!.getAttribute("font-size"),
+    );
     expect(el.querySelector("[role=img]")!.getAttribute("aria-label")).toBe(
       "Sessão: 100% usado (dado antigo); Semana: 99% usado (dado antigo)",
     );

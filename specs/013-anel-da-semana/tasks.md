@@ -9,3 +9,10 @@
 - [x] T007 Versão 0.13.0 (FR-008)
 - [x] T009 Ajustes da revisão de QA: texto do Furo encolhe com a sessão, teto de espessura com os dois anéis, trilho de fora começando no topo (pontilhado alinhado), teste do "sem conta" sumindo e do "dado antigo" na semana
 - [x] T008 Validação do Rodrigo no Windows (SC-001, SC-002)
+
+## Ajustes 0.13.1 (validação do Rodrigo)
+
+- [x] T010 Anel da semana por fora do anel da sessão, sem mudar a sessão nem o ícone (viewBox com margem e desenho maior em `src/notch/Ring.tsx` e `notch.css`); testes em `src/notch/weekRing.test.tsx`
+- [x] T011 Ícone do provedor com metade da caixa do anel (13 px no padrão em 100%) em `src/notch/Ring.tsx`
+- [x] T012 `ringWidth` 3 no tema padrão (`src-tauri/src/themes/padrao.json`)
+- [ ] T013 Validação do Rodrigo no Windows
