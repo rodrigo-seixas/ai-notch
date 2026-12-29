@@ -226,7 +226,7 @@ pub struct Usage {
     pub ring_width: f64,
     pub card: Card,
     /// Segundos que uma IA sem login fica no notch como "!" antes de sumir
-    /// (spec 011, FR-009 e FR-012); ausente vale 180.
+    /// (spec 011, FR-009 e FR-012); ausente vale o padrão dos provedores.
     #[serde(
         default,
         rename = "disconnectedHideSeconds",
@@ -238,7 +238,10 @@ pub struct Usage {
 impl Usage {
     /// Tempo do "!" da IA sem login, em ms (spec 011).
     pub fn disconnected_hide_ms(&self) -> i64 {
-        (self.disconnected_hide_seconds.unwrap_or(180.0) * 1000.0).round() as i64
+        self.disconnected_hide_seconds
+            .map_or(crate::provider::DEFAULT_HIDE_AFTER_MS, |s| {
+                (s * 1000.0).round() as i64
+            })
     }
 }
 

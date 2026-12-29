@@ -392,10 +392,18 @@ describe("IA sem login (spec 011)", () => {
     expect(notchProviders([ok, off("codex", true)])).toEqual(["claude"]);
   });
 
-  it("escondida pelo Rust: sai do notch e não conta para a forma; nenhuma, \"AI Notch\"", async () => {
+  it.each(["pill", "card", "drop", "punch", "split", "liquid"] as const)("%s: escondidas pelo Rust saem do notch; nenhuma, \"AI Notch\"", async (shape) => {
     expect(notchProviders([off("claude", true), off("codex", true)])).toEqual([]);
-    const { el, r } = await render(<Notch shape="pill" snapshots={[off("claude", true), off("codex", true)]} />);
-    expect(el.textContent).toContain("AI Notch");
+    const { el, r } = await render(
+      <Notch
+        shape={shape}
+        snapshots={[off("claude", true), off("codex", true)]}
+        parts={{ width: 60, gap: 12, scale: 1 }}
+        drop={{ width: 96, height: 40, shoulder: 10, edge: "top" }}
+      />,
+    );
+    const name = el.textContent!.includes("AI Notch") || el.querySelector('img[alt="AI Notch"]') !== null;
+    expect(name).toBe(true);
     expect(el.querySelector(".notch__alert")).toBeNull();
     r.unmount();
   });

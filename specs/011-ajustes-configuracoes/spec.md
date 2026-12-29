@@ -113,13 +113,14 @@ Uma IA sem login aparece no notch só como um "!" vermelho por 3 minutos e depoi
 ## Critérios de Sucesso *(obrigatório)*
 
 - **SC-001**: Salvar nunca fecha a tela (teste).
-- **SC-002**: Nenhum atalho em uso por outro app pode ser salvo (teste).
+- **SC-002**: Nenhum atalho que o Windows recuse por estar em uso pode ser salvo (teste). Limite: o Windows só recusa atalhos globais de outros apps; um atalho interno de um app (por exemplo, do navegador) não é detectado.
 - **SC-003**: Uma IA sem login some do notch entre 3 min e 3 min 30 s depois de aparecer (teste com relógio simulado e validação do Rodrigo).
 
 ## Premissas
 
 - "Sem login" é o estado `notConnected` de hoje; "login vencido" é o `needsAuth`. "Não instalado" e "sem medição" não mudam.
-- Os comandos do Rust para o atalho continuam os mesmos; só a tela muda.
+- Os comandos do Rust para o atalho continuam os mesmos; só a tela muda. Pausar e religar o atalho (usados na gravação por teclado) ficam sem uso e saem na spec do novo atalho (P03).
+- Uma IA que nunca conseguiu ler (falha sem leitura anterior) aparece nos Provedores como "Sem dados", não como conectada (princípio III).
 
 ## Fora de Escopo
 

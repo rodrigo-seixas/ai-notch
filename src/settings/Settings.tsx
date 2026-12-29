@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleCheck, CircleX, Clock, Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
 import type { SettingsView } from "./types";
@@ -52,10 +52,13 @@ const EFFECTS: [Effect, string][] = [
 ];
 
 /// Estado da IA nos Provedores (spec 011, research.md R3).
-export function connection(s: ProviderSnapshot): "connected" | "disconnected" | "checking" {
+export function connection(s: ProviderSnapshot): "connected" | "disconnected" | "checking" | "noData" {
   if (isStarting(s)) return "checking";
   if (s.status === "needsAuth") return "disconnected";
   if (s.status === "none" && s.noneReason !== "nothingMeasured") return "disconnected";
+  // Nunca leu nada (falha de rede, resposta estranha): não diz que está
+  // conectado sem saber (princípio III).
+  if (s.status === "error") return "noData";
   return "connected";
 }
 
@@ -63,6 +66,7 @@ const CONNECTION = {
   connected: { Icon: CircleCheck, label: "Conectado" },
   disconnected: { Icon: CircleX, label: "Não conectado" },
   checking: { Icon: Clock, label: "Verificando" },
+  noData: { Icon: CircleHelp, label: "Sem dados" },
 } as const;
 
 /// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena e
@@ -72,7 +76,8 @@ function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: numbe
   const state = connection(snapshot);
   const { Icon, label } = CONNECTION[state];
   // A linha de estado da spec 003, sem o nome (que já está ao lado).
-  const detail = settingsLine(snapshot, now).replace(`${name}: `, "");
+  // O "conectado" já está no ícone à direita: fica só a leitura.
+  const detail = settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "");
   return (
     <li className="provider-row" data-provider={snapshot.provider}>
       <ProviderLogo provider={snapshot.provider} className="provider-row__logo" />
@@ -263,7 +268,7 @@ export function Settings({ api }: { api: SettingsApi }) {
   const cancelRef = useRef(cancel);
   cancelRef.current = cancel;
   useEffect(() => api.onCloseRequested(() => void cancelRef.current()), [api]);
-  // Esc faz o mesmo que Cancelar, fora da gravação do atalho (que usa o Esc).
+  // Esc faz o mesmo que Cancelar (uma lista aberta consome o próprio Esc).
   useEffect(() => {
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -397,6 +402,7 @@ export function Settings({ api }: { api: SettingsApi }) {
             }}
             onError={() => setActionError(true)}
             onBlocked={setShortcutBlocked}
+            request={track}
           />
         </section>
 

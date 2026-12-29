@@ -1,7 +1,7 @@
 // Atalho de teclado nas Configurações (spec 004b, história 2). Desde a spec
 // 011 (research.md R2), o atalho é montado por campos de seleção, sem gravar
 // teclas: caixas para os modificadores, a lista de teclas e a prévia.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
 
 export interface ShortcutApi {
@@ -123,12 +123,15 @@ export function draftBlocked(d: Draft, shortcut: string | null): boolean {
 export function ShortcutField({
   view,
   api,
+  request,
   onView,
   onError,
   onBlocked,
 }: {
   view: SettingsView;
   api: ShortcutApi;
+  /** Registra o pedido para o Cancelar e o Salvar esperarem (spec 008, FR-006). */
+  request: <T>(p: Promise<T>) => Promise<T>;
   onView: (next: SettingsView) => void;
   onError: () => void;
   /** Escolha que não está valendo (em uso, fora das regras): o Salvar fica desabilitado. */
@@ -136,21 +139,59 @@ export function ShortcutField({
 }) {
   const { shortcut, shortcutError } = view.appearance;
   const [draft, setDraft] = useState<Draft>(() => draftFrom(shortcut));
-  // O atalho mudou de fato (aceito, removido ou desfeito pelo Cancelar): os
-  // campos voltam a mostrar o que está valendo.
-  useEffect(() => setDraft(draftFrom(shortcut)), [shortcut]);
-  const blocked = draftBlocked(draft, shortcut);
+  // Pedidos ao Rust: só a resposta do último vale (mudanças rápidas nas caixas).
+  const seq = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  // Último texto que o Rust recusou: o aviso de "em uso" é só para ele.
+  const [refused, setRefused] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const shortcutRef = useRef(shortcut);
+  shortcutRef.current = shortcut;
+  // O atalho mudou por fora (o Cancelar desfazendo, outra janela): os campos
+  // voltam a mostrar o que está valendo, se não há pedido nosso a caminho.
+  useEffect(() => {
+    if (!busyRef.current) setDraft(draftFrom(shortcut));
+  }, [shortcut]);
+  const blocked = busy || draftBlocked(draft, shortcut);
   useEffect(() => onBlocked(blocked), [blocked, onBlocked]);
+
+  const send = (asked: string | null, call: Promise<SettingsView>) => {
+    const id = ++seq.current;
+    busyRef.current = true;
+    setBusy(true);
+    setFailed(false);
+    request(call).then(
+      (next) => {
+        if (id !== seq.current) return;
+        busyRef.current = false;
+        setBusy(false);
+        setRefused(next.appearance.shortcutError === "refused" ? asked : null);
+        onView(next);
+      },
+      () => {
+        if (id !== seq.current) return;
+        busyRef.current = false;
+        setBusy(false);
+        // Não deu para aplicar: os campos voltam ao que está valendo.
+        setDraft(draftFrom(shortcutRef.current));
+        setFailed(true);
+        onError();
+      },
+    );
+  };
 
   const choose = (next: Draft) => {
     setDraft(next);
+    setFailed(false);
     const got = draftText(next);
     if (got === null) {
-      if (shortcut !== null) api.clearShortcut().then(onView, onError);
+      if (shortcut !== null || busyRef.current) send(null, api.clearShortcut());
       return;
     }
-    if (got.kind !== "ok" || got.text === shortcut) return;
-    api.setShortcut(got.text).then(onView, onError);
+    if (got.kind !== "ok") return;
+    if (got.text === shortcut && !busyRef.current) return;
+    send(got.text, api.setShortcut(got.text));
   };
 
   const got = draftText(draft);
@@ -158,15 +199,19 @@ export function ShortcutField({
   const pending = got?.kind === "ok" && got.text !== shortcut;
   const status =
     local ??
-    (shortcutError === "in_use" && !pending
-      ? "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação."
-      : shortcutError === "refused" && pending
-        ? shortcut
-          ? `Essa combinação está em uso por outro app. O atalho ${formatShortcut(shortcut)} continua valendo.`
-          : "Essa combinação está em uso por outro app. Escolha outra."
-        : shortcutError === "invalid" && pending
-          ? "Combinação não aceita."
-          : "");
+    (failed
+      ? "Não foi possível aplicar o atalho. Tente de novo."
+      : busy
+        ? ""
+        : shortcutError === "in_use" && !pending
+          ? "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação."
+          : pending && got.kind === "ok" && refused === got.text
+            ? shortcut
+              ? `Essa combinação está em uso por outro app. O atalho ${formatShortcut(shortcut)} continua valendo.`
+              : "Essa combinação está em uso por outro app. Escolha outra."
+            : pending && shortcutError === "invalid"
+              ? "Combinação não aceita."
+              : "");
   const preview = got?.kind === "ok" ? formatShortcut(got.text) : "nenhum";
 
   return (
@@ -198,7 +243,7 @@ export function ShortcutField({
       </div>
       <p className="row shortcut__preview" id="shortcut-current">
         Atalho: <kbd>{preview}</kbd>
-        {blocked && !local && !status ? " (verificando...)" : ""}
+        {busy ? " (verificando...)" : ""}
       </p>
       {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
       <p id="shortcut-warning" className="warning-text" role="status">

@@ -299,7 +299,8 @@ body {
   color: #b91c1c;
 }
 
-.provider-row__state--checking {
+.provider-row__state--checking,
+.provider-row__state--noData {
   color: #737373;
 }
 
@@ -312,7 +313,8 @@ body {
     color: #f87171;
   }
 
-  .provider-row__state--checking {
+  .provider-row__state--checking,
+  .provider-row__state--noData {
     color: #a3a3a3;
   }
 }
