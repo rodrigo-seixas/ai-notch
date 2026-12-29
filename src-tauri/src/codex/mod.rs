@@ -82,7 +82,7 @@ mod tests {
             ("limites-free.jsonl", |o| matches!(o, Outcome::Read(_))),
             ("sem-janelas.jsonl", |o| *o == Outcome::NothingMeasured),
             ("acima-de-100.jsonl", |o| matches!(o, Outcome::Read(_))),
-            ("nao-logado.jsonl", |o| *o == Outcome::AuthFailed),
+            ("nao-logado.jsonl", |o| *o == Outcome::SignedOut),
             ("login-vencido.jsonl", |o| *o == Outcome::AuthFailed),
             ("erro-429.jsonl", |o| *o == Outcome::RateLimited(None)),
             ("erro-rede.jsonl", |o| *o == Outcome::Failed),

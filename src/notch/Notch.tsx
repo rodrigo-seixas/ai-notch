@@ -89,6 +89,7 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
           expired={snapshot.ring.expired}
           provider={snapshot.provider}
           inside={inside}
+          outer={snapshot.outerRing ?? null}
         />
       </>
     );

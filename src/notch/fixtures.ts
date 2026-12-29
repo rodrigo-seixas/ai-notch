@@ -38,6 +38,7 @@ export const defaultState: NotchState = {
   margin: 10,
   shape: "pill",
   rows: 1,
+  weekRing: "solid",
   card: null,
   visibility: {
     mode: "always",

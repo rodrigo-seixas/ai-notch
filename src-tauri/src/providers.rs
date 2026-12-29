@@ -100,6 +100,7 @@ impl ProviderRuntime {
                 status: ProviderStatus::None,
                 none_reason: None,
                 ring: None,
+                outer_ring: None,
                 windows: Vec::new(),
                 plan: None,
                 fetched_at: None,

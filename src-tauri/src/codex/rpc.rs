@@ -261,7 +261,7 @@ pub(crate) mod tests {
         );
         assert_eq!(
             read_limits(&launch, "1.0.0", LONG).await,
-            RpcOutcome::Rejected(Outcome::AuthFailed)
+            RpcOutcome::Rejected(Outcome::SignedOut)
         );
         let text = std::fs::read_to_string(&log).unwrap();
         assert_eq!(text.matches("account/read\"").count(), 1);

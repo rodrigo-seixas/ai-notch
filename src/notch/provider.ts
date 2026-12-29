@@ -23,6 +23,9 @@ export interface ProviderSnapshot {
   /** `none` com motivo nulo: ainda não houve a primeira tentativa. */
   noneReason: "notConnected" | "nothingMeasured" | "notInstalled" | null;
   ring: { label: string; percent: number; expired: boolean } | null;
+  /** Anel de fora, mais fino: a semana em volta da sessão (spec 013).
+   * Ausente vale `null` (retratos de testes e de versões antigas). */
+  outerRing?: { label: string; percent: number; expired: boolean } | null;
   windows: UsageWindow[];
   plan: string | null;
   fetchedAt: number | null;

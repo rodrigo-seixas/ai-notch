@@ -1,7 +1,7 @@
 // Espelho de `SettingsView` em src-tauri/src/settings_window.rs
 // (specs/002-notch-base/contracts/settings.md).
 import type { ProviderSnapshot } from "../notch/provider";
-import type { Edge, Effect, Shape, VisibilityMode } from "../notch/types";
+import type { Edge, Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
 
 export interface UpdateView {
   label: string;
@@ -43,6 +43,8 @@ export interface SettingsView {
     shapes: { id: Shape; name: string }[];
     /** Gota escolhida com o notch solto: mostrar o aviso. */
     shapeHint: boolean;
+    /** Traço do anel da semana (spec 013). */
+    weekRing: WeekRing;
   };
 }
 

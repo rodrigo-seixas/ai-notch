@@ -126,8 +126,10 @@ pub fn has_account(result: &Value) -> Option<bool> {
 /// importa: a mensagem medida sem login ("...authentication required to read
 /// rate limits") contém "rate limits", por isso esse trecho sozinho não conta.
 pub fn classify_error(message: &str, has_account: Option<bool>) -> Outcome {
+    // Sem conta: nunca entrou. Vira o "!" que some depois do tempo do tema,
+    // como diz a spec 011 (corrigido na spec 013).
     if has_account == Some(false) {
-        return Outcome::AuthFailed;
+        return Outcome::SignedOut;
     }
     let m = message.to_lowercase();
     let auth = [
@@ -244,7 +246,7 @@ mod tests {
     #[test]
     fn measured_no_login_message_is_auth_never_rate_limit() {
         let msg = "codex account authentication required to read rate limits";
-        assert_eq!(classify_error(msg, Some(false)), Outcome::AuthFailed);
+        assert_eq!(classify_error(msg, Some(false)), Outcome::SignedOut);
         assert_eq!(classify_error(msg, None), Outcome::AuthFailed);
         assert_eq!(classify_error(msg, Some(true)), Outcome::AuthFailed);
     }

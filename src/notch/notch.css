@@ -433,10 +433,42 @@ body,
   stroke: var(--ring-critical);
 }
 
+/* Anel da semana (spec 013): mais fino, em volta da sessão. */
+.ring__outer-track,
+.ring__outer-value {
+  fill: none;
+  stroke-width: calc(var(--ring-width) * 0.5);
+  vector-effect: non-scaling-stroke;
+}
+
+.ring__outer-track {
+  stroke: var(--ring-track);
+}
+
+.ring__outer--normal .ring__outer-value {
+  stroke: var(--ring-normal);
+}
+
+.ring__outer--warning .ring__outer-value {
+  stroke: var(--ring-warning);
+}
+
+.ring__outer--critical .ring__outer-value {
+  stroke: var(--ring-critical);
+}
+
+/* Pontilhado, escolhido em Aparência: pontos redondos do tamanho do traço. */
+.notch-frame--week-dotted .ring__outer-track,
+.notch-frame--week-dotted .ring__outer-value {
+  stroke-linecap: round;
+  stroke-dasharray: 0 calc(var(--ring-width) * 1.1);
+}
+
 /* Dado antigo: esmaece só o traço; o percentual em texto continua com o
    contraste do tema (princípios III e V). */
 .ring--dimmed .ring__track,
-.ring--dimmed .ring__value {
+.ring--dimmed .ring__value,
+.ring--dimmed .ring__outer {
   opacity: var(--ring-stale-opacity);
 }
 

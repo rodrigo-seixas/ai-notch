@@ -46,6 +46,7 @@ pub fn run() {
             settings_window::set_effect,
             settings_window::set_rest_opacity,
             settings_window::set_shape,
+            settings_window::set_week_ring,
             settings_window::set_auto_update,
             settings_window::set_scale_exact,
             settings_window::open_policy_link,

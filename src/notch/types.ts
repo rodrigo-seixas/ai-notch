@@ -68,6 +68,8 @@ export interface CardRect {
   side: "below" | "above";
 }
 
+export type WeekRing = "solid" | "dotted";
+
 export interface NotchState {
   theme: Theme;
   scale: number;
@@ -77,6 +79,8 @@ export interface NotchState {
   /** Forma efetiva e IAs no notch, de 1 a 4 (spec 006, data-model.md). */
   shape: Shape;
   rows: number;
+  /** Traço do anel da semana (spec 013). */
+  weekRing: WeekRing;
   card: CardRect | null;
   visibility: VisibilityState;
   /** Região aberta (notch inteiro); sempre `true` fora do modo escondido. */
