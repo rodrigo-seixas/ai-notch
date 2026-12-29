@@ -28,6 +28,9 @@ export interface ProviderSnapshot {
   fetchedAt: number | null;
   retryAt: number | null;
   nextAttemptAt: number | null;
+  /** IA sem login há mais que o tempo do tema: fora do notch (spec 011).
+   * Ausente vale `false` (retratos de testes e de versões antigas). */
+  hidden?: boolean;
 }
 
 export const PROVIDER_CHANGED = "provider://changed";

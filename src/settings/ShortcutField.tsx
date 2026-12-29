@@ -1,13 +1,12 @@
-// Gravação do atalho de teclado nas Configurações (spec 004b, história 2;
-// research.md R4; FR-006 a FR-010a).
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+// Atalho de teclado nas Configurações (spec 004b, história 2). Desde a spec
+// 011 (research.md R2), o atalho é montado por campos de seleção, sem gravar
+// teclas: caixas para os modificadores, a lista de teclas e a prévia.
+import { useEffect, useRef, useState } from "react";
 import type { SettingsView } from "./types";
 
 export interface ShortcutApi {
   setShortcut(shortcut: string): Promise<SettingsView>;
   clearShortcut(): Promise<SettingsView>;
-  pauseShortcut(): Promise<void>;
-  resumeShortcut(): Promise<SettingsView>;
 }
 
 /** Teclas que o AltGr usa no ABNT2: Ctrl+Alt com elas é recusado. */
@@ -59,122 +58,197 @@ export function capture(e: {
 export const formatShortcut = (text: string) => text.split("+").join(" + ");
 
 const LOCAL_MESSAGES: Record<Exclude<Captured["kind"], "ok" | "modifier">, string> = {
-  "no-modifier": "Use Ctrl, Alt, Shift ou Win junto com a tecla.",
+  "no-modifier": "Marque Ctrl, Alt, Shift ou Win junto com a tecla.",
   altgr: "Essa combinação é a do AltGr no teclado ABNT2. Escolha outra.",
   key: "Use uma letra, um número ou uma tecla de F1 a F24 (menos F12).",
 };
 
+/** Teclas da lista, na ordem: as mesmas aceitas desde a spec 004b. */
+export const SHORTCUT_KEYS: string[] = [
+  ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+  ..."0123456789",
+  ...Array.from({ length: 24 }, (_, i) => `F${i + 1}`).filter((k) => k !== "F12"),
+];
+
+type Mod = "ctrl" | "alt" | "shift" | "win";
+const MODS: [Mod, string][] = [
+  ["ctrl", "Ctrl"],
+  ["alt", "Alt"],
+  ["shift", "Shift"],
+  ["win", "Win"],
+];
+
+export interface Draft {
+  mods: Record<Mod, boolean>;
+  /** Tecla escolhida; vazio é "Nenhuma" (sem atalho). */
+  key: string;
+}
+
+/** Campos a partir do texto canônico ("Ctrl+Alt+N"). */
+export function draftFrom(shortcut: string | null): Draft {
+  const parts = shortcut ? shortcut.split("+") : [];
+  return {
+    mods: {
+      ctrl: parts.includes("Ctrl"),
+      alt: parts.includes("Alt"),
+      shift: parts.includes("Shift"),
+      win: parts.includes("Win"),
+    },
+    key: parts.length > 0 ? parts[parts.length - 1] : "",
+  };
+}
+
+/** Código físico da tecla, para reaproveitar as regras de `capture`. */
+const codeOf = (key: string) => (/^[A-Z]$/.test(key) ? `Key${key}` : /^[0-9]$/.test(key) ? `Digit${key}` : key);
+
+/** Texto canônico dos campos, ou o motivo de não valer (FR-005). */
+export function draftText(d: Draft): Captured | null {
+  if (d.key === "") return null;
+  return capture({
+    code: codeOf(d.key),
+    ctrlKey: d.mods.ctrl,
+    altKey: d.mods.alt,
+    shiftKey: d.mods.shift,
+    metaKey: d.mods.win,
+  });
+}
+
+/** A escolha da tela ainda não é o atalho que está valendo? */
+export function draftBlocked(d: Draft, shortcut: string | null): boolean {
+  const got = draftText(d);
+  if (got === null) return shortcut !== null;
+  return got.kind !== "ok" || got.text !== shortcut;
+}
+
 export function ShortcutField({
   view,
   api,
+  request,
   onView,
   onError,
+  onBlocked,
 }: {
   view: SettingsView;
   api: ShortcutApi;
+  /** Registra o pedido para o Cancelar e o Salvar esperarem (spec 008, FR-006). */
+  request: <T>(p: Promise<T>) => Promise<T>;
   onView: (next: SettingsView) => void;
   onError: () => void;
+  /** Escolha que não está valendo (em uso, fora das regras): o Salvar fica desabilitado. */
+  onBlocked: (blocked: boolean) => void;
 }) {
-  const [recording, setRecording] = useState(false);
-  const [local, setLocal] = useState<string | null>(null);
-  const recordButton = useRef<HTMLButtonElement | null>(null);
   const { shortcut, shortcutError } = view.appearance;
-  // A tela saiu no meio da gravação: religa o atalho (o Rust também religa
-  // quando a janela fecha).
-  const recordingRef = useRef(false);
-  recordingRef.current = recording;
-  useEffect(
-    () => () => {
-      if (recordingRef.current) void api.resumeShortcut().catch(() => undefined);
-    },
-    [api],
-  );
+  const [draft, setDraft] = useState<Draft>(() => draftFrom(shortcut));
+  // Pedidos ao Rust: só a resposta do último vale (mudanças rápidas nas caixas).
+  const seq = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  // Último texto que o Rust recusou: o aviso de "em uso" é só para ele.
+  const [refused, setRefused] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const shortcutRef = useRef(shortcut);
+  shortcutRef.current = shortcut;
+  // O atalho mudou por fora (o Cancelar desfazendo, outra janela): os campos
+  // voltam a mostrar o que está valendo, se não há pedido nosso a caminho.
+  useEffect(() => {
+    if (!busyRef.current) setDraft(draftFrom(shortcut));
+  }, [shortcut]);
+  const blocked = busy || draftBlocked(draft, shortcut);
+  useEffect(() => onBlocked(blocked), [blocked, onBlocked]);
 
-  const stop = (resume: boolean) => {
-    setRecording(false);
-    if (resume) api.resumeShortcut().then(onView, onError);
+  const send = (asked: string | null, call: Promise<SettingsView>) => {
+    const id = ++seq.current;
+    busyRef.current = true;
+    setBusy(true);
+    setFailed(false);
+    request(call).then(
+      (next) => {
+        if (id !== seq.current) return;
+        busyRef.current = false;
+        setBusy(false);
+        setRefused(next.appearance.shortcutError === "refused" ? asked : null);
+        onView(next);
+      },
+      () => {
+        if (id !== seq.current) return;
+        busyRef.current = false;
+        setBusy(false);
+        // Não deu para aplicar: os campos voltam ao que está valendo.
+        setDraft(draftFrom(shortcutRef.current));
+        setFailed(true);
+        onError();
+      },
+    );
   };
 
-  const start = () => {
-    setLocal(null);
-    setRecording(true);
-    void api.pauseShortcut().catch(() => undefined);
-  };
-
-  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
-    if (!recording) return;
-    // Tab nunca é capturado: o foco sai e a gravação é cancelada (blur).
-    if (e.code === "Tab") return;
-    e.preventDefault();
-    if (e.code === "Escape") {
-      stop(true);
+  const choose = (next: Draft) => {
+    setDraft(next);
+    setFailed(false);
+    const got = draftText(next);
+    if (got === null) {
+      if (shortcut !== null || busyRef.current) send(null, api.clearShortcut());
       return;
     }
-    const got = capture(e);
-    if (got.kind === "modifier") return;
-    if (got.kind !== "ok") {
-      setLocal(LOCAL_MESSAGES[got.kind]);
-      return;
-    }
-    setLocal(null);
-    setRecording(false);
-    api.setShortcut(got.text).then(onView, onError);
+    if (got.kind !== "ok") return;
+    if (got.text === shortcut && !busyRef.current) return;
+    send(got.text, api.setShortcut(got.text));
   };
 
-  const remove = () => {
-    setLocal(null);
-    api.clearShortcut().then((next) => {
-      onView(next);
-      // O botão "Remover" some: o foco volta para o de gravar.
-      recordButton.current?.focus();
-    }, onError);
-  };
-
+  const got = draftText(draft);
+  const local = got && got.kind !== "ok" && got.kind !== "modifier" ? LOCAL_MESSAGES[got.kind] : null;
+  const pending = got?.kind === "ok" && got.text !== shortcut;
   const status =
     local ??
-    (shortcutError === "in_use"
-      ? "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação."
-      : shortcutError === "refused"
-        ? shortcut
-          ? `Essa combinação está em uso por outro app. O atalho ${formatShortcut(shortcut)} continua valendo.`
-          : "Essa combinação está em uso por outro app. Escolha outra."
-        : shortcutError === "invalid"
-          ? "Combinação não aceita."
-          : "");
+    (failed
+      ? "Não foi possível aplicar o atalho. Tente de novo."
+      : busy
+        ? ""
+        : shortcutError === "in_use" && !pending
+          ? "O atalho salvo está em uso por outro app e não está funcionando. Escolha outra combinação."
+          : pending && got.kind === "ok" && refused === got.text
+            ? shortcut
+              ? `Essa combinação está em uso por outro app. O atalho ${formatShortcut(shortcut)} continua valendo.`
+              : "Essa combinação está em uso por outro app. Escolha outra."
+            : pending && shortcutError === "invalid"
+              ? "Combinação não aceita."
+              : "");
+  const preview = got?.kind === "ok" ? formatShortcut(got.text) : "nenhum";
 
   return (
-    <div className="shortcut">
-      <p className="row" id="shortcut-current">
-        Atalho para mostrar e esconder: {shortcut ? formatShortcut(shortcut) : "nenhum"}
-      </p>
-      <div className="row">
-        <button
-          type="button"
-          ref={recordButton}
-          aria-describedby="shortcut-current shortcut-hint"
-          aria-pressed={recording}
-          onClick={() => (recording ? stop(true) : start())}
-          onKeyDown={onKeyDown}
-          onBlur={() => recording && stop(true)}
-        >
-          {/* Rótulo fixo: o estado vem do aria-pressed e da dica abaixo. */}
-          Gravar atalho
-        </button>
-        {shortcut && !recording && (
-          <button type="button" onClick={remove}>
-            Remover atalho
-          </button>
-        )}
+    <fieldset className="shortcut choices">
+      <legend>Atalho para mostrar e esconder</legend>
+      <div className="row shortcut__fields">
+        {MODS.map(([mod, label]) => (
+          <label key={mod} className="shortcut__mod">
+            <input
+              type="checkbox"
+              checked={draft.mods[mod]}
+              onChange={(e) => choose({ ...draft, mods: { ...draft.mods, [mod]: e.target.checked } })}
+            />
+            {label}
+          </label>
+        ))}
+        <span aria-hidden="true">+</span>
+        <label className="shortcut__key">
+          Tecla
+          <select value={draft.key} onChange={(e) => choose({ ...draft, key: e.target.value })}>
+            <option value="">Nenhuma</option>
+            {SHORTCUT_KEYS.map((k) => (
+              <option key={k} value={k}>
+                {k}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
-      <p id="shortcut-hint" className="row" aria-live="polite">
-        {recording
-          ? "Gravando: aperte a combinação, Esc cancela. Se nada aparecer, a combinação pode estar em uso por outro app."
-          : ""}
+      <p className="row shortcut__preview" id="shortcut-current">
+        Atalho: <kbd>{preview}</kbd>
+        {busy ? " (verificando...)" : ""}
       </p>
       {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
       <p id="shortcut-warning" className="warning-text" role="status">
         {status}
       </p>
-    </div>
+    </fieldset>
   );
 }

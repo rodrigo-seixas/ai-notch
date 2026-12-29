@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { DropContent, Notch, PartsContent, dropContent, notchProviders } from "./Notch";
@@ -299,7 +299,7 @@ describe("formas com partes: estados sem anel e atribuição (revisão de QA da 
   };
   it.each(["punch", "split", "liquid"] as const)("%s: sem anel, ícone e sinal curto, texto inteiro no rótulo", async (shape) => {
     const snaps = [
-      { ...base, provider: "claude", status: "none", noneReason: "notConnected" },
+      { ...base, provider: "claude", status: "error", noneReason: null },
       { ...base, provider: "codex", status: "needsAuth", noneReason: null },
     ] as unknown as ProviderSnapshot[];
     const el = document.createElement("div");
@@ -337,5 +337,82 @@ describe("formas com partes: estados sem anel e atribuição (revisão de QA da 
     );
     expect(css).toMatch(/left var\(--notch-reveal-duration\)/);
     expect(css).toMatch(/\.notch__blobs \{[^}]*filter: url\(#notch-goo\) var\(--notch-parts-shadow\);/);
+  });
+});
+
+// Spec 011, história 4: IA sem login vira "!" vermelho e some (FR-008 a FR-011).
+describe("IA sem login (spec 011)", () => {
+  const base = {
+    windows: [],
+    plan: null,
+    fetchedAt: null,
+    retryAt: null,
+    nextAttemptAt: null,
+    ring: null,
+  };
+  const off = (provider: string, hidden = false) =>
+    ({ ...base, provider, status: "none", noneReason: "notConnected", hidden }) as unknown as ProviderSnapshot;
+  const ok = {
+    ...base,
+    provider: "claude",
+    status: "ok",
+    noneReason: null,
+    fetchedAt: 1,
+    ring: { label: "5 h", percent: 40, expired: false },
+  } as unknown as ProviderSnapshot;
+  const render = async (node: ReactNode) => {
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    await act(async () => r.render(node));
+    return { el, r };
+  };
+
+  it.each(["pill", "card", "drop", "punch", "split", "liquid"] as const)(
+    "%s: só o \"!\" vermelho, sem o texto, com o nome para o leitor de tela",
+    async (shape) => {
+      const { el, r } = await render(
+        <Notch
+          shape={shape}
+          snapshots={[off("claude")]}
+          parts={{ width: 60, gap: 12, scale: 1 }}
+          drop={{ width: 96, height: 40, shoulder: 10, edge: "top" }}
+        />,
+      );
+      const alert = el.querySelector(".notch__alert--disconnected")!;
+      expect(alert.textContent).toBe("!");
+      expect(alert.getAttribute("role")).toBe("img");
+      expect(alert.getAttribute("aria-label")).toBe("Claude: não conectado");
+      expect(el.textContent).not.toMatch(/não conectado/);
+      r.unmount();
+    },
+  );
+
+  it("o Codex sem login também aparece como \"!\" até sumir", () => {
+    expect(notchProviders([ok, off("codex")])).toEqual(["claude", "codex"]);
+    expect(notchProviders([ok, off("codex", true)])).toEqual(["claude"]);
+  });
+
+  it.each(["pill", "card", "drop", "punch", "split", "liquid"] as const)("%s: escondidas pelo Rust saem do notch; nenhuma, \"AI Notch\"", async (shape) => {
+    expect(notchProviders([off("claude", true), off("codex", true)])).toEqual([]);
+    const { el, r } = await render(
+      <Notch
+        shape={shape}
+        snapshots={[off("claude", true), off("codex", true)]}
+        parts={{ width: 60, gap: 12, scale: 1 }}
+        drop={{ width: 96, height: 40, shoulder: 10, edge: "top" }}
+      />,
+    );
+    const name = el.textContent!.includes("AI Notch") || el.querySelector('img[alt="AI Notch"]') !== null;
+    expect(name).toBe(true);
+    expect(el.querySelector(".notch__alert")).toBeNull();
+    r.unmount();
+  });
+
+  it("login vencido mantém o aviso de login, não o de sem login", async () => {
+    const expired = { ...ok, status: "needsAuth" } as ProviderSnapshot;
+    const { el, r } = await render(<Notch shape="pill" snapshots={[expired]} />);
+    expect(el.querySelector(".notch__alert--disconnected")).toBeNull();
+    expect(el.querySelector(".notch__alert")).not.toBeNull();
+    r.unmount();
   });
 });

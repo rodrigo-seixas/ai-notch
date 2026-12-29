@@ -105,6 +105,7 @@ impl ProviderRuntime {
                 fetched_at: None,
                 retry_at: None,
                 next_attempt_at: None,
+                hidden: false,
             };
         }
         self.machine.snapshot(now)
@@ -127,6 +128,13 @@ impl Providers {
                 .map(|id| Mutex::new(ProviderRuntime::new(id, dir.clone())))
                 .collect(),
         )
+    }
+
+    /// Passa o tempo do "!" do tema a cada provedor (spec 011).
+    pub fn set_hide_after(&self, ms: i64) {
+        for rt in &self.0 {
+            rt.lock().unwrap().machine.set_hide_after(ms);
+        }
     }
 
     pub fn snapshots(&self, now: i64) -> Vec<ProviderSnapshot> {
@@ -287,6 +295,45 @@ mod tests {
         let before = m.snapshot(t0 + 30_000);
         let after = m.snapshot(t0 + 60_000);
         assert_ne!(visible(&before), visible(&after));
+    }
+
+    #[tokio::test]
+    async fn loop_sees_the_ai_without_login_hide_within_one_tick() {
+        // Spec 011, SC-003: o laço tenta de novo quem está sem login a cada
+        // volta; quando passa o tempo do tema, o retrato muda (hidden) e o
+        // `announce` avisa a tela e ajusta a janela.
+        let t0 = 1_767_100_000_000;
+        static NOW: AtomicI64 = AtomicI64::new(0);
+        NOW.store(t0, Ordering::SeqCst);
+        fn now() -> i64 {
+            NOW.load(Ordering::SeqCst)
+        }
+        let providers = Providers::in_dir(None);
+        providers.set_hide_after(3 * 60_000);
+        let seen = Mutex::new(Vec::new());
+        let mut last: Option<ProviderSnapshot> = None;
+        let mut tick = 0;
+        while tick <= 8 {
+            run_round(
+                &providers,
+                now,
+                |_| async { (Outcome::NoLogin, "-".to_string()) },
+                || {
+                    let snap = providers.0[0].lock().unwrap().snapshot(now());
+                    if last.as_ref().map(visible) != Some(visible(&snap)) {
+                        seen.lock().unwrap().push((now() - t0, snap.hidden));
+                        last = Some(snap);
+                    }
+                },
+            )
+            .await;
+            tick += 1;
+            NOW.store(t0 + tick * 30_000, Ordering::SeqCst);
+        }
+        let seen = seen.into_inner().unwrap();
+        assert_eq!(seen.first(), Some(&(0, false)));
+        let hid = seen.iter().find(|(_, h)| *h).expect("some depois do tempo");
+        assert!(hid.0 >= 180_000 && hid.0 <= 180_000 + TICK.as_millis() as i64);
     }
 
     #[test]

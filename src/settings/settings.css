@@ -209,3 +209,118 @@ body {
   padding: 0;
   margin-bottom: 4px;
 }
+
+/* Salvar sem fechar (spec 011, FR-002): a confirmação fica à esquerda dos botões. */
+.settings__saved {
+  margin-right: auto;
+  align-self: center;
+  opacity: 0.75;
+}
+
+/* Atalho por seleção (spec 011, research.md R2). */
+.shortcut__fields {
+  flex-wrap: wrap;
+}
+
+.shortcut__mod,
+.shortcut__key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.shortcut__preview kbd {
+  font: inherit;
+  font-weight: 600;
+  padding: 1px 6px;
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 4px;
+}
+
+/* Provedores (spec 011, FR-007): logo, nome, última leitura pequena e o estado à direita. */
+.provider-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.provider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+}
+
+.provider-row__logo {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.provider-row__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.provider-row__name {
+  font-weight: 600;
+}
+
+/* Letra pequena, ainda com contraste de 4,5:1 (sem opacidade). */
+.provider-row__detail {
+  font-size: 12px;
+  color: #525252;
+}
+
+@media (prefers-color-scheme: dark) {
+  .provider-row__detail {
+    color: #b5b5b5;
+  }
+}
+
+.provider-row__state {
+  display: inline-flex;
+  flex: none;
+}
+
+.provider-row__state svg {
+  width: 20px;
+  height: 20px;
+}
+
+.provider-row__state--connected {
+  color: #15803d;
+}
+
+.provider-row__state--disconnected {
+  color: #b91c1c;
+}
+
+.provider-row__state--checking,
+.provider-row__state--noData {
+  color: #737373;
+}
+
+@media (prefers-color-scheme: dark) {
+  .provider-row__state--connected {
+    color: #4ade80;
+  }
+
+  .provider-row__state--disconnected {
+    color: #f87171;
+  }
+
+  .provider-row__state--checking,
+  .provider-row__state--noData {
+    color: #a3a3a3;
+  }
+}
+
+@media (forced-colors: active) {
+  .provider-row__state {
+    color: CanvasText;
+  }
+}
