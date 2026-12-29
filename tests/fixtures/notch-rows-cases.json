@@ -1,5 +1,5 @@
 {
-  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta.",
+  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece).",
   "cases": [
     {
       "name": "nada lido ainda",
@@ -174,6 +174,136 @@
       ],
       "shown": 1,
       "rows": 1
+    },
+    {
+      "name": "três IAs: Claude, Codex e Grok",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "shown": 3,
+      "rows": 3
+    },
+    {
+      "name": "Grok não instalado não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "none",
+          "noneReason": "notInstalled"
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "Grok com erro e sem leitura não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "error",
+          "noneReason": null
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "Grok sem login aparece como ! até sumir",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "none",
+          "noneReason": "notConnected"
+        }
+      ],
+      "shown": 2,
+      "rows": 2
+    },
+    {
+      "name": "Grok sem login escondido",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "none",
+          "noneReason": "notConnected",
+          "hidden": true
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "Grok sem medição não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "none",
+          "noneReason": "nothingMeasured"
+        }
+      ],
+      "shown": 1,
+      "rows": 1
+    },
+    {
+      "name": "Grok aguardando aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "backoff",
+          "noneReason": null
+        }
+      ],
+      "shown": 2,
+      "rows": 2
     }
   ]
 }

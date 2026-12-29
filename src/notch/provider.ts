@@ -4,8 +4,8 @@
 // Nunca tem token, e-mail ou identificador de conta.
 export type ProviderStatus = "ok" | "stale" | "needsAuth" | "backoff" | "error" | "none";
 
-// Copilot e Grok ainda não são lidos pelo Rust; entram aqui para as formas e
-// os ícones já aceitarem até 3 IAs (spec 010, FR-007).
+// O Copilot ainda não é lido pelo Rust; entra aqui para as formas e os ícones
+// já aceitarem até 4 IAs (spec 010, FR-007). O Grok é lido desde a spec 012.
 export type ProviderId = "claude" | "codex" | "copilot" | "grok";
 
 export interface UsageWindow {
@@ -35,8 +35,14 @@ export interface ProviderSnapshot {
 
 export const PROVIDER_CHANGED = "provider://changed";
 
-/** Ordem dos anéis, do card e das Configurações (spec 005, FR-014). */
-export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex"];
+/** Ordem dos anéis, do card e das Configurações (spec 005, FR-014; spec 012). */
+export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex", "grok"];
+
+/** IAs lidas por um CLI oficial (Codex, spec 005; Grok, spec 012): só
+ * aparecem no notch quando têm algo a mostrar. */
+export function isCliProvider(id: ProviderId): boolean {
+  return id === "codex" || id === "grok";
+}
 
 export const PROVIDER_NAMES: Record<ProviderId, string> = {
   claude: "Claude",

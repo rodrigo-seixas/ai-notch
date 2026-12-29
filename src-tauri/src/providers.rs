@@ -1,6 +1,6 @@
 //! Laço comum dos provedores (spec 003, generalizado na spec 005).
 //!
-//! Um provedor por vez, na ordem Claude e Codex, cada um com a própria regra
+//! Um provedor por vez, na ordem Claude, Codex e Grok (spec 012), cada um com a própria regra
 //! de 5 minutos, o próprio arquivo de estado (`providers/<id>.json`) e o
 //! próprio log de tentativas (`<id>-tentativas.log`). Como o laço é
 //! sequencial, nunca há duas leituras do Codex ao mesmo tempo (FR-006).
@@ -17,11 +17,11 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use crate::claude::client::now_ms;
 use crate::provider::{self, Outcome, ProviderMachine, ProviderSnapshot, ProviderStatus};
 use crate::settings_window::SETTINGS_LABEL;
-use crate::{claude, codex};
+use crate::{claude, codex, grok};
 
 pub const CHANGED_EVENT: &str = "provider://changed";
 /// Ordem dos anéis, do card e das Configurações (FR-014, FR-016).
-pub const ORDER: [&str; 2] = [claude::PROVIDER_ID, codex::PROVIDER_ID];
+pub const ORDER: [&str; 3] = [claude::PROVIDER_ID, codex::PROVIDER_ID, grok::PROVIDER_ID];
 /// O laço acorda a cada 30 s para perceber a volta da suspensão.
 const TICK: Duration = Duration::from_secs(30);
 const LOG_MAX_BYTES: u64 = 64 * 1024;
@@ -182,10 +182,10 @@ where
 }
 
 async fn attempt(id: &'static str, version: &str) -> (Outcome, String) {
-    if id == codex::PROVIDER_ID {
-        codex::attempt(version).await
-    } else {
-        claude::attempt(version).await
+    match id {
+        codex::PROVIDER_ID => codex::attempt(version).await,
+        grok::PROVIDER_ID => grok::attempt().await,
+        _ => claude::attempt(version).await,
     }
 }
 
@@ -347,11 +347,11 @@ mod tests {
     }
 
     #[test]
-    fn snapshots_always_list_both_providers_in_order() {
+    fn snapshots_always_list_every_provider_in_order() {
         let providers = Providers::in_dir(None);
         let snaps = providers.snapshots(clock());
         let ids: Vec<&str> = snaps.iter().map(|s| s.provider).collect();
-        assert_eq!(ids, ["claude", "codex"]);
+        assert_eq!(ids, ["claude", "codex", "grok"]);
         // Antes da primeira tentativa: `none` sem motivo, nunca erro.
         assert!(
             snaps
@@ -378,19 +378,20 @@ mod tests {
             }
         };
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(*calls.lock().unwrap(), ["claude", "codex"]);
+        assert_eq!(*calls.lock().unwrap(), ["claude", "codex", "grok"]);
         // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
         CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 2);
+        assert_eq!(calls.lock().unwrap().len(), 3);
         CLOCK.fetch_add(1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 4);
+        assert_eq!(calls.lock().unwrap().len(), 6);
         assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
     }
 
-    /// Um Codex lento não atrasa o aviso do Claude: o resultado do Claude é
-    /// anunciado antes de o Codex começar.
+    /// Um Codex lento não atrasa o aviso do Claude, e um Grok lento não
+    /// atrasa o do Codex (spec 012, FR-007): cada resultado é anunciado antes
+    /// de o próximo provedor começar.
     #[tokio::test]
     async fn claude_is_announced_before_a_slow_codex_starts() {
         let providers = Providers::in_dir(None);
@@ -399,7 +400,7 @@ mod tests {
             let events = &events;
             async move {
                 events.lock().unwrap().push(format!("tenta {id}"));
-                if id == "codex" {
+                if id != "claude" {
                     tokio::time::sleep(Duration::from_millis(200)).await;
                 }
                 (Outcome::Failed, "motivo=tempo".to_string())
@@ -426,7 +427,9 @@ mod tests {
                 "tenta claude",
                 "avisa claude",
                 "tenta codex",
-                "avisa claude+codex"
+                "avisa claude+codex",
+                "tenta grok",
+                "avisa claude+codex+grok"
             ]
         );
     }

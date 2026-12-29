@@ -130,7 +130,8 @@ pub fn notch_rows(snapshots: &[ProviderSnapshot]) -> u8 {
         .filter(|s| !s.hidden)
         .filter(|s| match s.provider {
             // Sem login, o Codex também aparece como "!" até sumir (spec 011).
-            "codex" => {
+            // O Grok segue a mesma regra (spec 012).
+            "codex" | "grok" => {
                 matches!(
                     s.status,
                     ProviderStatus::Ok
@@ -788,10 +789,10 @@ mod tests {
                 .unwrap()
                 .iter()
                 .map(|s| ProviderSnapshot {
-                    provider: if s["provider"] == "codex" {
-                        "codex"
-                    } else {
-                        "claude"
+                    provider: match s["provider"].as_str().unwrap() {
+                        "codex" => "codex",
+                        "grok" => "grok",
+                        _ => "claude",
                     },
                     status: match s["status"].as_str().unwrap() {
                         "ok" => ProviderStatus::Ok,

@@ -1,0 +1,245 @@
+//! Conversa JSON-RPC com um CLI oficial aberto escondido (spec 005, research.md
+//! R3 e R7; reaproveitado pelo Grok na spec 012).
+//!
+//! O processo roda escondido, com argumentos fixos e sem saída de erro, e é
+//! encerrado ao fim de cada leitura ou no tempo limite. No Windows ele fica
+//! preso num Job Object: fechar o job encerra o CLI e os filhos dele, mesmo se
+//! o AI Notch for fechado à força. Nada que o CLI escreve vai para log.
+
+use std::ffi::OsString;
+use std::future::Future;
+use std::path::PathBuf;
+use std::process::Stdio;
+use std::time::Duration;
+
+use serde_json::Value;
+use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::{Child, ChildStdin, ChildStdout, Command};
+
+/// Linha maior que isso é tratada como ilegível (research.md R7).
+pub const MAX_LINE: usize = 1024 * 1024;
+/// Espera para o CLI sair sozinho depois da resposta.
+const EXIT_GRACE: Duration = Duration::from_secs(2);
+
+/// Como abrir o CLI. Em produção, `args` é sempre fixo.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Launch {
+    pub program: PathBuf,
+    pub args: Vec<OsString>,
+    pub env: Vec<(OsString, OsString)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailReason {
+    /// Não conseguiu abrir o programa.
+    Spawn,
+    /// Passou do tempo limite.
+    Timeout,
+    /// Fechou a saída antes de responder.
+    Exited,
+    /// Linha grande demais ou resposta sem o formato JSON-RPC.
+    Unreadable,
+}
+
+/// Abre o CLI, entrega a entrada e a saída para `talk` e encerra o processo
+/// no fim ou no tempo limite. `fail` converte uma falha do processo no
+/// resultado de quem chamou.
+pub async fn with_process<T, F, Fut>(
+    launch: &Launch,
+    timeout: Duration,
+    fail: fn(FailReason) -> T,
+    talk: F,
+) -> T
+where
+    F: FnOnce(ChildStdin, BufReader<ChildStdout>) -> Fut,
+    Fut: Future<Output = T>,
+{
+    let mut command = Command::new(&launch.program);
+    command
+        .args(&launch.args)
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        // Pode ter dados da conta, e um pipe que ninguém lê trava o processo.
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        // CREATE_NO_WINDOW: nenhuma janela de console pisca.
+        command.creation_flags(0x0800_0000);
+    }
+    let Ok(mut child) = command.spawn() else {
+        return fail(FailReason::Spawn);
+    };
+    #[cfg(windows)]
+    let _job = job::Job::new().filter(|j| j.assign(&child));
+    let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        finish(child).await;
+        return fail(FailReason::Spawn);
+    };
+    // A entrada vai junto com `talk`: quando a conversa termina (ou o tempo
+    // acaba), ela fecha e o CLI percebe que pode sair.
+    let outcome = match tokio::time::timeout(timeout, talk(stdin, BufReader::new(stdout))).await {
+        Ok(outcome) => outcome,
+        Err(_) => fail(FailReason::Timeout),
+    };
+    finish(child).await;
+    outcome
+}
+
+/// Espera o CLI sair; se não sair, encerra.
+async fn finish(mut child: Child) {
+    drop(child.stdin.take());
+    if tokio::time::timeout(EXIT_GRACE, child.wait())
+        .await
+        .is_err()
+    {
+        let _ = child.start_kill();
+        let _ = child.wait().await;
+    }
+}
+
+pub async fn send(stdin: &mut ChildStdin, message: &Value) -> Result<(), FailReason> {
+    let mut line = message.to_string();
+    line.push('\n');
+    stdin
+        .write_all(line.as_bytes())
+        .await
+        .map_err(|_| FailReason::Exited)?;
+    stdin.flush().await.map_err(|_| FailReason::Exited)
+}
+
+/// Lê até a resposta do `id`. Só conta como resposta a mensagem com `id`,
+/// sem `method` e com `result` ou `error`. Notificações, pedidos do servidor
+/// e linhas que não são JSON são ignorados.
+pub async fn wait_response<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    id: u64,
+) -> Result<Value, FailReason> {
+    loop {
+        let Some(line) = next_line(reader).await? else {
+            return Err(FailReason::Exited);
+        };
+        let Ok(value) = serde_json::from_slice::<Value>(&line) else {
+            continue;
+        };
+        let is_response = value.get("method").is_none()
+            && value.get("id").and_then(Value::as_u64) == Some(id)
+            && (value.get("result").is_some() || value.get("error").is_some());
+        if is_response {
+            return Ok(value);
+        }
+    }
+}
+
+/// Próxima linha, sem passar de `MAX_LINE`. `None` quando a saída fechou.
+pub async fn next_line<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+) -> Result<Option<Vec<u8>>, FailReason> {
+    let mut line = Vec::new();
+    loop {
+        let available = reader.fill_buf().await.map_err(|_| FailReason::Exited)?;
+        if available.is_empty() {
+            return Ok((!line.is_empty()).then_some(line));
+        }
+        let (chunk, done) = match available.iter().position(|&b| b == b'\n') {
+            Some(i) => (&available[..i], i + 1),
+            None => (available, available.len()),
+        };
+        let found = done != available.len() || available.last() == Some(&b'\n');
+        line.extend_from_slice(chunk);
+        reader.consume(done);
+        if line.len() > MAX_LINE {
+            return Err(FailReason::Unreadable);
+        }
+        if found {
+            return Ok(Some(line));
+        }
+    }
+}
+
+#[cfg(windows)]
+mod job {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::System::JobObjects::{
+        AssignProcessToJobObject, CreateJobObjectW, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION, JobObjectExtendedLimitInformation,
+        SetInformationJobObject,
+    };
+
+    /// Job que encerra todos os processos dele quando é fechado.
+    pub struct Job(HANDLE);
+
+    // O handle é só um identificador do sistema; pode mudar de thread.
+    unsafe impl Send for Job {}
+    unsafe impl Sync for Job {}
+
+    impl Job {
+        pub fn new() -> Option<Self> {
+            // SAFETY: chamadas Win32 com ponteiros nulos permitidos e uma
+            // estrutura zerada do tamanho informado.
+            unsafe {
+                let handle = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+                if handle.is_null() {
+                    return None;
+                }
+                let job = Job(handle);
+                let mut info: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = std::mem::zeroed();
+                info.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+                let ok = SetInformationJobObject(
+                    job.0,
+                    JobObjectExtendedLimitInformation,
+                    (&info as *const JOBOBJECT_EXTENDED_LIMIT_INFORMATION).cast(),
+                    std::mem::size_of::<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>() as u32,
+                );
+                (ok != 0).then_some(job)
+            }
+        }
+
+        pub fn assign(&self, child: &tokio::process::Child) -> bool {
+            let Some(process) = child.raw_handle() else {
+                return false;
+            };
+            // SAFETY: os dois handles são válidos enquanto `self` e `child` vivem.
+            unsafe { AssignProcessToJobObject(self.0, process as HANDLE) != 0 }
+        }
+    }
+
+    impl Drop for Job {
+        fn drop(&mut self) {
+            // SAFETY: handle criado por `CreateJobObjectW` e fechado uma vez.
+            unsafe {
+                CloseHandle(self.0);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn huge_line_is_unreadable() {
+        let mut reader = BufReader::new(std::io::Cursor::new(vec![b'x'; MAX_LINE + 10]));
+        assert_eq!(next_line(&mut reader).await, Err(FailReason::Unreadable));
+        let mut ok = BufReader::new(std::io::Cursor::new(b"a\nbc".to_vec()));
+        assert_eq!(next_line(&mut ok).await, Ok(Some(b"a".to_vec())));
+        assert_eq!(next_line(&mut ok).await, Ok(Some(b"bc".to_vec())));
+        assert_eq!(next_line(&mut ok).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn missing_program_fails_to_spawn() {
+        let launch = Launch {
+            program: PathBuf::from("/caminho/que/nao/existe/cli"),
+            args: vec!["x".into()],
+            env: Vec::new(),
+        };
+        let got = with_process(&launch, Duration::from_secs(5), Err, |_, _| async {
+            Ok::<(), FailReason>(())
+        })
+        .await;
+        assert_eq!(got, Err(FailReason::Spawn));
+    }
+}

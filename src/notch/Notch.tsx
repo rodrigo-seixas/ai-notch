@@ -10,7 +10,7 @@ import type { PartsShape } from "./parts";
 import { ProviderLogo } from "./ProviderLogo";
 import { Ring } from "./Ring";
 import type { Edge, Shape } from "./types";
-import { codexInNotch, notchText } from "./usageText";
+import { cliInNotch, notchText } from "./usageText";
 import "./notch.css";
 
 interface NotchProps {
@@ -100,9 +100,9 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
 }
 
 // Arrastar e redimensionar ficam no App, que conhece a margem (pointer.ts).
-// O Claude segue a spec 003; o Codex só aparece quando tem algo a mostrar
-// (spec 005, FR-014). Copilot e Grok (ainda não lidos pelo Rust) seguem a
-// regra do Claude. Sem nada para mostrar, o nome do app.
+// O Claude segue a spec 003; Codex e Grok só aparecem quando têm algo a
+// mostrar (spec 005, FR-014; spec 012). O Copilot (ainda não lido pelo Rust)
+// segue a regra do Claude. Sem nada para mostrar, o nome do app.
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
 export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
   // IA sem login há mais que o tempo do tema: o Rust marca `hidden` e ela
@@ -110,13 +110,13 @@ export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
   const visible = snapshots.filter((s) => !s.hidden);
   const out: ProviderId[] = [];
   if (find(visible, "claude")) out.push("claude");
-  const codex = find(visible, "codex");
-  // Sem login, o Codex também aparece como "!" até sumir (spec 011).
-  if (codexInNotch(codex) || (codex && isDisconnected(codex))) out.push("codex");
-  for (const id of ["copilot", "grok"] as const) {
+  // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
+  for (const id of ["codex", "grok"] as const) {
     const s = find(visible, id);
-    if (s && !(s.status === "none" && s.noneReason === null)) out.push(id);
+    if (cliInNotch(s) || (s && isDisconnected(s))) out.push(id);
   }
+  const copilot = find(visible, "copilot");
+  if (copilot && !(copilot.status === "none" && copilot.noneReason === null)) out.push("copilot");
   return out;
 }
 

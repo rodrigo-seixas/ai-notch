@@ -6,7 +6,7 @@ import { Notch, notchProviders } from "./Notch";
 import { UsageCard } from "./UsageCard";
 import { NOW, codexSnapshot, okSnapshot } from "./fixtures";
 import { mergeSnapshot, type ProviderSnapshot } from "./provider";
-import { codexInNotch, footerText, settingsLine } from "./usageText";
+import { cliInNotch, footerText, settingsLine } from "./usageText";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -189,11 +189,11 @@ describe("textos do Codex (FR-011, FR-016)", () => {
   });
 
   it("quando o Codex aparece no notch", () => {
-    expect(codexInNotch(null)).toBe(false);
-    expect(codexInNotch(codex({ status: "error", ring: null }))).toBe(false);
-    expect(codexInNotch(codex({ status: "none", noneReason: "notInstalled" }))).toBe(false);
+    expect(cliInNotch(null)).toBe(false);
+    expect(cliInNotch(codex({ status: "error", ring: null }))).toBe(false);
+    expect(cliInNotch(codex({ status: "none", noneReason: "notInstalled" }))).toBe(false);
     for (const status of ["ok", "stale", "backoff", "needsAuth"] as const) {
-      expect(codexInNotch(codex({ status }))).toBe(true);
+      expect(cliInNotch(codex({ status }))).toBe(true);
     }
   });
 });

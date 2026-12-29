@@ -1,0 +1,2 @@
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":false},"authMethods":[]}}
+{"jsonrpc":"2.0","id":2,"result":{"config":{"creditUsagePercent":-3,"currentPeriod":{"type":"USAGE_PERIOD_TYPE_WEEKLY","start":"2026-12-24T15:00:00.000+00:00","end":"2026-12-31T15:00:00.000+00:00"}},"subscription_tier":"SuperGrok"}}

@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-29
 
-**Status**: Rascunho para revisão do Rodrigo
+**Status**: Implementada, aguardando a validação do Rodrigo no Windows
 
 **Entrada**: descrição do usuário: "Implementar o próximo provedor como sendo o Grok. Podemos fazer este primeiro." (Rodrigo, 29/12/2026). Insumo: [docs/pesquisa-provedor-grok.md](../../docs/pesquisa-provedor-grok.md).
 
@@ -19,7 +19,8 @@ O AI Notch mostra o Claude (spec 003) e o Codex (spec 005). O Grok é o terceiro
 ### Sessão 2026-12-29
 
 - P: O Rodrigo tem o Grok Build e uma assinatura com cota? → R: Sim. Ele instalou o Grok Build 1.0.122 no Windows pelo PowerShell e entrou com `grok login`. O `/usage` mostra "Weekly limit (SuperGrok)", 28%, "Resets: January 1, 17:42".
-- P: `grok usage --json` serve? → R: Não. No Windows, o comando responde "can't show your plan's usage here yet". Fica só o caminho pela conexão interna do CLI (`grok agent stdio`), a confirmar com a sonda `scripts/grok-billing-probe.ps1`.
+- P: `grok usage --json` serve? → R: Não. No Windows, o comando responde "can't show your plan's usage here yet". Fica só o caminho pela conexão interna do CLI (`grok agent stdio`).
+- P: O `grok agent stdio` devolve a cota? → R: Sim. O Rodrigo rodou a sonda `scripts/grok-billing-probe.ps1` no Windows: `_x.ai/billing` devolveu `creditUsagePercent` 28.0, período `USAGE_PERIOD_TYPE_WEEKLY` terminando em 01/01/2027 às 20:42 UTC (17:42 em Brasília) e `subscription_tier` "SuperGrok". Bate com o `/usage`. O formato está em [contracts/grok-agent-stdio.md](./contracts/grok-agent-stdio.md).
 
 ## Cenários de Usuário e Testes *(obrigatório)*
 
@@ -90,7 +91,7 @@ A seção Provedores mostra o Grok com o ícone oficial, o nome, a última leitu
 ## Premissas
 
 - O Rodrigo tem SuperGrok e o `grok` instalado (confirmado em 29/12/2026).
-- O método de cota do CLI (`_x.ai/billing`) e os nomes dos campos vêm de projetos abertos, não da documentação da xAI. A sonda no Windows do Rodrigo confirma o formato antes do código.
+- O método de cota do CLI (`_x.ai/billing`) não é documentado pela xAI. A sonda no Windows do Rodrigo confirmou o formato da resposta com cota; as respostas de erro (sem login, limite) ainda são hipótese.
 
 ## Fora de Escopo
 
