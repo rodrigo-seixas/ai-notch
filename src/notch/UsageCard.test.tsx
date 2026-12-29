@@ -87,3 +87,17 @@ describe("card de detalhes", () => {
     expect(el.textContent).toContain("Lido há 2 h. Abra o Claude Code para atualizar.");
   });
 });
+
+describe("ícone oficial no título do card (spec 010)", () => {
+  it("o título tem o ícone decorativo e continua dizendo só o nome", async () => {
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    await act(async () =>
+      r.render(<UsageCard snapshot={okSnapshot} now={NOW} warningAt={70} criticalAt={90} hidden={false} />),
+    );
+    const title = el.querySelector(".usage-card__title")!;
+    expect(title.querySelector('[data-logo="claude"]')!.getAttribute("aria-hidden")).toBe("true");
+    expect(title.textContent).toBe("Claude");
+    r.unmount();
+  });
+});

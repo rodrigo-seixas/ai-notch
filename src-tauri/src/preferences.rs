@@ -437,6 +437,9 @@ mod tests {
             ("card", Shape::Card),
             ("drop", Shape::Drop),
             ("pill", Shape::Pill),
+            ("punch", Shape::Punch),
+            ("split", Shape::Split),
+            ("liquid", Shape::Liquid),
         ] {
             let json = format!(r#"{{ "shape": "{text}" }}"#);
             let prefs: Preferences = serde_json::from_str(&json).unwrap();

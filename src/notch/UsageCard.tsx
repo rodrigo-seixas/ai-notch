@@ -3,6 +3,7 @@
 // identificador de conta: o retrato não os tem.
 import { forwardRef } from "react";
 import { PROVIDER_NAMES } from "./provider";
+import { ProviderLogo } from "./ProviderLogo";
 import type { ProviderSnapshot } from "./provider";
 import { band, cardWindows, drawPercent, footerText, percentText, resetText } from "./usageText";
 
@@ -32,6 +33,7 @@ function ProviderSection({ snapshot, now, warningAt, criticalAt }: SectionProps)
   return (
     <section className="usage-card__provider" aria-labelledby={titleId}>
       <h2 className="usage-card__title" id={titleId}>
+        <ProviderLogo provider={snapshot.provider} className="usage-card__logo" />
         {name}
       </h2>
       {windows.length > 0 && (

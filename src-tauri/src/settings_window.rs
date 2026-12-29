@@ -83,7 +83,7 @@ pub struct ShapeOption {
 }
 
 /// Formas na tela (spec 006, FR-002).
-pub const SHAPES: [ShapeOption; 3] = [
+pub const SHAPES: [ShapeOption; 6] = [
     ShapeOption {
         id: Shape::Pill,
         name: "Pílula",
@@ -95,6 +95,19 @@ pub const SHAPES: [ShapeOption; 3] = [
     ShapeOption {
         id: Shape::Drop,
         name: "Gota",
+    },
+    // Spec 010, FR-001.
+    ShapeOption {
+        id: Shape::Punch,
+        name: "Furo na tela",
+    },
+    ShapeOption {
+        id: Shape::Split,
+        name: "Dividido",
+    },
+    ShapeOption {
+        id: Shape::Liquid,
+        name: "Líquido",
     },
 ];
 
@@ -713,7 +726,10 @@ mod tests {
             serde_json::json!([
                 { "id": "pill", "name": "Pílula" },
                 { "id": "card", "name": "Cartão" },
-                { "id": "drop", "name": "Gota" }
+                { "id": "drop", "name": "Gota" },
+                { "id": "punch", "name": "Furo na tela" },
+                { "id": "split", "name": "Dividido" },
+                { "id": "liquid", "name": "Líquido" }
             ])
         );
         // Sem escolha do usuário, a forma do tema.

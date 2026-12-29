@@ -1,0 +1,770 @@
+{
+ "_comment": "Partes do Furo, do Dividido e do Líquido no tema padrão (spec 010, research.md R1). Conferidas pelo Rust (placement::shape_layout e part_rects) e pelo frontend (parts.ts). Medidas em px lógicos, já na escala.",
+ "cases": [
+  {
+   "name": "punch, 0 IA(s), 1x",
+   "shape": "punch",
+   "rows": 0,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 44,
+    "height": 44,
+    "gap": 12,
+    "width": 44,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 1 IA(s), 1x",
+   "shape": "punch",
+   "rows": 1,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 44,
+    "height": 44,
+    "gap": 12,
+    "width": 44,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 2 IA(s), 1x",
+   "shape": "punch",
+   "rows": 2,
+   "scale": 1,
+   "expected": {
+    "parts": 2,
+    "partWidth": 44,
+    "height": 44,
+    "gap": 12,
+    "width": 100,
+    "xs": [
+     0,
+     56
+    ]
+   }
+  },
+  {
+   "name": "punch, 3 IA(s), 1x",
+   "shape": "punch",
+   "rows": 3,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 44,
+    "height": 44,
+    "gap": 12,
+    "width": 156,
+    "xs": [
+     0,
+     56,
+     112
+    ]
+   }
+  },
+  {
+   "name": "punch, 4 IA(s), 1x",
+   "shape": "punch",
+   "rows": 4,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 44,
+    "height": 44,
+    "gap": 12,
+    "width": 156,
+    "xs": [
+     0,
+     56,
+     112
+    ]
+   }
+  },
+  {
+   "name": "punch, 0 IA(s), 1.25x",
+   "shape": "punch",
+   "rows": 0,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 55,
+    "height": 55,
+    "gap": 15,
+    "width": 55,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 1 IA(s), 1.25x",
+   "shape": "punch",
+   "rows": 1,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 55,
+    "height": 55,
+    "gap": 15,
+    "width": 55,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 2 IA(s), 1.25x",
+   "shape": "punch",
+   "rows": 2,
+   "scale": 1.25,
+   "expected": {
+    "parts": 2,
+    "partWidth": 55,
+    "height": 55,
+    "gap": 15,
+    "width": 125,
+    "xs": [
+     0,
+     70
+    ]
+   }
+  },
+  {
+   "name": "punch, 3 IA(s), 1.25x",
+   "shape": "punch",
+   "rows": 3,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 55,
+    "height": 55,
+    "gap": 15,
+    "width": 195,
+    "xs": [
+     0,
+     70,
+     140
+    ]
+   }
+  },
+  {
+   "name": "punch, 4 IA(s), 1.25x",
+   "shape": "punch",
+   "rows": 4,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 55,
+    "height": 55,
+    "gap": 15,
+    "width": 195,
+    "xs": [
+     0,
+     70,
+     140
+    ]
+   }
+  },
+  {
+   "name": "punch, 0 IA(s), 0.8x",
+   "shape": "punch",
+   "rows": 0,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 35,
+    "height": 35,
+    "gap": 10,
+    "width": 35,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 1 IA(s), 0.8x",
+   "shape": "punch",
+   "rows": 1,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 35,
+    "height": 35,
+    "gap": 10,
+    "width": 35,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "punch, 2 IA(s), 0.8x",
+   "shape": "punch",
+   "rows": 2,
+   "scale": 0.8,
+   "expected": {
+    "parts": 2,
+    "partWidth": 35,
+    "height": 35,
+    "gap": 10,
+    "width": 80,
+    "xs": [
+     0,
+     45
+    ]
+   }
+  },
+  {
+   "name": "punch, 3 IA(s), 0.8x",
+   "shape": "punch",
+   "rows": 3,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 35,
+    "height": 35,
+    "gap": 10,
+    "width": 125,
+    "xs": [
+     0,
+     45,
+     90
+    ]
+   }
+  },
+  {
+   "name": "punch, 4 IA(s), 0.8x",
+   "shape": "punch",
+   "rows": 4,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 35,
+    "height": 35,
+    "gap": 10,
+    "width": 125,
+    "xs": [
+     0,
+     45,
+     90
+    ]
+   }
+  },
+  {
+   "name": "split, 0 IA(s), 1x",
+   "shape": "split",
+   "rows": 0,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 104,
+    "height": 43,
+    "gap": 12,
+    "width": 104,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 1 IA(s), 1x",
+   "shape": "split",
+   "rows": 1,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 104,
+    "height": 43,
+    "gap": 12,
+    "width": 104,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 2 IA(s), 1x",
+   "shape": "split",
+   "rows": 2,
+   "scale": 1,
+   "expected": {
+    "parts": 2,
+    "partWidth": 104,
+    "height": 43,
+    "gap": 12,
+    "width": 220,
+    "xs": [
+     0,
+     116
+    ]
+   }
+  },
+  {
+   "name": "split, 3 IA(s), 1x",
+   "shape": "split",
+   "rows": 3,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 104,
+    "height": 43,
+    "gap": 12,
+    "width": 336,
+    "xs": [
+     0,
+     116,
+     232
+    ]
+   }
+  },
+  {
+   "name": "split, 4 IA(s), 1x",
+   "shape": "split",
+   "rows": 4,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 104,
+    "height": 43,
+    "gap": 12,
+    "width": 336,
+    "xs": [
+     0,
+     116,
+     232
+    ]
+   }
+  },
+  {
+   "name": "split, 0 IA(s), 1.25x",
+   "shape": "split",
+   "rows": 0,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 130,
+    "height": 54,
+    "gap": 15,
+    "width": 130,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 1 IA(s), 1.25x",
+   "shape": "split",
+   "rows": 1,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 130,
+    "height": 54,
+    "gap": 15,
+    "width": 130,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 2 IA(s), 1.25x",
+   "shape": "split",
+   "rows": 2,
+   "scale": 1.25,
+   "expected": {
+    "parts": 2,
+    "partWidth": 130,
+    "height": 54,
+    "gap": 15,
+    "width": 275,
+    "xs": [
+     0,
+     145
+    ]
+   }
+  },
+  {
+   "name": "split, 3 IA(s), 1.25x",
+   "shape": "split",
+   "rows": 3,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 130,
+    "height": 54,
+    "gap": 15,
+    "width": 420,
+    "xs": [
+     0,
+     145,
+     290
+    ]
+   }
+  },
+  {
+   "name": "split, 4 IA(s), 1.25x",
+   "shape": "split",
+   "rows": 4,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 130,
+    "height": 54,
+    "gap": 15,
+    "width": 420,
+    "xs": [
+     0,
+     145,
+     290
+    ]
+   }
+  },
+  {
+   "name": "split, 0 IA(s), 0.8x",
+   "shape": "split",
+   "rows": 0,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 83,
+    "height": 35,
+    "gap": 10,
+    "width": 83,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 1 IA(s), 0.8x",
+   "shape": "split",
+   "rows": 1,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 83,
+    "height": 35,
+    "gap": 10,
+    "width": 83,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "split, 2 IA(s), 0.8x",
+   "shape": "split",
+   "rows": 2,
+   "scale": 0.8,
+   "expected": {
+    "parts": 2,
+    "partWidth": 83,
+    "height": 35,
+    "gap": 10,
+    "width": 176,
+    "xs": [
+     0,
+     93
+    ]
+   }
+  },
+  {
+   "name": "split, 3 IA(s), 0.8x",
+   "shape": "split",
+   "rows": 3,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 83,
+    "height": 35,
+    "gap": 10,
+    "width": 269,
+    "xs": [
+     0,
+     93,
+     186
+    ]
+   }
+  },
+  {
+   "name": "split, 4 IA(s), 0.8x",
+   "shape": "split",
+   "rows": 4,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 83,
+    "height": 35,
+    "gap": 10,
+    "width": 269,
+    "xs": [
+     0,
+     93,
+     186
+    ]
+   }
+  },
+  {
+   "name": "liquid, 0 IA(s), 1x",
+   "shape": "liquid",
+   "rows": 0,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 96,
+    "height": 43,
+    "gap": 6,
+    "width": 96,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 1 IA(s), 1x",
+   "shape": "liquid",
+   "rows": 1,
+   "scale": 1,
+   "expected": {
+    "parts": 1,
+    "partWidth": 96,
+    "height": 43,
+    "gap": 6,
+    "width": 96,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 2 IA(s), 1x",
+   "shape": "liquid",
+   "rows": 2,
+   "scale": 1,
+   "expected": {
+    "parts": 2,
+    "partWidth": 96,
+    "height": 43,
+    "gap": 6,
+    "width": 198,
+    "xs": [
+     0,
+     102
+    ]
+   }
+  },
+  {
+   "name": "liquid, 3 IA(s), 1x",
+   "shape": "liquid",
+   "rows": 3,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 96,
+    "height": 43,
+    "gap": 6,
+    "width": 300,
+    "xs": [
+     0,
+     102,
+     204
+    ]
+   }
+  },
+  {
+   "name": "liquid, 4 IA(s), 1x",
+   "shape": "liquid",
+   "rows": 4,
+   "scale": 1,
+   "expected": {
+    "parts": 3,
+    "partWidth": 96,
+    "height": 43,
+    "gap": 6,
+    "width": 300,
+    "xs": [
+     0,
+     102,
+     204
+    ]
+   }
+  },
+  {
+   "name": "liquid, 0 IA(s), 1.25x",
+   "shape": "liquid",
+   "rows": 0,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 120,
+    "height": 54,
+    "gap": 8,
+    "width": 120,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 1 IA(s), 1.25x",
+   "shape": "liquid",
+   "rows": 1,
+   "scale": 1.25,
+   "expected": {
+    "parts": 1,
+    "partWidth": 120,
+    "height": 54,
+    "gap": 8,
+    "width": 120,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 2 IA(s), 1.25x",
+   "shape": "liquid",
+   "rows": 2,
+   "scale": 1.25,
+   "expected": {
+    "parts": 2,
+    "partWidth": 120,
+    "height": 54,
+    "gap": 8,
+    "width": 248,
+    "xs": [
+     0,
+     128
+    ]
+   }
+  },
+  {
+   "name": "liquid, 3 IA(s), 1.25x",
+   "shape": "liquid",
+   "rows": 3,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 120,
+    "height": 54,
+    "gap": 8,
+    "width": 376,
+    "xs": [
+     0,
+     128,
+     256
+    ]
+   }
+  },
+  {
+   "name": "liquid, 4 IA(s), 1.25x",
+   "shape": "liquid",
+   "rows": 4,
+   "scale": 1.25,
+   "expected": {
+    "parts": 3,
+    "partWidth": 120,
+    "height": 54,
+    "gap": 8,
+    "width": 376,
+    "xs": [
+     0,
+     128,
+     256
+    ]
+   }
+  },
+  {
+   "name": "liquid, 0 IA(s), 0.8x",
+   "shape": "liquid",
+   "rows": 0,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 77,
+    "height": 35,
+    "gap": 5,
+    "width": 77,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 1 IA(s), 0.8x",
+   "shape": "liquid",
+   "rows": 1,
+   "scale": 0.8,
+   "expected": {
+    "parts": 1,
+    "partWidth": 77,
+    "height": 35,
+    "gap": 5,
+    "width": 77,
+    "xs": [
+     0
+    ]
+   }
+  },
+  {
+   "name": "liquid, 2 IA(s), 0.8x",
+   "shape": "liquid",
+   "rows": 2,
+   "scale": 0.8,
+   "expected": {
+    "parts": 2,
+    "partWidth": 77,
+    "height": 35,
+    "gap": 5,
+    "width": 159,
+    "xs": [
+     0,
+     82
+    ]
+   }
+  },
+  {
+   "name": "liquid, 3 IA(s), 0.8x",
+   "shape": "liquid",
+   "rows": 3,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 77,
+    "height": 35,
+    "gap": 5,
+    "width": 241,
+    "xs": [
+     0,
+     82,
+     164
+    ]
+   }
+  },
+  {
+   "name": "liquid, 4 IA(s), 0.8x",
+   "shape": "liquid",
+   "rows": 4,
+   "scale": 0.8,
+   "expected": {
+    "parts": 3,
+    "partWidth": 77,
+    "height": 35,
+    "gap": 5,
+    "width": 241,
+    "xs": [
+     0,
+     82,
+     164
+    ]
+   }
+  }
+ ]
+}

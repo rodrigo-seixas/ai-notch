@@ -85,6 +85,8 @@ export function themeToCss(
     // Gota: ombros e sombra do desenho (o SVG não tem box-shadow).
     "--notch-drop-shoulder": px(state.shape === "drop" ? theme.shapes.drop.shoulderRadius * scale : 0),
     "--notch-drop-shadow": shadow === "none" ? "none" : `drop-shadow(${shadow})`,
+    // Líquido (spec 010): vai depois do url() do filtro, onde "none" não vale.
+    "--notch-parts-shadow": shadow === "none" ? "drop-shadow(0 0 0 transparent)" : `drop-shadow(${shadow})`,
     "--card-bg": usage.card.background,
     "--card-fg": usage.card.text,
     "--card-muted": usage.card.muted,

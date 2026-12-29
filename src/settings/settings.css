@@ -60,10 +60,61 @@ body {
   outline-offset: 1px;
 }
 
-.settings__icon {
-  width: 18px;
-  height: 18px;
+.settings__tile {
+  /* Ícone da seção num quadrado com degradê, brilho no topo e sombra curta
+     (spec 010, research.md R6). O desenho branco tem contraste de pelo
+     menos 3:1 com a cor mais clara de cada degradê. */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
   flex: none;
+  border-radius: 7px;
+  color: #ffffff;
+  background: linear-gradient(180deg, var(--tile-top), var(--tile-bottom));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.35),
+    inset 0 -1px 0 rgb(0 0 0 / 0.18),
+    0 1px 2px rgb(0 0 0 / 0.3);
+}
+
+.settings__tile--general {
+  --tile-top: #6b7a90;
+  --tile-bottom: #475569;
+}
+
+.settings__tile--appearance {
+  --tile-top: #9b6cf2;
+  --tile-bottom: #6d28d9;
+}
+
+.settings__tile--providers {
+  --tile-top: #1f9d55;
+  --tile-bottom: #15803d;
+}
+
+.settings__tile--about {
+  --tile-top: #3b82f6;
+  --tile-bottom: #1d4ed8;
+}
+
+/* Alto contraste do Windows: sem degradê nem sombra, nas cores do sistema. */
+@media (forced-colors: active) {
+  .settings__tile {
+    background: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+    border: 1px solid CanvasText;
+  }
+}
+
+.settings__icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 2.25;
+  filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.25));
 }
 
 .settings__body {

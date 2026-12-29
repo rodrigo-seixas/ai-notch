@@ -58,6 +58,54 @@ pub struct Layout {
     /// Espaço acima da pílula para o card abrir sem mover a janela, com o
     /// notch na borda de baixo (spec 004, research.md R2); 0 nas outras.
     pub reserve_above: f64,
+    /// Partes lado a lado no Furo, no Dividido e no Líquido (spec 010,
+    /// research.md R1); 1 nas outras formas.
+    pub parts: u8,
+    /// Espaço entre as partes, já escalado e arredondado; 0 nas outras.
+    pub gap: f64,
+}
+
+/// Partes que as formas com partes mostram no máximo (spec 010, FR-007).
+pub const MAX_PARTS: u8 = 3;
+
+/// Formas com uma parte por IA (spec 010).
+pub fn has_parts(shape: Shape) -> bool {
+    matches!(shape, Shape::Punch | Shape::Split | Shape::Liquid)
+}
+
+/// Largura e altura de cada parte, espaço entre elas e quantas, já na
+/// escala (spec 010, research.md R1). A mesma conta de `partsGeometry` no
+/// frontend (tests/fixtures/shape-parts-cases.json).
+pub fn parts_geometry(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> (f64, f64, f64, u8) {
+    let n = rows.clamp(1, MAX_PARTS);
+    let s = &theme.shapes;
+    let (size, gap, height) = match shape {
+        Shape::Punch => (s.punch.size, s.punch.gap, s.punch.size),
+        Shape::Liquid => (s.liquid.size, s.liquid.gap, theme.size.height),
+        _ => (s.split.size, s.split.gap, theme.size.height),
+    };
+    (
+        (size * scale).round(),
+        (height * scale).round(),
+        (gap * scale).round(),
+        n,
+    )
+}
+
+/// Retângulo de cada parte, relativo ao canto da forma.
+pub fn part_rects(layout: &Layout) -> Vec<Pill> {
+    let p = &layout.pill;
+    let n = f64::from(layout.parts.max(1));
+    let width = (p.width - (n - 1.0) * layout.gap) / n;
+    (0..layout.parts.max(1))
+        .map(|i| Pill {
+            x: f64::from(i) * (width + layout.gap),
+            y: 0.0,
+            width,
+            height: p.height,
+            radius: p.radius,
+        })
+        .collect()
 }
 
 /// Espaço reservado acima da pílula na borda de baixo, em px lógicos na
@@ -132,11 +180,23 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
     let margin = margin(theme);
     let rows = rows.clamp(1, MAX_ROWS);
     let mut shoulder = 0.0;
+    let mut parts = 1;
+    let mut gap = 0.0;
     let (width, height, radius) = match shape {
+        Shape::Punch | Shape::Split | Shape::Liquid => {
+            let (part, height, g, n) = parts_geometry(theme, scale, shape, rows);
+            parts = n;
+            gap = g;
+            (
+                f64::from(n) * part + f64::from(n - 1) * g,
+                height,
+                height / 2.0,
+            )
+        }
         Shape::Pill => {
             let height = (theme.size.height * scale).round();
             (
-                (theme.size.width * scale).round(),
+                (theme.size.width_for(rows) * scale).round(),
                 height,
                 (theme.corner_radius * scale).min(height / 2.0),
             )
@@ -152,7 +212,7 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
         }
         Shape::Drop => {
             let d = &theme.shapes.drop;
-            let body = if rows == 2 { d.width_two } else { d.width };
+            let body = d.body_for(rows);
             shoulder = d.shoulder_radius * scale;
             (
                 ((body + 2.0 * d.shoulder_radius) * scale).round(),
@@ -178,6 +238,8 @@ pub fn shape_layout(theme: &Theme, scale: f64, shape: Shape, rows: u8) -> Layout
         },
         margin,
         reserve_above: 0.0,
+        parts,
+        gap,
     }
 }
 
@@ -514,6 +576,8 @@ pub enum Region {
     },
     /// Contorno amostrado da Gota, em px físicos (spec 006, research.md R2).
     Polygon(Vec<(i32, i32)>),
+    /// Várias regiões juntas (spec 010, research.md R2).
+    Union(Vec<Region>),
 }
 
 /// Corpo e raio dos cantos de baixo da Gota (spec 006, research.md R3), a
@@ -572,6 +636,9 @@ pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
     let s = monitor_scale;
     let m = layout.margin;
     let p = &layout.pill;
+    if has_parts(layout.shape) {
+        return parts_region(layout, s);
+    }
     if layout.shape == Shape::Drop {
         let flip = edge == Edge::Bottom;
         let points = drop_outline(p.width, p.height, layout.shoulder, m)
@@ -600,6 +667,56 @@ pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
         rect,
         diameter: (2.0 * (p.radius + m) * s).round() as i32,
     }
+}
+
+/// Região das formas com partes (spec 010, research.md R2): cada parte
+/// ampliada pela margem, menos nos lados que dão para outra parte, que param
+/// na borda da parte: o espaço entre as partes fica todo fora, e o clique ali
+/// passa (FR-006). No Líquido, uma ponte liga as bolhas vizinhas, como o
+/// filtro desenha.
+pub fn parts_region(layout: &Layout, monitor_scale: f64) -> Region {
+    let s = monitor_scale;
+    let m = layout.margin;
+    let p = &layout.pill;
+    let rects = part_rects(layout);
+    let last = rects.len() - 1;
+    let mut out = Vec::new();
+    for (i, r) in rects.iter().enumerate() {
+        let left = if i == 0 { m } else { 0.0 };
+        let x = ((p.x + r.x - left) * s).round() as i32;
+        let y = ((p.y - m) * s).round() as i32;
+        let x2 = if i == last {
+            ((p.x + r.x + r.width + m) * s).round() as i32
+        } else {
+            // O `CreateRoundRectRgn` inclui a coluna da direita: tira 1 para
+            // ela não cair no espaço.
+            ((p.x + r.x + r.width) * s).round() as i32 - 1
+        };
+        let y2 = ((p.y + r.height + m) * s).round() as i32;
+        out.push(Region::RoundRect {
+            rect: RegionRect {
+                x,
+                y,
+                width: x2 - x,
+                height: y2 - y,
+            },
+            diameter: (2.0 * (r.radius + m) * s).round() as i32,
+        });
+        if layout.shape == Shape::Liquid && i < last {
+            // Ponte até a bolha da direita: metade da altura, no meio.
+            let bx = ((p.x + r.x + r.width / 2.0) * s).round() as i32;
+            let bx2 = ((p.x + rects[i + 1].x + r.width / 2.0) * s).round() as i32;
+            let by = ((p.y + r.height / 4.0) * s).round() as i32;
+            let by2 = ((p.y + r.height * 3.0 / 4.0) * s).round() as i32;
+            out.push(Region::Rect(RegionRect {
+                x: bx,
+                y: by,
+                width: bx2 - bx,
+                height: by2 - by,
+            }));
+        }
+    }
+    Region::Union(out)
 }
 
 /// Região da janela: só o traço com o notch escondido; a janela inteira
@@ -1049,9 +1166,9 @@ mod tests {
         let drop = |rows| shape_layout(&theme, 1.0, Shape::Drop, rows).pill.width;
         assert_eq!(drop(1), 116.0);
         assert_eq!(drop(2), 172.0);
-        // Com 3 ou mais, volta à largura de 1 IA (research.md R5).
-        assert_eq!(drop(3), drop(1));
-        assert_eq!(drop(4), drop(1));
+        // Spec 010: com 3, cabem os 3 anéis; com 4 ou mais, 2 anéis e "+N".
+        assert_eq!(drop(3), 267.0);
+        assert_eq!(drop(4), drop(3));
     }
 
     #[test]
@@ -1249,6 +1366,111 @@ mod tests {
         // O traço fica centrado na pílula, não na janela.
         let strip = strip_region(&l, 1.0, Edge::Top, 0.5);
         assert_eq!(strip.x, (l.pill.x + 20.0) as i32);
+    }
+
+    #[test]
+    fn parts_follow_the_shared_table_with_the_frontend() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tests/fixtures/shape-parts-cases.json");
+        let table: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for case in table["cases"].as_array().unwrap() {
+            let shape = Shape::from_id(case["shape"].as_str().unwrap()).unwrap();
+            let scale = case["scale"].as_f64().unwrap();
+            let rows = case["rows"].as_u64().unwrap() as u8;
+            let l = shape_layout(&default_theme(), scale, shape, rows);
+            let e = &case["expected"];
+            let name = case["name"].as_str().unwrap();
+            assert_eq!(u64::from(l.parts), e["parts"].as_u64().unwrap(), "{name}");
+            assert_eq!(l.gap, e["gap"].as_f64().unwrap(), "{name}");
+            assert_eq!(l.pill.width, e["width"].as_f64().unwrap(), "{name}");
+            assert_eq!(l.pill.height, e["height"].as_f64().unwrap(), "{name}");
+            assert_eq!(l.pill.radius, l.pill.height / 2.0, "{name}");
+            let rects = part_rects(&l);
+            let xs: Vec<f64> = rects.iter().map(|r| r.x).collect();
+            let expected: Vec<f64> = e["xs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect();
+            assert_eq!(xs, expected, "{name}");
+            for r in &rects {
+                assert_eq!(r.width, e["partWidth"].as_f64().unwrap(), "{name}");
+            }
+        }
+    }
+
+    #[test]
+    fn split_region_lets_clicks_through_the_gap() {
+        let l = shape_layout(&default_theme(), 1.0, Shape::Split, 2);
+        let Region::Union(parts) = shape_region(&l, 1.0, Edge::Top) else {
+            panic!("partes separadas")
+        };
+        assert_eq!(parts.len(), 2);
+        let rect = |r: &Region| match r {
+            Region::RoundRect { rect, .. } => *rect,
+            _ => panic!(),
+        };
+        let (a, b) = (rect(&parts[0]), rect(&parts[1]));
+        // Lado de fora com a margem inteira; o espaço visível inteiro fica
+        // fora (a região do GDI inclui a coluna `x + width`).
+        assert_eq!(a.x, (l.pill.x - l.margin) as i32);
+        let gap_start = (l.pill.x + 104.0) as i32;
+        let gap_end = gap_start + l.gap as i32;
+        assert_eq!(a.x + a.width, gap_start - 1);
+        assert_eq!(b.x, gap_end);
+        assert_eq!(b.x + b.width, (l.pill.x + l.pill.width + l.margin) as i32);
+        // Em 150%, o mesmo.
+        let Region::Union(parts) = shape_region(&l, 1.5, Edge::Top) else {
+            panic!()
+        };
+        let (a, b) = (rect(&parts[0]), rect(&parts[1]));
+        assert!(a.x + a.width < ((l.pill.x + 104.0) * 1.5).round() as i32);
+        assert!(b.x >= ((l.pill.x + 104.0 + l.gap) * 1.5).round() as i32);
+    }
+
+    #[test]
+    fn punch_parts_are_circles_and_liquid_has_bridges() {
+        let punch = shape_layout(&default_theme(), 1.0, Shape::Punch, 3);
+        assert_eq!(
+            (punch.pill.width, punch.pill.height),
+            (3.0 * 44.0 + 2.0 * 12.0, 44.0)
+        );
+        let Region::Union(parts) = shape_region(&punch, 1.0, Edge::Bottom) else {
+            panic!()
+        };
+        assert_eq!(parts.len(), 3);
+        for part in &parts {
+            let Region::RoundRect { rect, diameter } = part else {
+                panic!()
+            };
+            assert_eq!(*diameter, rect.height, "canto de um círculo");
+        }
+        let liquid = shape_layout(&default_theme(), 1.0, Shape::Liquid, 2);
+        let Region::Union(parts) = shape_region(&liquid, 1.0, Edge::Top) else {
+            panic!()
+        };
+        // Duas bolhas e uma ponte no meio.
+        assert_eq!(parts.len(), 3);
+        let Region::Rect(bridge) = &parts[1] else {
+            panic!("ponte")
+        };
+        assert!(bridge.width > liquid.gap as i32);
+        assert!(bridge.height < liquid.pill.height as i32);
+    }
+
+    #[test]
+    fn pill_and_drop_grow_for_three_ais() {
+        let theme = default_theme();
+        let two = shape_layout(&theme, 1.0, Shape::Pill, 2);
+        let three = shape_layout(&theme, 1.0, Shape::Pill, 3);
+        assert_eq!(two.pill.width, 240.0);
+        assert_eq!(three.pill.width, 320.0, "sem widthThree, width + 80");
+        let drop = shape_layout(&theme, 1.0, Shape::Drop, 3);
+        assert_eq!(drop.pill.width, 267.0);
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 4).pill.width, 267.0);
+        assert_eq!((two.parts, two.gap), (1, 0.0));
     }
 
     #[test]

@@ -630,7 +630,7 @@ describe("formas (spec 006)", () => {
 
   // Nas três formas, no modo escondido (FR-008): o traço centrado na forma,
   // o efeito escolhido e o card abrindo por cima da forma revelada.
-  const shapes = ["pill", "card", "drop"] as const;
+  const shapes = ["pill", "card", "drop", "punch", "split", "liquid"] as const;
   const effects = ["fade", "slide", "zoom", "blur", "dissolve"] as const;
   const shapeCases = shapes.flatMap((shape) => effects.map((effect) => ({ shape, effect })));
 
@@ -674,6 +674,27 @@ describe("formas (spec 006)", () => {
     await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
     expect(cardCalls()).toContainEqual(["set_card_open", expect.objectContaining({ open: true })]);
   });
+
+  it.each(["punch", "split", "liquid"] as const)(
+    "%s: o mouse na segunda parte abre o card daquela IA (spec 010, cenário 1.6)",
+    async (shape) => {
+      const state = { ...defaultState, shape, rows: 2, pill: { x: 10, y: 10, width: 220, height: 44, radius: 22 } };
+      invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
+        if (cmd === "get_notch_state") return Promise.resolve(state);
+        if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+        if (cmd === "set_card_open")
+          return Promise.resolve(args?.open ? { ...state, card: openState.card as typeof defaultState.card } : state);
+        return Promise.resolve(null);
+      });
+      const el = await render();
+      const parts = el.querySelectorAll(".notch__part");
+      expect([...parts].map((p) => p.getAttribute("data-provider"))).toEqual(["claude", "codex"]);
+      await act(async () => pointer("pointerover", el.querySelector("[data-provider=codex] .ring")!));
+      await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+      expect(cardCalls()).toContainEqual(["set_card_open", expect.objectContaining({ open: true })]);
+      expect(el.querySelector(".usage-card__title")!.textContent).toBe("Codex");
+    },
+  );
 
   it("trocar de forma no modo escondido mantém o notch escondido", async () => {
     invoke.mockImplementation((cmd: string) => {
