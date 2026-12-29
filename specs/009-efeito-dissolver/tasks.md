@@ -15,4 +15,4 @@
 - [x] T004 [US1] `src/notch/notch.css`: opacidade não anima no Dissolver; `filter: url(#notch-dissolve)` só com `data-dissolving`; escondido sem pintura; reduzir movimento sem filtro
 - [x] T005 [P] [US1] `src/notch/types.ts` e `src/settings/Settings.tsx`: "dissolve" e o rótulo Dissolver; teste da lista de efeitos
 - [x] T006 Revisão do QA; todas as checagens
-- [ ] T007 Validação do Rodrigo no Windows: Cenário A
+- [x] T007 Validação do Rodrigo no Windows: Cenário A
