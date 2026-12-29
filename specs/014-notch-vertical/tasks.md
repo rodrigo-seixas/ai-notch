@@ -10,4 +10,4 @@
 - [x] T008 [US2] Traço e efeitos na lateral em `themeToCss.ts` e `notch.css`, com testes (FR-007, FR-008)
 - [x] T009 Versão 0.14.0 (FR-012)
 - [x] T010 Revisão do qa-engineer
-- [ ] T011 Validação do Rodrigo no Windows (SC-001 a SC-003)
+- [x] T011 Validação do Rodrigo no Windows (SC-001 a SC-003)

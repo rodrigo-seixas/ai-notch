@@ -15,4 +15,4 @@
 - [x] T010 Anel da semana por fora do anel da sessão, sem mudar a sessão nem o ícone (viewBox com margem e desenho maior em `src/notch/Ring.tsx` e `notch.css`); testes em `src/notch/weekRing.test.tsx`
 - [x] T011 Ícone do provedor com metade da caixa do anel (13 px no padrão em 100%) em `src/notch/Ring.tsx`
 - [x] T012 `ringWidth` 3 no tema padrão (`src-tauri/src/themes/padrao.json`)
-- [ ] T013 Validação do Rodrigo no Windows
+- [x] T013 Validação do Rodrigo no Windows

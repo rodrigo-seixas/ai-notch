@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-29
 
-**Status**: Rascunho, implementado para a validação do Rodrigo no Windows (0.14.0)
+**Status**: Validada pelo Rodrigo no Windows em 29/12/2026 (0.14.0)
 
 **Entrada**: descrição do usuário: "Ao invés de outro provedor, vamos para o notch vertical agora. Quero ver como vai ficar isso." (Rodrigo, 29/12/2026, 16:56). Decisão anterior (docs/personalizacao.md, P01, 26/12/2026): o notch pode ficar em qualquer borda da tela; nas laterais ele fica na vertical, e as pontas de redimensionar passam a ser em cima e embaixo.
 
