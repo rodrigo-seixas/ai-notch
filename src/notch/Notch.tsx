@@ -83,7 +83,9 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
           warningAt={warningAt}
           criticalAt={criticalAt}
           dimmed={isDimmed(snapshot)}
-          label={both ? `${name}, ${snapshot.ring.label}` : snapshot.ring.label}
+          // Sozinho, só o Claude dispensa o nome (spec 003); as outras IAs
+          // sempre dizem qual são (spec 012).
+          label={both || snapshot.provider !== "claude" ? `${name}, ${snapshot.ring.label}` : snapshot.ring.label}
           expired={snapshot.ring.expired}
           provider={snapshot.provider}
           inside={inside}

@@ -75,7 +75,7 @@ mod tests {
     #[tokio::test]
     async fn every_fixture_reaches_the_expected_outcome() {
         type Check = fn(&Outcome) -> bool;
-        let cases: [(&str, Check); 14] = [
+        let cases: [(&str, Check); 15] = [
             ("billing-ok.jsonl", |o| matches!(o, Outcome::Read(_))),
             ("billing-campo-desconhecido.jsonl", |o| {
                 matches!(o, Outcome::Read(_))
@@ -96,17 +96,23 @@ mod tests {
                 *o == Outcome::Failed
             }),
             ("billing-sem-config.jsonl", |o| *o == Outcome::Failed),
-            ("nao-logado.jsonl", |o| *o == Outcome::AuthFailed),
+            ("nao-logado.jsonl", |o| *o == Outcome::SignedOut),
             ("login-vencido.jsonl", |o| *o == Outcome::AuthFailed),
             ("erro-limite.jsonl", |o| *o == Outcome::RateLimited(None)),
             ("metodo-inexistente.jsonl", |o| *o == Outcome::Failed),
             ("erro-generico.jsonl", |o| *o == Outcome::Failed),
             ("notificacoes.jsonl", |o| matches!(o, Outcome::Read(_))),
+            ("initialize-erro.jsonl", |o| *o == Outcome::Failed),
         ];
         for (name, expected) in cases {
             let (outcome, _) = attempt_with(&fixture(name), LONG).await;
             assert!(expected(&outcome), "{name}: {outcome:?}");
         }
+    }
+
+    #[test]
+    fn timeout_is_twenty_seconds() {
+        assert_eq!(TIMEOUT, Duration::from_secs(20));
     }
 
     #[tokio::test]
@@ -129,6 +135,7 @@ mod tests {
             ["GROK", "_HOME"].concat(),
             ["cli-chat", "-proxy"].concat(),
             ["x-xai", "-token"].concat(),
+            ["auth", ".json"].concat(),
         ];
         fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).unwrap() {

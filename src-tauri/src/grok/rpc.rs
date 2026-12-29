@@ -59,7 +59,8 @@ async fn converse<R: AsyncBufRead + Unpin>(stdin: &mut ChildStdin, reader: &mut 
     }
     match wait_response(reader, 1).await {
         Ok(r) if r.get("result").is_some() => {}
-        Ok(r) => return rejected(&r),
+        // Erro no `initialize` (protocolo que mudou): falha, nunca login.
+        Ok(_) => return RpcOutcome::Failed(FailReason::Unreadable),
         Err(reason) => return RpcOutcome::Failed(reason),
     }
     let billing = json!({"jsonrpc": "2.0", "id": 2, "method": METHODS[1], "params": {}});
@@ -225,7 +226,11 @@ pub(crate) mod tests {
     async fn errors_are_classified() {
         assert_eq!(
             read_billing(&fixture("nao-logado.jsonl"), LONG).await,
-            RpcOutcome::Rejected(Outcome::AuthFailed)
+            RpcOutcome::Rejected(Outcome::SignedOut)
+        );
+        assert_eq!(
+            read_billing(&fixture("initialize-erro.jsonl"), LONG).await,
+            RpcOutcome::Failed(FailReason::Unreadable)
         );
         assert_eq!(
             read_billing(&fixture("metodo-inexistente.jsonl"), LONG).await,

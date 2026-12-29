@@ -37,6 +37,7 @@
 ## Fase 6: Acabamento
 
 - [x] T014 Teste que proíbe o código do app de citar a pasta de login do Grok e o endereço interno, em `src-tauri/src/grok/mod.rs` (FR-001)
+- [x] T016 Ajustes da revisão de QA: `Outcome::SignedOut` em `src-tauri/src/provider.rs`, classificação mais estreita e erro no `initialize` como falha em `src-tauri/src/grok/`, teste de ponta a ponta e de vazamento em `src-tauri/src/providers.rs`, rótulo do anel sozinho em `src/notch/Notch.tsx`, linha do Grok testada em `src/settings/Settings.test.tsx` (research.md R6)
 - [ ] T015 Validação do Rodrigo no Windows com a conta real ([quickstart.md](./quickstart.md), SC-001)
 
 ## Dependências

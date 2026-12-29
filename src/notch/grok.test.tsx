@@ -28,6 +28,11 @@ describe("anel do Grok (história 1)", () => {
     expect(rings[2].querySelector('[data-logo="grok"]')).not.toBeNull();
   });
 
+  it("sozinho no notch, o anel ainda diz que é o Grok", () => {
+    const el = render(<Notch snapshots={[grokSnapshot]} />);
+    expect(el.querySelector(".ring")!.getAttribute("aria-label")).toBe("Grok, Semana: 40% usado");
+  });
+
   it("a ordem é Claude, Codex e Grok", () => {
     expect(PROVIDER_ORDER).toEqual(["claude", "codex", "grok"]);
     const merged = mergeSnapshot(mergeSnapshot([grokSnapshot], okSnapshot), codexSnapshot);

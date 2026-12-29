@@ -25,8 +25,10 @@ Base: [docs/pesquisa-provedor-grok.md](../../docs/pesquisa-provedor-grok.md) e a
 |---|---|
 | Cota com percentual | `ok` (depois `stale` se envelhecer) |
 | Sem percentual (Heavy) ou limite zero | `none`, sem medição |
-| Erro com código -32000 ou mensagem de login | `needsAuth` (ou "!" que some, se nunca leu) |
-| Erro com 429 ou "rate limit" | `backoff` (sem `Retry-After`: padrão de 15 min, como o Codex) |
+| Erro com 429 ou "rate limit" (conferido primeiro) | `backoff` (sem `Retry-After`: padrão de 15 min, como o Codex) |
+| Login que venceu ("401", "unauthorized", "token expired", "session expired", "login again") | `needsAuth`: o "!" fica até entrar de novo (spec 011) |
+| Sem login (código -32000, "authentication required", "not logged in", "grok login") | `none`/`notConnected`: o "!" some depois do tempo do tema (spec 011). Resultado novo `SignedOut`, que conta para os 5 minutos (o CLI foi aberto) |
+| Erro no `initialize` | `error` (protocolo mudou), nunca login |
 | Método inexistente (-32601), outro erro, formato mudado | `error`, motivo `rpc` ou `formato` no log |
 | Processo não abre, sai, fica mudo 20 s ou escreve lixo | `error`, motivo `abrir`, `saiu`, `tempo` ou `ilegivel` |
 
@@ -35,3 +37,10 @@ Base: [docs/pesquisa-provedor-grok.md](../../docs/pesquisa-provedor-grok.md) e a
 ## R5. Processo compartilhado
 
 - **Decisão**: o código de abrir o processo escondido, o Job Object, o tempo limite e a leitura de linhas saiu de `codex/rpc.rs` para `cli_rpc.rs`, sem mudar o comportamento. Os testes do Codex continuam passando.
+
+## R6. Ajustes da revisão de QA (29/12/2026)
+
+- Sem login precisava sumir do notch como manda a spec 011: o Grok passou a ter o resultado `SignedOut` (vira "!" que some), separado do login vencido (`needsAuth`, que fica).
+- Classificação mais estreita: palavras soltas como "auth" ou "expired" não bastam, e o limite é conferido antes do login.
+- Teste de ponta a ponta no `ProviderRuntime("grok")`: ok → `stale` → `backoff` → `needsAuth`, e sem login → "!" → escondido, sem vazar e-mail, equipe nem mensagem do CLI em `grok.json`, no log ou no retrato.
+- Achado fora desta spec: o Codex sem login também cai em `needsAuth` e não some depois de 3 min, ao contrário do que a spec 011 descreve. Fica para o Rodrigo decidir se corrige.

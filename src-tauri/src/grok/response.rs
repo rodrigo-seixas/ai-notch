@@ -152,16 +152,36 @@ pub fn parse_billing(result: &Value, fetched_at: i64) -> Outcome {
 }
 
 /// Erro JSON-RPC de `_x.ai/billing` → resultado. Só a classe do erro sai
-/// daqui; a mensagem do CLI é descartada.
+/// daqui; a mensagem do CLI é descartada. Hipótese (research.md R4): o
+/// formato real dos erros ainda não foi visto. Na dúvida, `Failed`.
 pub fn classify_error(code: Option<i64>, message: &str) -> Outcome {
     let m = message.to_lowercase();
-    // -32000 é "autenticação necessária" no protocolo do CLI.
-    let auth = ["auth", "unauthorized", "401", "login", "sign in", "expired"];
-    if code == Some(-32000) || auth.iter().any(|k| m.contains(k)) {
+    let has = |words: &[&str]| words.iter().any(|w| m.contains(w));
+    // Limite primeiro: "rate limit for authenticated user" é espera, não login.
+    if has(&["429", "too many requests", "rate limit"]) {
+        return Outcome::RateLimited(None);
+    }
+    // Login que existia e venceu: o "!" fica até entrar de novo (spec 011).
+    if has(&[
+        "401",
+        "unauthorized",
+        "token expired",
+        "session expired",
+        "login again",
+        "sign in again",
+    ]) {
         return Outcome::AuthFailed;
     }
-    if m.contains("429") || m.contains("too many requests") || m.contains("rate limit") {
-        return Outcome::RateLimited(None);
+    // Nunca entrou: no protocolo do CLI, -32000 é "autenticação necessária".
+    if code == Some(-32000)
+        || has(&[
+            "authentication required",
+            "not authenticated",
+            "not logged in",
+            "grok login",
+        ])
+    {
+        return Outcome::SignedOut;
     }
     Outcome::Failed
 }
@@ -299,10 +319,19 @@ mod tests {
                 r["error"]["message"].as_str().unwrap_or_default(),
             )
         };
-        assert_eq!(class("nao-logado.jsonl"), Outcome::AuthFailed);
+        assert_eq!(class("nao-logado.jsonl"), Outcome::SignedOut);
         assert_eq!(class("login-vencido.jsonl"), Outcome::AuthFailed);
         assert_eq!(class("erro-limite.jsonl"), Outcome::RateLimited(None));
         assert_eq!(class("metodo-inexistente.jsonl"), Outcome::Failed);
         assert_eq!(class("erro-generico.jsonl"), Outcome::Failed);
+        // Palavras soltas não bastam (revisão de QA, R1).
+        assert_eq!(
+            classify_error(Some(-32603), "credits expired"),
+            Outcome::Failed
+        );
+        assert_eq!(
+            classify_error(None, "rate limit for authenticated user"),
+            Outcome::RateLimited(None)
+        );
     }
 }

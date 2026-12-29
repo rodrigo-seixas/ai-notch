@@ -150,7 +150,7 @@ pub fn describe(outcome: &Outcome, detail: &str) -> String {
     let kind = match outcome {
         Outcome::Read(_) => "ok",
         Outcome::NothingMeasured => "sem-medicao",
-        Outcome::NoLogin => "sem-login",
+        Outcome::NoLogin | Outcome::SignedOut => "sem-login",
         Outcome::NotInstalled => "nao-instalado",
         Outcome::AuthFailed => "login-expirado",
         Outcome::RateLimited(_) => "aguardar",
@@ -482,5 +482,78 @@ mod tests {
             }
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Spec 012, SC-002 e FR-006: as respostas sintéticas do Grok passam pela
+    /// máquina até o estado do notch, e nada da conta nem mensagem do CLI vai
+    /// para o arquivo de estado, o log ou o retrato.
+    #[tokio::test]
+    async fn grok_fixtures_reach_every_state_without_leaking_account_data() {
+        use crate::grok::rpc::tests::{fake, fixture};
+        use crate::provider::{DEFAULT_HIDE_AFTER_MS, STALE_AFTER_MS};
+        let long = Duration::from_secs(20);
+        let dir = temp("grok");
+        let mut payloads = Vec::new();
+        let mut rt = ProviderRuntime::new("grok", Some(dir.clone()));
+        let t = now_ms();
+        let (o, d) = grok::attempt_with(&fixture("billing-campo-desconhecido.jsonl"), long).await;
+        let at = t;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.status, ProviderStatus::Ok);
+        assert_eq!(s.ring.as_ref().unwrap().percent, 12.5);
+        payloads.push(serde_json::to_string(&s).unwrap());
+        // Uma falha depois de 15 min: o dado antigo fica, esmaecido.
+        let later = t + STALE_AFTER_MS + 1;
+        let (o, d) = grok::attempt_with(&fake("exit", None), long).await;
+        rt.record(later, o, &d);
+        assert_eq!(rt.snapshot(later).status, ProviderStatus::Stale);
+        let (o, d) = grok::attempt_with(&fixture("erro-limite.jsonl"), long).await;
+        let at = later + MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.status, ProviderStatus::Backoff);
+        let (o, d) = grok::attempt_with(&fixture("login-vencido.jsonl"), long).await;
+        let at = later + 100 * MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        payloads.push(serde_json::to_string(&s).unwrap());
+
+        // Nunca entrou: "!" que some depois do tempo do tema (spec 011), e a
+        // próxima consulta só depois de 5 minutos.
+        let dir2 = temp("grok-sem-login");
+        let mut off = ProviderRuntime::new("grok", Some(dir2.clone()));
+        let (o, d) = grok::attempt_with(&fixture("nao-logado.jsonl"), long).await;
+        let at = t;
+        off.record(at, o, &d);
+        let s = off.snapshot(at);
+        assert_eq!(
+            (s.status, s.none_reason, s.hidden),
+            (ProviderStatus::None, Some(NoneReason::NotConnected), false)
+        );
+        assert!(off.snapshot(t + DEFAULT_HIDE_AFTER_MS + 1).hidden);
+        assert!(!off.machine.should_attempt(t + MIN_INTERVAL_MS - 1));
+        payloads.push(serde_json::to_string(&s).unwrap());
+
+        let mut texts = payloads;
+        for d in [&dir, &dir2] {
+            texts.push(std::fs::read_to_string(d.join("grok.json")).unwrap());
+            texts.push(std::fs::read_to_string(d.join("grok-tentativas.log")).unwrap());
+        }
+        for text in &texts {
+            for sentinel in [
+                "exemplo.invalid",
+                "equipe",
+                "grok login",
+                "session expired",
+                "Too Many",
+            ] {
+                assert!(!text.contains(sentinel), "vazou {sentinel}: {text}");
+            }
+        }
+        for d in [dir, dir2] {
+            std::fs::remove_dir_all(d).unwrap();
+        }
     }
 }
