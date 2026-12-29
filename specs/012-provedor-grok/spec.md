@@ -4,7 +4,7 @@
 
 **Criada em**: 2026-12-29
 
-**Status**: Implementada, aguardando a validação do Rodrigo no Windows
+**Status**: Validada pelo Rodrigo no Windows em 29/12/2026
 
 **Entrada**: descrição do usuário: "Implementar o próximo provedor como sendo o Grok. Podemos fazer este primeiro." (Rodrigo, 29/12/2026). Insumo: [docs/pesquisa-provedor-grok.md](../../docs/pesquisa-provedor-grok.md).
 
