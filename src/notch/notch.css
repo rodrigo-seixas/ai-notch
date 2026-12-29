@@ -405,6 +405,8 @@ body,
 .ring__svg {
   width: var(--ring-size);
   height: var(--ring-size);
+  /* Traço grosso em tamanho grande não é cortado na borda do SVG. */
+  overflow: visible;
 }
 
 .ring__track,
