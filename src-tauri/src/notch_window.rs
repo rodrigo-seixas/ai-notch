@@ -153,6 +153,7 @@ impl NotchRuntime {
             shape: layout.shape,
             rows: self.rows,
             week_ring: self.prefs.week_ring.unwrap_or_default(),
+            providers: self.prefs.shown_providers(),
             card,
             visibility: self.visibility(),
             revealed: !self.hover_mode() || self.revealed,
@@ -216,6 +217,8 @@ pub struct NotchState {
     pub rows: u8,
     /// Traço do anel da semana (spec 013).
     pub week_ring: crate::preferences::WeekRing,
+    /// IAs ligadas no notch, na ordem escolhida (spec 016).
+    pub providers: Vec<&'static str>,
     /// Card de detalhes aberto (spec 003, contracts/provider-snapshot.md).
     pub card: Option<CardRect>,
     /// Spec 004 (contracts/appearance-ipc.md).
@@ -634,8 +637,15 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
 
 /// IAs que o notch mostra agora, pelos retratos do Rust (spec 006, R4).
 fn current_rows<R: Runtime>(app: &AppHandle<R>) -> u8 {
+    // Só as IAs ligadas na lista do notch contam (spec 016).
+    let chosen = app
+        .try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().prefs.shown_providers())
+        .unwrap_or_else(|| crate::preferences::NOTCH_PROVIDERS.to_vec());
     app.try_state::<crate::providers::Providers>()
-        .map(|p| crate::provider::notch_rows(&p.snapshots(crate::claude::client::now_ms())))
+        .map(|p| {
+            crate::provider::notch_rows(&p.snapshots(crate::claude::client::now_ms()), &chosen)
+        })
         .unwrap_or(1)
 }
 
@@ -1293,8 +1303,12 @@ mod tests {
         prefs.visibility.mode = Mode::Hover;
         prefs.shape = Some(Shape::Liquid);
         let rt = runtime_with(prefs, 1.0);
-        assert_eq!(rt.state().shape, Shape::Pill);
+        assert_eq!(rt.state().providers, ["claude", "codex", "grok"]);
+        // Na lateral, o Líquido fica em pé (spec 016); na prévia, deitado.
+        assert_eq!(rt.state().shape, Shape::Liquid);
+        assert!(rt.state().pill.height > rt.state().pill.width);
         let p = rt.preview_state();
+        assert!(p.pill.width > p.pill.height);
         assert_eq!(p.visibility.edge, Edge::Top);
         assert_eq!(p.visibility.mode, Mode::Always);
         assert!(p.revealed);

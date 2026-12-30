@@ -54,6 +54,8 @@ pub struct SettingsView {
     pub appearance: AppearanceView,
     /// Notch da pré-visualização ao vivo (spec 015); `None` sem o notch.
     pub preview: Option<notch_window::NotchState>,
+    /// IAs na ordem do notch e se aparecem (spec 016).
+    pub notch_providers: Vec<preferences::NotchProvider>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -218,6 +220,7 @@ pub fn build_view(
         }),
         providers: Vec::new(),
         preview: None,
+        notch_providers: notch_provider_list(None),
         appearance: AppearanceView::default(),
     }
 }
@@ -251,6 +254,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = shape_hint(chosen, v.edge);
         view.preview = Some(rt.preview_state());
+        view.notch_providers = notch_provider_list(rt.prefs.notch_providers.as_deref());
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
@@ -446,6 +450,46 @@ pub fn set_shape<R: Runtime>(app: AppHandle<R>, shape: Shape) -> SettingsView {
         prefs.shape = Some(shape);
         rt.update_prefs(prefs);
     });
+    current_view(&app)
+}
+
+/// Lista completa das IAs do notch, na ordem, para a tela (spec 016).
+fn notch_provider_list(
+    saved: Option<&[preferences::NotchProvider]>,
+) -> Vec<preferences::NotchProvider> {
+    preferences::notch_providers(saved)
+        .into_iter()
+        .map(|(id, shown)| preferences::NotchProvider {
+            id: id.to_string(),
+            shown,
+        })
+        .collect()
+}
+
+/// Lista recebida da tela, completada e sem repetição. Sem nenhuma IA
+/// ligada, a escolha é recusada (`None`): o notch mostra ao menos uma.
+pub fn accept_notch_providers(
+    list: &[preferences::NotchProvider],
+) -> Option<Vec<preferences::NotchProvider>> {
+    let full = notch_provider_list(Some(list));
+    full.iter().any(|p| p.shown).then_some(full)
+}
+
+/// Quais IAs aparecem e em que ordem (spec 016): vale na hora; as linhas
+/// do notch são refeitas.
+#[tauri::command]
+pub fn set_notch_providers<R: Runtime>(
+    app: AppHandle<R>,
+    list: Vec<preferences::NotchProvider>,
+) -> SettingsView {
+    if let Some(full) = accept_notch_providers(&list) {
+        notch_window::refit(&app, |rt| {
+            let mut prefs = rt.prefs.clone();
+            prefs.notch_providers = Some(full);
+            rt.update_prefs(prefs);
+        });
+        notch_window::sync_rows(&app);
+    }
     current_view(&app)
 }
 
@@ -830,11 +874,38 @@ mod tests {
     }
 
     #[test]
+    fn notch_provider_choice_is_completed_and_needs_one_shown() {
+        use preferences::NotchProvider as P;
+        let p = |id: &str, shown| P {
+            id: id.into(),
+            shown,
+        };
+        assert_eq!(
+            accept_notch_providers(&[p("grok", true), p("claude", false)]),
+            Some(vec![p("grok", true), p("claude", false), p("codex", true)])
+        );
+        assert_eq!(
+            accept_notch_providers(&[p("claude", false), p("codex", false), p("grok", false)]),
+            None
+        );
+        let view = build_view("0.16.0", true, 1.0, false, &[], None);
+        assert_eq!(
+            serde_json::to_value(&view.notch_providers).unwrap(),
+            serde_json::json!([
+                {"id": "claude", "shown": true},
+                {"id": "codex", "shown": true},
+                {"id": "grok", "shown": true}
+            ])
+        );
+    }
+
+    #[test]
     fn shape_hint_warns_about_shapes_drawn_as_a_pill() {
         assert!(shape_hint(Shape::Drop, Edge::Free));
         assert!(!shape_hint(Shape::Drop, Edge::Top));
         for shape in [Shape::Drop, Shape::Punch, Shape::Split, Shape::Liquid] {
-            assert!(shape_hint(shape, Edge::Left) && shape_hint(shape, Edge::Right));
+            // Spec 016: na lateral, todas as formas valem.
+            assert!(!shape_hint(shape, Edge::Left) && !shape_hint(shape, Edge::Right));
             assert!(!shape_hint(shape, Edge::Bottom));
         }
         assert!(!shape_hint(Shape::Card, Edge::Left));

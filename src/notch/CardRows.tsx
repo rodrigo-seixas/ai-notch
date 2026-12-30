@@ -1,13 +1,15 @@
 // Linhas do Cartão (spec 006, história 2; research.md R4): uma por IA, com o
 // anel (que já escreve o percentual), o nome e a hora do reinício da janela
 // que o anel mostra. Sem anel, o texto de estado da pílula, nunca 0%.
-import { notchProviders, ProviderPart } from "./Notch";
+import { ProviderPart } from "./Notch";
 import { PROVIDER_NAMES, find } from "./provider";
-import type { ProviderSnapshot } from "./provider";
+import type { ProviderId, ProviderSnapshot } from "./provider";
 import { shortResetText } from "./usageText";
 
 interface CardRowsProps {
   snapshots: ProviderSnapshot[];
+  /** IAs do notch, na ordem (spec 016). */
+  ids: ProviderId[];
   warningAt: number;
   criticalAt: number;
   now: number;
@@ -20,8 +22,7 @@ function ringReset(s: ProviderSnapshot, now: number): string {
   return w ? shortResetText(w.resetsAt, now, w.expired) : "";
 }
 
-export function CardRows({ snapshots, warningAt, criticalAt, now }: CardRowsProps) {
-  const ids = notchProviders(snapshots);
+export function CardRows({ snapshots, ids, warningAt, criticalAt, now }: CardRowsProps) {
   if (ids.length === 0) {
     return (
       <span className="notch__row">

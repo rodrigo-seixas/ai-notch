@@ -19,11 +19,10 @@ const reducedMotion = () =>
 interface PreviewProps {
   state: NotchState;
   snapshots: ProviderSnapshot[];
-  caption: string;
   now?: number;
 }
 
-export function Preview({ state, snapshots, caption, now }: PreviewProps) {
+export function Preview({ state, snapshots, now }: PreviewProps) {
   const [concealed, setConcealed] = useState(false);
   const [testing, setTesting] = useState(false);
   const timers = useRef<number[]>([]);
@@ -119,12 +118,12 @@ export function Preview({ state, snapshots, caption, now }: PreviewProps) {
               }
               now={now}
               snapshots={snapshots}
+              order={state.providers}
               warningAt={state.theme.usage.warningAt}
               criticalAt={state.theme.usage.criticalAt}
             />
           </div>
         </div>
-        <p className="preview__caption">{caption}</p>
       </div>
     </section>
   );

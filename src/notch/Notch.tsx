@@ -23,8 +23,11 @@ interface NotchProps {
   now?: number;
   /** Medidas da Gota, em px lógicos já na escala. */
   drop?: { width: number; height: number; shoulder: number; edge: Edge };
-  /** Formas com partes (spec 010): largura da forma e espaço entre as partes. */
-  parts?: { width: number; gap: number; scale: number };
+  /** Formas com partes (spec 010): largura da forma e espaço entre as partes.
+   *  Em pé na lateral (spec 016), `width` é a altura e as partes empilham. */
+  parts?: { width: number; gap: number; scale: number; vertical?: boolean };
+  /** IAs ligadas, na ordem escolhida (spec 016). Sem ela, a ordem padrão. */
+  order?: ProviderId[];
 }
 
 /// O que a Gota mostra: a mesma regra das outras formas (spec 010, FR-007).
@@ -106,21 +109,21 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
 // O Claude segue a spec 003; Codex e Grok só aparecem quando têm algo a
 // mostrar (spec 005, FR-014; spec 012). O Copilot (ainda não lido pelo Rust)
 // segue a regra do Claude. Sem nada para mostrar, o nome do app.
+/// Ordem padrão do notch, sem escolha do usuário.
+export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot"];
+
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
-export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
+/// `chosen` é a lista de IAs ligadas pelo usuário, na ordem dele (spec 016).
+export function notchProviders(snapshots: ProviderSnapshot[], chosen: ProviderId[] = DEFAULT_NOTCH_ORDER): ProviderId[] {
   // IA sem login há mais que o tempo do tema: o Rust marca `hidden` e ela
   // sai do notch (spec 011, FR-009 a FR-011).
   const visible = snapshots.filter((s) => !s.hidden);
-  const out: ProviderId[] = [];
-  if (find(visible, "claude")) out.push("claude");
-  // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
-  for (const id of ["codex", "grok"] as const) {
+  return chosen.filter((id) => {
     const s = find(visible, id);
-    if (cliInNotch(s) || (s && isDisconnected(s))) out.push(id);
-  }
-  const copilot = find(visible, "copilot");
-  if (copilot && !(copilot.status === "none" && copilot.noneReason === null)) out.push("copilot");
-  return out;
+    if (id === "claude" || id === "copilot") return s !== null;
+    // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
+    return cliInNotch(s) || (s !== null && isDisconnected(s));
+  });
 }
 
 interface ContentProps {
@@ -188,18 +191,22 @@ export function PartsContent({
   const xs = partXs(parts.width, items.length, parts.gap);
   const partWidth = (parts.width - (items.length - 1) * parts.gap) / items.length;
   // Distância até o centro: é para onde a parte vai ao sumir (Líquido).
+  const toCenter = (x: number) => `${parts.width / 2 - (x + partWidth / 2)}px`;
   const place = (x: number): CSSProperties =>
-    ({
-      left: `${x}px`,
-      width: `${partWidth}px`,
-      "--to-center": `${parts.width / 2 - (x + partWidth / 2)}px`,
-    }) as CSSProperties;
+    (parts.vertical
+      ? { top: `${x}px`, height: `${partWidth}px`, left: 0, width: "100%", "--to-center-y": toCenter(x) }
+      : { left: `${x}px`, width: `${partWidth}px`, "--to-center": toCenter(x) }) as unknown as CSSProperties;
   return (
     <main className={`notch notch--parts notch--${shape}`}>
       {shape === "liquid" && (
         <>
           <svg className="notch__goo-defs" width="0" height="0" aria-hidden="true" focusable="false">
-            <filter id={GOO_FILTER_ID} x="-20%" y="-50%" width="140%" height="200%">
+            <filter
+              id={GOO_FILTER_ID}
+              {...(parts.vertical
+                ? { x: "-50%", y: "-20%", width: "200%", height: "140%" }
+                : { x: "-20%", y: "-50%", width: "140%", height: "200%" })}
+            >
               <feGaussianBlur in="SourceGraphic" stdDeviation={6 * parts.scale} result="blur" />
               <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" />
             </filter>
@@ -282,8 +289,9 @@ export function Notch({
   now = Date.now(),
   drop,
   parts,
+  order,
 }: NotchProps) {
-  const ids = notchProviders(snapshots);
+  const ids = notchProviders(snapshots, order);
   if (shape === "drop") {
     return <DropContent snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} drop={drop} />;
   }
@@ -302,7 +310,7 @@ export function Notch({
   if (shape === "card") {
     return (
       <main className="notch notch--card">
-        <CardRows snapshots={snapshots} warningAt={warningAt} criticalAt={criticalAt} now={now} />
+        <CardRows snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} now={now} />
       </main>
     );
   }

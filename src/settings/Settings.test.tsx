@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
-import { Settings, previewCaption, type SettingsApi } from "./Settings";
+import { Settings, type SettingsApi } from "./Settings";
 import { PREVIEW_PAUSE_MS } from "./Preview";
 import { defaultState, okSnapshot } from "../notch/fixtures";
 import { readFileSync } from "node:fs";
@@ -24,6 +24,11 @@ const base: SettingsView = {
   warnings: [],
   update: null,
   providers: [],
+  notchProviders: [
+    { id: "claude", shown: true },
+    { id: "codex", shown: true },
+    { id: "grok", shown: true },
+  ],
   preview: null,
   appearance: {
     mode: "always",
@@ -52,6 +57,7 @@ function fakeApi(view: SettingsView = base) {
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
     setScaleExact: vi.fn(async (scale: number) => ({ ...view, scale })),
+    setNotchProviders: vi.fn(async (notchProviders: SettingsView["notchProviders"]) => ({ ...view, notchProviders })),
     openPolicyLink: vi.fn(async () => {}),
     closeWindow: vi.fn(async () => {}),
     onCloseRequested: vi.fn(() => () => {}),
@@ -159,23 +165,7 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     const hint = el.querySelector("#shape-hint")!;
     expect(hint.getAttribute("role")).toBe("status");
-    expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
-  });
-
-  it("forma: aviso de Pílula nas laterais (spec 014, FR-003)", async () => {
-    const { api } = fakeApi({
-      ...base,
-      appearance: {
-        ...base.appearance,
-        shape: "liquid",
-        shapes: [...base.appearance.shapes, { id: "liquid", name: "Líquido" }],
-        shapeHint: true,
-      },
-    });
-    const el = await render(api);
-    expect(el.querySelector("#shape-hint")!.textContent).toBe(
-      "Nas laterais da tela, esta forma aparece como pílula por enquanto.",
-    );
+    expect(hint.textContent).toBe("A gota aparece quando o notch encosta numa borda da tela.");
   });
 
   it("efeito: Nenhum, Fade, Deslizar, Zoom, Desfoque ou Dissolver, salvo pelo Rust (FR-013, 004b FR-012, 009 FR-001)", async () => {
@@ -1055,16 +1045,14 @@ describe("nova Aparência (spec 015)", () => {
     preview: { ...defaultState, visibility: { ...defaultState.visibility, edge: "top", effect: "fade", effectMs: 200 } },
   };
 
-  it("pré-visualização ao vivo: o notch com os dados e a legenda das escolhas (FR-004)", async () => {
+  it("pré-visualização ao vivo: o notch com os dados, sem legenda (FR-004; spec 016)", async () => {
     const el = await render(fakeApi(withPreview).api);
     await openTab(el, "Aparência");
     const preview = el.querySelector(".preview")!;
     expect(preview.querySelector("#preview-title")!.textContent).toBe("Pré-visualização ao vivo");
     expect(preview.querySelector(".notch .ring")).not.toBeNull();
-    expect(preview.querySelector(".preview__caption")!.textContent).toBe("Pílula · Anel contínuo · Fade · 100%");
-    expect(previewCaption({ ...base, scalePercent: 120, appearance: { ...base.appearance, shape: "card", weekRing: "dotted", effect: "zoom" } })).toBe(
-      "Cartão · Anel pontilhado · Zoom · 120%",
-    );
+    // Spec 016: sem a legenda das escolhas embaixo do notch.
+    expect(preview.querySelector(".preview__caption")).toBeNull();
   });
 
   it("sem o notch, a pré-visualização não aparece", async () => {
@@ -1183,5 +1171,69 @@ describe("nova Aparência (spec 015)", () => {
     expect(css).toMatch(/color-scheme: dark;/);
     expect(css).toMatch(/html,\s*body,\s*#root \{[^}]*background: var\(--bg\);/);
     expect(css).toMatch(/\.shape-card:has\(input:checked\)/);
+  });
+});
+
+describe("spec 016: IAs no notch, menu à esquerda e Aparência reorganizada", () => {
+  const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLLIElement>(".notch-providers__row")];
+
+  it("liga, desliga e muda a ordem das IAs, pelo Rust (FR-001, FR-002)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await openTab(el, "Provedores");
+    expect(rows(el).map((r) => r.dataset.provider)).toEqual(["claude", "codex", "grok"]);
+    expect(el.querySelector(".notch-providers")!.getAttribute("aria-labelledby")).toBe("notch-providers-title");
+    await act(async () => rows(el)[1].querySelector("input")!.click());
+    expect(api.setNotchProviders).toHaveBeenLastCalledWith([
+      { id: "claude", shown: true },
+      { id: "codex", shown: false },
+      { id: "grok", shown: true },
+    ]);
+    await act(async () => button(el, "Subir Grok").click());
+    expect(rows(el).map((r) => r.dataset.provider)).toEqual(["claude", "grok", "codex"]);
+    // Nas pontas, a seta não faz nada (e não perde o foco).
+    expect(button(el, "Subir Claude").getAttribute("aria-disabled")).toBe("true");
+    const calls = vi.mocked(api.setNotchProviders).mock.calls.length;
+    await act(async () => button(el, "Subir Claude").click());
+    expect(vi.mocked(api.setNotchProviders).mock.calls.length).toBe(calls);
+  });
+
+  it("a última IA ligada não desliga; Descartar volta a lista (FR-003, FR-007)", async () => {
+    const one: SettingsView = {
+      ...base,
+      notchProviders: [
+        { id: "claude", shown: true },
+        { id: "codex", shown: false },
+        { id: "grok", shown: false },
+      ],
+    };
+    const { api } = fakeApi(one);
+    const el = await render(api);
+    await openTab(el, "Provedores");
+    const first = rows(el)[0].querySelector("input")!;
+    expect(first.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => first.click());
+    expect(api.setNotchProviders).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLElement>("#notch-providers-last")!.hidden).toBe(false);
+    await act(async () => button(el, "Descer Claude").click());
+    expect(el.querySelector(".settings__saved")!.textContent).toBe("Alterações pendentes");
+    await act(async () => button(el, "Descartar").click());
+    expect(api.setNotchProviders).toHaveBeenLastCalledWith(one.notchProviders);
+  });
+
+  it("menu lateral à esquerda e Aparência na ordem da imagem, sem legenda (FR-004, FR-005)", async () => {
+    const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");
+    expect(css).toMatch(/\.settings__tab \{[^}]*justify-content: flex-start;/);
+    const el = await render(fakeApi().api);
+    const cards = [...el.querySelectorAll("#panel-appearance > .card")];
+    const titles = cards.map((c) => [...c.querySelectorAll(".card__title")].map((t) => t.textContent));
+    expect(titles).toEqual([
+      ["Forma do notch", "Ao aparecer e sumir"],
+      ["Anel da semana", "Modo de exibição"],
+      [],
+    ]);
+    expect(cards[2].querySelector("#rest-opacity")).not.toBeNull();
+    expect(cards[2].querySelector("#notch-size")).not.toBeNull();
+    expect(el.querySelector(".preview__caption")).toBeNull();
   });
 });

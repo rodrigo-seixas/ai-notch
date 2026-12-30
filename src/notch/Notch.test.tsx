@@ -5,7 +5,7 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
 import { DropContent, Notch, PartsContent, dropContent, notchProviders } from "./Notch";
 import { partsGeometry } from "./parts";
-import { defaultState } from "./fixtures";
+import { codexSnapshot, defaultState, grokSnapshot, okSnapshot } from "./fixtures";
 import type { ProviderId, ProviderSnapshot } from "./provider";
 
 // Guarda do princípio VII (FR-012): fora de themeToCss.ts, nenhum arquivo da
@@ -42,8 +42,17 @@ describe("guarda de aparência fixa", () => {
 describe("IAs no notch", () => {
   const table = JSON.parse(
     readFileSync(join(root, "tests/fixtures/notch-rows-cases.json"), "utf8"),
-  ) as { cases: { name: string; snapshots: Partial<ProviderSnapshot>[]; shown: number; rows: number }[] };
-  it.each(table.cases)("$name", ({ snapshots, shown, rows }) => {
+  ) as {
+    cases: {
+      name: string;
+      snapshots: Partial<ProviderSnapshot>[];
+      shown: number;
+      rows: number;
+      chosen?: ProviderId[];
+      ids?: ProviderId[];
+    }[];
+  };
+  it.each(table.cases)("$name", ({ snapshots, shown, rows, chosen, ids: expected }) => {
     const full = snapshots.map((s) => ({
       ring: null,
       windows: [],
@@ -53,8 +62,9 @@ describe("IAs no notch", () => {
       nextAttemptAt: null,
       ...s,
     })) as ProviderSnapshot[];
-    const ids = notchProviders(full);
+    const ids = notchProviders(full, chosen);
     expect(ids).toHaveLength(shown);
+    if (expected) expect(ids).toEqual(expected);
     expect(Math.min(4, Math.max(1, ids.length))).toBe(rows);
   });
 });
@@ -415,5 +425,55 @@ describe("IA sem login (spec 011)", () => {
     expect(el.querySelector(".notch__alert--disconnected")).toBeNull();
     expect(el.querySelector(".notch__alert")).not.toBeNull();
     r.unmount();
+  });
+});
+
+describe("formas em pé na lateral (spec 016)", () => {
+  const mount = (node: ReactNode) => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    act(() => createRoot(container).render(node));
+    return container;
+  };
+  const snaps = [okSnapshot, codexSnapshot, grokSnapshot];
+
+  it("as partes empilham de cima para baixo e o Líquido some na vertical", () => {
+    const el = mount(
+      <Notch shape="liquid" snapshots={snaps} parts={{ width: 300, gap: 6, scale: 1, vertical: true }} />,
+    );
+    const parts = [...el.querySelectorAll<HTMLElement>(".notch__part")];
+    expect(parts).toHaveLength(3);
+    expect(parts.map((p) => p.style.top)).toEqual(["0px", "102px", "204px"]);
+    expect(parts[0].style.height).toBe("96px");
+    expect(parts[0].style.width).toBe("100%");
+    expect(parts[0].style.getPropertyValue("--to-center-y")).toBe("102px");
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
+    expect(css).toMatch(/\.notch-frame--vertical\.notch-frame--concealed \.notch--liquid \.notch__blob[\s\S]*?translateY\(var\(--to-center-y\)\)/);
+  });
+
+  it("a Gota em pé é a deitada com x e y trocados, com os ombros na borda", () => {
+    const el = mount(<Notch shape="drop" snapshots={snaps} drop={{ width: 40, height: 200, shoulder: 10, edge: "left" }} />);
+    const svg = el.querySelector(".notch__drop")!;
+    expect([svg.getAttribute("width"), svg.getAttribute("height")]).toEqual(["40", "200"]);
+    const fill = svg.querySelector(".notch__drop-fill")!;
+    expect(fill.getAttribute("transform")).toBe("matrix(0 1 1 0 0 0)");
+    const top = mount(<Notch shape="drop" snapshots={snaps} drop={{ width: 200, height: 40, shoulder: 10, edge: "top" }} />);
+    expect(fill.getAttribute("d")).toBe(top.querySelector(".notch__drop-fill")!.getAttribute("d"));
+    const right = mount(<Notch shape="drop" snapshots={snaps} drop={{ width: 40, height: 200, shoulder: 10, edge: "right" }} />);
+    const bottom = mount(<Notch shape="drop" snapshots={snaps} drop={{ width: 200, height: 40, shoulder: 10, edge: "bottom" }} />);
+    expect(right.querySelector(".notch__drop-fill")!.getAttribute("d")).toBe(
+      bottom.querySelector(".notch__drop-fill")!.getAttribute("d"),
+    );
+  });
+
+  it("a ordem escolhida vale no notch e no Cartão", () => {
+    const order = ["grok", "claude"] as ProviderId[];
+    const pill = mount(<Notch snapshots={snaps} order={order} />);
+    expect([...pill.querySelectorAll("[data-provider]")].map((e) => e.getAttribute("data-provider"))).toEqual(["grok", "claude"]);
+    const card = mount(<Notch shape="card" snapshots={snaps} order={order} />);
+    expect([...card.querySelectorAll(".notch__row[data-provider]")].map((e) => e.getAttribute("data-provider"))).toEqual([
+      "grok",
+      "claude",
+    ]);
   });
 });

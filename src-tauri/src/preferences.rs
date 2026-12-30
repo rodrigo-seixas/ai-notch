@@ -59,6 +59,13 @@ pub struct Preferences {
         skip_serializing_if = "Option::is_none"
     )]
     pub week_ring: Option<WeekRing>,
+    /// Quais IAs o notch mostra e em que ordem (spec 016). Ausente: todas,
+    /// na ordem padrão. Entradas que esta versão não entende são ignoradas.
+    #[serde(
+        deserialize_with = "lenient_notch_providers",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub notch_providers: Option<Vec<NotchProvider>>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -161,6 +168,47 @@ where
     Ok(serde_json::from_value(value).ok())
 }
 
+/// IAs que o notch conhece, na ordem padrão (spec 016).
+pub const NOTCH_PROVIDERS: [&str; 3] = ["claude", "codex", "grok"];
+
+/// Uma IA na lista do notch: aparece ou não (spec 016, data-model.md).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotchProvider {
+    pub id: String,
+    pub shown: bool,
+}
+
+fn lenient_notch_providers<'de, D>(deserializer: D) -> Result<Option<Vec<NotchProvider>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(value.as_array().map(|list| {
+        list.iter()
+            .filter_map(|v| serde_json::from_value(v.clone()).ok())
+            .collect()
+    }))
+}
+
+/// Lista completa e sem repetição: a ordem salva para as IAs conhecidas e,
+/// no fim, as que faltam (uma IA nova aparece ligada).
+pub fn notch_providers(saved: Option<&[NotchProvider]>) -> Vec<(&'static str, bool)> {
+    let mut out: Vec<(&'static str, bool)> = Vec::new();
+    for entry in saved.unwrap_or_default() {
+        if let Some(id) = NOTCH_PROVIDERS.iter().find(|k| **k == entry.id)
+            && !out.iter().any(|(o, _)| o == id)
+        {
+            out.push((id, entry.shown));
+        }
+    }
+    for id in NOTCH_PROVIDERS {
+        if !out.iter().any(|(o, _)| *o == id) {
+            out.push((id, true));
+        }
+    }
+    out
+}
+
 fn lenient_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
 where
     D: serde::Deserializer<'de>,
@@ -200,6 +248,7 @@ impl Default for Preferences {
             shape: None,
             auto_update: None,
             week_ring: None,
+            notch_providers: None,
             extra: serde_json::Map::new(),
         }
     }
@@ -209,6 +258,15 @@ impl Preferences {
     /// Busca de atualizações ligada (spec 007, FR-005): o padrão é ligada.
     pub fn auto_update_enabled(&self) -> bool {
         self.auto_update.unwrap_or(true)
+    }
+
+    /// IAs ligadas no notch, na ordem escolhida (spec 016).
+    pub fn shown_providers(&self) -> Vec<&'static str> {
+        notch_providers(self.notch_providers.as_deref())
+            .into_iter()
+            .filter(|(_, shown)| *shown)
+            .map(|(id, _)| id)
+            .collect()
     }
 
     /// Escala dentro da faixa permitida; valor inválido volta para 1,0.
@@ -621,6 +679,34 @@ mod tests {
                 .get("shortcut")
                 .is_none()
         );
+    }
+
+    #[test]
+    fn notch_providers_are_lenient_complete_and_ordered() {
+        // Ausente: todas, na ordem padrão.
+        let p = Preferences::default();
+        assert_eq!(p.shown_providers(), ["claude", "codex", "grok"]);
+        // Ordem salva, IA desligada, repetida, desconhecida e entrada estranha.
+        let raw = r#"{"notchProviders":[{"id":"grok","shown":true},{"id":"claude","shown":false},
+            {"id":"grok","shown":false},{"id":"gemini","shown":true},42,{"id":"codex"}]}"#;
+        let p: Preferences = serde_json::from_str(raw).unwrap();
+        assert_eq!(
+            notch_providers(p.notch_providers.as_deref()),
+            [("grok", true), ("claude", false), ("codex", true)]
+        );
+        assert_eq!(p.shown_providers(), ["grok", "codex"]);
+        // Valor que não é lista vale como ausente; regravar mantém a escolha.
+        let p: Preferences = serde_json::from_str(r#"{"notchProviders":"x"}"#).unwrap();
+        assert_eq!(p.notch_providers, None);
+        let p = Preferences {
+            notch_providers: Some(vec![NotchProvider {
+                id: "codex".into(),
+                shown: false,
+            }]),
+            ..Default::default()
+        };
+        let back: Preferences = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert_eq!(back.shown_providers(), ["claude", "grok"]);
     }
 
     #[test]

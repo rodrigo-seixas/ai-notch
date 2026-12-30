@@ -2,7 +2,7 @@
 // voltar a ele no Cancelar (spec 008, research.md R1). Função pura: a tela
 // só executa os passos devolvidos.
 import type { Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
-import type { SettingsView } from "./types";
+import type { NotchProviderChoice, SettingsView } from "./types";
 
 export interface Snapshot {
   visible: boolean;
@@ -15,6 +15,8 @@ export interface Snapshot {
   autostart: boolean;
   autoUpdate: boolean;
   shortcut: string | null;
+  /** IAs do notch e a ordem (spec 016). */
+  notchProviders: NotchProviderChoice[];
 }
 
 export type UndoStep =
@@ -27,7 +29,8 @@ export type UndoStep =
   | { kind: "scale"; value: number }
   | { kind: "autostart"; value: boolean }
   | { kind: "autoUpdate"; value: boolean }
-  | { kind: "shortcut"; value: string | null };
+  | { kind: "shortcut"; value: string | null }
+  | { kind: "notchProviders"; value: NotchProviderChoice[] };
 
 export function takeSnapshot(view: SettingsView): Snapshot {
   return {
@@ -41,6 +44,7 @@ export function takeSnapshot(view: SettingsView): Snapshot {
     autostart: view.autostart,
     autoUpdate: view.autoUpdate,
     shortcut: view.appearance.shortcut,
+    notchProviders: view.notchProviders ?? [],
   };
 }
 
@@ -64,5 +68,7 @@ export function undoSteps(snapshot: Snapshot, current: Snapshot): UndoStep[] {
   if (current.autoUpdate !== snapshot.autoUpdate)
     steps.push({ kind: "autoUpdate", value: snapshot.autoUpdate });
   if (current.shortcut !== snapshot.shortcut) steps.push({ kind: "shortcut", value: snapshot.shortcut });
+  if (JSON.stringify(current.notchProviders) !== JSON.stringify(snapshot.notchProviders))
+    steps.push({ kind: "notchProviders", value: snapshot.notchProviders });
   return steps;
 }

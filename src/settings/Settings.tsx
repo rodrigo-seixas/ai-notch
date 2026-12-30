@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, Settings as SettingsIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, ChevronDown, ChevronUp, Settings as SettingsIcon } from "lucide-react";
 import { Preview } from "./Preview";
 import { ShapeIcon } from "./ShapeIcon";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
-import type { SettingsView } from "./types";
+import type { NotchProviderChoice, SettingsView } from "./types";
 import type { Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
 import { ProviderLogo } from "../notch/ProviderLogo";
 import { PROVIDER_NAMES, isStarting, type ProviderSnapshot } from "../notch/provider";
@@ -27,6 +27,8 @@ export interface SettingsApi extends ShortcutApi {
   setRestOpacity(percent: number): Promise<SettingsView>;
   setShape(shape: Shape): Promise<SettingsView>;
   setWeekRing(style: WeekRing): Promise<SettingsView>;
+  /** Quais IAs aparecem no notch e em que ordem (spec 016). */
+  setNotchProviders(list: NotchProviderChoice[]): Promise<SettingsView>;
   /** Tamanho exato, usado pelo Cancelar (spec 008). */
   setScaleExact(scale: number): Promise<SettingsView>;
   openPolicyLink(kind: "privacy" | "signing"): Promise<void>;
@@ -53,15 +55,6 @@ const WEEK_RINGS: [WeekRing, string][] = [
 /** Limites do slider de tamanho, em % (os mesmos do Rust: 50% a 200%). */
 const MIN_SIZE = 50;
 const MAX_SIZE = 200;
-
-/// Legenda da pré-visualização: forma, anel, efeito e tamanho (spec 015).
-export function previewCaption(view: SettingsView): string {
-  const a = view.appearance;
-  const shape = a.shapes.find((s) => s.id === a.shape)?.name ?? a.shape;
-  const ring = a.weekRing === "dotted" ? "Anel pontilhado" : "Anel contínuo";
-  const effect = EFFECTS.find(([id]) => id === a.effect)?.[1] ?? a.effect;
-  return `${shape} · ${ring} · ${effect} · ${view.scalePercent}%`;
-}
 
 const EFFECTS: [Effect, string][] = [
   ["none", "Nenhum"],
@@ -90,6 +83,88 @@ const CONNECTION = {
   noData: { Icon: CircleHelp, label: "Sem dados" },
 } as const;
 
+/// Quais IAs aparecem no notch e em que ordem (spec 016). Quantas: as
+/// ligadas. Pelo menos uma fica ligada; as setas mudam a posição.
+function NotchProviderList({
+  list,
+  onChange,
+}: {
+  list: NotchProviderChoice[];
+  onChange: (list: NotchProviderChoice[]) => void;
+}) {
+  const shownCount = list.filter((p) => p.shown).length;
+  const toggle = (i: number) => onChange(list.map((p, j) => (j === i ? { ...p, shown: !p.shown } : p)));
+  const move = (i: number, delta: number) => {
+    const next = [...list];
+    [next[i], next[i + delta]] = [next[i + delta], next[i]];
+    onChange(next);
+  };
+  return (
+    <div className="card">
+      <h3 id="notch-providers-title" className="card__title">
+        No notch
+      </h3>
+      <p className="card__lead">
+        Escolha quais IAs aparecem e em que ordem. {shownCount === 1 ? "1 IA ligada" : `${shownCount} IAs ligadas`}; uma IA
+        ligada só aparece quando tem algo a mostrar.
+      </p>
+      <ol className="notch-providers" aria-labelledby="notch-providers-title">
+        {list.map((p, i) => {
+          const name = PROVIDER_NAMES[p.id];
+          const last = p.shown && shownCount === 1;
+          return (
+            <li key={p.id} className="notch-providers__row" data-provider={p.id}>
+              <span className="notch-providers__pos" aria-hidden="true">
+                {i + 1}
+              </span>
+              <ProviderLogo provider={p.id} className="provider-row__logo" />
+              <label className="notch-providers__name">
+                <input
+                  type="checkbox"
+                  checked={p.shown}
+                  aria-disabled={last}
+                  aria-describedby={last ? "notch-providers-last" : undefined}
+                  onChange={() => {
+                    if (!last) toggle(i);
+                  }}
+                />
+                {name}
+              </label>
+              <span className="notch-providers__move">
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={`Subir ${name}`}
+                  aria-disabled={i === 0}
+                  onClick={() => {
+                    if (i > 0) move(i, -1);
+                  }}
+                >
+                  <ChevronUp aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={`Descer ${name}`}
+                  aria-disabled={i === list.length - 1}
+                  onClick={() => {
+                    if (i < list.length - 1) move(i, 1);
+                  }}
+                >
+                  <ChevronDown aria-hidden="true" />
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      <p id="notch-providers-last" className="card__lead" hidden={shownCount !== 1}>
+        Pelo menos uma IA fica ligada.
+      </p>
+    </div>
+  );
+}
+
 /// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena e
 /// o estado à direita (spec 011, FR-007).
 function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: number }) {
@@ -116,10 +191,9 @@ function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: numbe
 }
 
 /// Aviso de forma desenhada como Pílula (spec 006; spec 014, FR-003).
-function shapeHintText(shape: string): string {
-  return shape === "drop"
-    ? "A gota aparece quando o notch encosta no topo ou na base."
-    : "Nas laterais da tela, esta forma aparece como pílula por enquanto.";
+/// Só a Gota solta na tela vira pílula (spec 016: nas laterais, todas valem).
+function shapeHintText(): string {
+  return "A gota aparece quando o notch encosta numa borda da tela.";
 }
 
 export function Settings({ api }: { api: SettingsApi }) {
@@ -265,6 +339,8 @@ export function Settings({ api }: { api: SettingsApi }) {
         return api.setAutoUpdate(step.value);
       case "shortcut":
         return step.value === null ? api.clearShortcut() : api.setShortcut(step.value);
+      case "notchProviders":
+        return api.setNotchProviders(step.value);
     }
   };
   // Salvar (spec 011, FR-001 e FR-002): as mudanças já valem; o estado
@@ -472,30 +548,52 @@ export function Settings({ api }: { api: SettingsApi }) {
           <h2>Aparência</h2>
           <p className="section-lead">Personalize o formato, o comportamento e a animação do AI Notch na sua tela.</p>
           {view.preview && (
-            <Preview state={view.preview} snapshots={view.providers} caption={previewCaption(shown)} now={now} />
+            <Preview state={view.preview} snapshots={view.providers} now={now} />
           )}
-          <fieldset className="card">
-            <legend className="card__title">Forma do notch</legend>
-            <p className="card__lead">Escolha como o indicador se integra à borda do monitor.</p>
-            <div className="shape-grid">
-              {view.appearance.shapes.map(({ id, name }) => (
-                <label key={id} className="shape-card">
-                  <input
-                    type="radio"
-                    name="notch-shape"
-                    value={id}
-                    checked={view.appearance.shape === id}
-                    onChange={() => run(api.setShape(id))}
-                  />
-                  <ShapeIcon shape={id} />
-                  {name}
-                </label>
-              ))}
+          <div className="card">
+            <fieldset className="plain">
+              <legend className="card__title">Forma do notch</legend>
+              <p className="card__lead">Escolha como o indicador se integra à borda do monitor.</p>
+              <div className="shape-grid">
+                {view.appearance.shapes.map(({ id, name }) => (
+                  <label key={id} className="shape-card">
+                    <input
+                      type="radio"
+                      name="notch-shape"
+                      value={id}
+                      checked={view.appearance.shape === id}
+                      onChange={() => run(api.setShape(id))}
+                    />
+                    <ShapeIcon shape={id} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+              <p id="shape-hint" className="warning-text" role="status">
+                {view.appearance.shapeHint ? shapeHintText() : ""}
+              </p>
+            </fieldset>
+            <div className="setting-row--divided">
+            <fieldset className="plain">
+              <legend className="card__title">Ao aparecer e sumir</legend>
+              <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
+              <div className="chips">
+                {EFFECTS.map(([effect, text]) => (
+                  <label key={effect} className="chip">
+                    <input
+                      type="radio"
+                      name="reveal-effect"
+                      value={effect}
+                      checked={view.appearance.effect === effect}
+                      onChange={() => run(api.setEffect(effect))}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             </div>
-            <p id="shape-hint" className="warning-text" role="status">
-              {view.appearance.shapeHint ? shapeHintText(view.appearance.shape) : ""}
-            </p>
-          </fieldset>
+          </div>
           <div className="card">
             <div className="setting-row" role="radiogroup" aria-labelledby="week-ring-title">
               <div className="setting-row__text">
@@ -543,25 +641,7 @@ export function Settings({ api }: { api: SettingsApi }) {
             </div>
           </div>
           <div className="card">
-            <fieldset className="plain">
-              <legend className="card__title">Ao aparecer e sumir</legend>
-              <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
-              <div className="chips">
-                {EFFECTS.map(([effect, text]) => (
-                  <label key={effect} className="chip">
-                    <input
-                      type="radio"
-                      name="reveal-effect"
-                      value={effect}
-                      checked={view.appearance.effect === effect}
-                      onChange={() => run(api.setEffect(effect))}
-                    />
-                    {text}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <div className="slider-row setting-row--divided">
+            <div className="slider-row">
               <div className="slider-row__head">
                 <label htmlFor="rest-opacity">Opacidade em repouso</label>
                 <output className="value-chip" htmlFor="rest-opacity">
@@ -657,6 +737,7 @@ export function Settings({ api }: { api: SettingsApi }) {
               ))}
             </ul>
           </div>
+          <NotchProviderList list={view.notchProviders} onChange={(list) => run(api.setNotchProviders(list))} />
         </section>
 
         <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={tab !== "about"}>

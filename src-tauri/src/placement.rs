@@ -145,8 +145,7 @@ impl Default for Form {
 pub fn effective_shape(chosen: Shape, edge: Edge) -> Shape {
     match (chosen, edge) {
         (Shape::Drop, Edge::Free) => Shape::Pill,
-        (Shape::Card, _) => Shape::Card,
-        (_, Edge::Left | Edge::Right) => Shape::Pill,
+        // Spec 016: nas laterais, todas as formas valem (giradas).
         (shape, _) => shape,
     }
 }
@@ -178,7 +177,9 @@ pub fn layout_for(theme: &Theme, scale: f64, edge: Edge, form: Form) -> Layout {
 /// com a forma no meio.
 fn side_layout(l: &mut Layout, theme: &Theme, scale: f64, edge: Edge) {
     let m = l.margin;
-    if l.shape == Shape::Pill {
+    // A forma fica em pé (spec 014; spec 016 para Gota, Furo, Dividido e
+    // Líquido): largura e altura trocadas. O Cartão não gira.
+    if l.shape != Shape::Card {
         std::mem::swap(&mut l.pill.width, &mut l.pill.height);
     }
     let reserve = (theme.usage.card.width * scale).round() + (CARD_GAP * scale).ceil();
@@ -772,6 +773,25 @@ pub fn drop_outline(width: f64, height: f64, f: f64, m: f64) -> Vec<(f64, f64)> 
 /// aparecendo; fora dele, os cliques vão para o que está atrás (FR-007). A
 /// reserva acima da forma, na base, também fica de fora.
 pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
+    if is_side(edge) && layout.shape != Shape::Card {
+        // Em pé (spec 016): a região da forma deitada, com x e y trocados.
+        // A esquerda faz o papel do topo; a direita, o da base.
+        let p = &layout.pill;
+        let mut lying = *layout;
+        lying.pill = Pill {
+            x: p.y,
+            y: p.x,
+            width: p.height,
+            height: p.width,
+            radius: p.radius,
+        };
+        let as_edge = if edge == Edge::Right {
+            Edge::Bottom
+        } else {
+            Edge::Top
+        };
+        return transpose(shape_region(&lying, monitor_scale, as_edge));
+    }
     let s = monitor_scale;
     let m = layout.margin;
     let p = &layout.pill;
@@ -805,6 +825,27 @@ pub fn shape_region(layout: &Layout, monitor_scale: f64, edge: Edge) -> Region {
     Region::RoundRect {
         rect,
         diameter: (2.0 * (p.radius + m) * s).round() as i32,
+    }
+}
+
+/// Troca x e y de uma região (forma em pé na lateral, spec 016).
+fn transpose(region: Region) -> Region {
+    let flip = |r: RegionRect| RegionRect {
+        x: r.y,
+        y: r.x,
+        width: r.height,
+        height: r.width,
+    };
+    match region {
+        Region::Rect(r) => Region::Rect(flip(r)),
+        Region::RoundRect { rect, diameter } => Region::RoundRect {
+            rect: flip(rect),
+            diameter,
+        },
+        Region::Polygon(points) => {
+            Region::Polygon(points.into_iter().map(|(x, y)| (y, x)).collect())
+        }
+        Region::Union(parts) => Region::Union(parts.into_iter().map(transpose).collect()),
     }
 }
 
@@ -2347,8 +2388,10 @@ mod tests {
     }
 
     #[test]
-    fn side_edges_draw_only_the_pill_and_the_card() {
+    fn side_edges_draw_every_shape_standing_up() {
+        let theme = default_theme();
         for edge in [Edge::Left, Edge::Right] {
+            // Spec 016: todas as formas valem na lateral, em pé.
             for shape in [
                 Shape::Pill,
                 Shape::Drop,
@@ -2356,11 +2399,19 @@ mod tests {
                 Shape::Split,
                 Shape::Liquid,
             ] {
-                assert_eq!(effective_shape(shape, edge), Shape::Pill, "{shape:?}");
+                assert_eq!(effective_shape(shape, edge), shape, "{shape:?}");
+                let side = layout_for(&theme, 1.0, edge, form(shape, 2));
+                let top = layout_for(&theme, 1.0, Edge::Top, form(shape, 2));
+                assert_eq!(side.shape, shape);
+                assert_eq!(
+                    (side.pill.width, side.pill.height),
+                    (top.pill.height, top.pill.width),
+                    "{shape:?}"
+                );
+                assert_eq!(side.parts, top.parts);
             }
             assert_eq!(effective_shape(Shape::Card, edge), Shape::Card);
-            // O Cartão não gira (FR-003).
-            let theme = default_theme();
+            // O Cartão não gira (FR-003 da spec 014).
             let card = layout_for(&theme, 1.0, edge, form(Shape::Card, 2));
             let card_top = layout_for(&theme, 1.0, Edge::Top, form(Shape::Card, 2));
             assert_eq!(card.pill.width, card_top.pill.width);
@@ -2369,6 +2420,80 @@ mod tests {
         }
         assert!(is_side(Edge::Left) && is_side(Edge::Right));
         assert!(!is_side(Edge::Top) && !is_side(Edge::Bottom) && !is_side(Edge::Free));
+    }
+
+    #[test]
+    fn side_regions_are_the_lying_region_transposed() {
+        let theme = default_theme();
+        let bounds = |r: &Region| -> (i32, i32, i32, i32) {
+            let mut b = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+            let mut add = |x: i32, y: i32| {
+                b = (b.0.min(x), b.1.min(y), b.2.max(x), b.3.max(y));
+            };
+            fn walk(r: &Region, add: &mut dyn FnMut(i32, i32)) {
+                match r {
+                    Region::Rect(q) | Region::RoundRect { rect: q, .. } => {
+                        add(q.x, q.y);
+                        add(q.x + q.width, q.y + q.height);
+                    }
+                    Region::Polygon(p) => p.iter().for_each(|&(x, y)| add(x, y)),
+                    Region::Union(u) => u.iter().for_each(|r| walk(r, add)),
+                }
+            }
+            walk(r, &mut add);
+            b
+        };
+        for shape in [Shape::Drop, Shape::Punch, Shape::Split, Shape::Liquid] {
+            for edge in [Edge::Left, Edge::Right] {
+                let l = layout_for(&theme, 1.0, edge, form(shape, 3));
+                let r = shape_region(&l, 1.0, edge);
+                let (x0, y0, x1, y1) = bounds(&r);
+                let p = l.pill;
+                // A região cobre a forma em pé (mais a margem) e fica nela.
+                assert!(
+                    x0 <= p.x as i32 && x1 >= (p.x + p.width) as i32,
+                    "{shape:?} {edge:?}"
+                );
+                assert!(
+                    y0 <= p.y as i32 && y1 >= (p.y + p.height) as i32,
+                    "{shape:?} {edge:?}"
+                );
+                assert!(y1 - y0 > x1 - x0, "em pé: mais alta que larga ({shape:?})");
+                assert!(
+                    x1 <= l.window_size.width as i32 + 1 && y1 <= l.window_size.height as i32 + 1
+                );
+            }
+            // Com partes, uma região por parte, empilhadas de cima para baixo.
+            if has_parts(shape) {
+                let l = layout_for(&theme, 1.0, Edge::Left, form(shape, 3));
+                let Region::Union(parts) = shape_region(&l, 1.0, Edge::Left) else {
+                    panic!("{shape:?}");
+                };
+                let ys: Vec<i32> = parts
+                    .iter()
+                    .filter_map(|r| match r {
+                        Region::RoundRect { rect, .. } => Some(rect.y),
+                        _ => None,
+                    })
+                    .collect();
+                assert_eq!(ys.len(), 3);
+                assert!(ys.windows(2).all(|w| w[0] < w[1]));
+            }
+        }
+        // Gota: o lado reto fica na borda da tela (esquerda ou direita).
+        let left = layout_for(&theme, 1.0, Edge::Left, form(Shape::Drop, 1));
+        let Region::Polygon(pts) = shape_region(&left, 1.0, Edge::Left) else {
+            panic!()
+        };
+        assert!(pts.iter().any(|&(x, _)| x < left.pill.x as i32));
+        let right = layout_for(&theme, 1.0, Edge::Right, form(Shape::Drop, 1));
+        let Region::Polygon(pts) = shape_region(&right, 1.0, Edge::Right) else {
+            panic!()
+        };
+        assert!(
+            pts.iter()
+                .any(|&(x, _)| x > (right.pill.x + right.pill.width) as i32)
+        );
     }
 
     #[test]

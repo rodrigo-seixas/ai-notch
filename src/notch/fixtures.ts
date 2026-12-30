@@ -39,6 +39,7 @@ export const defaultState: NotchState = {
   shape: "pill",
   rows: 1,
   weekRing: "solid",
+  providers: ["claude", "codex", "grok"],
   card: null,
   visibility: {
     mode: "always",

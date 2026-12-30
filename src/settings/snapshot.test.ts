@@ -13,6 +13,11 @@ const start: Snapshot = {
   autostart: true,
   autoUpdate: true,
   shortcut: null,
+  notchProviders: [
+    { id: "claude", shown: true },
+    { id: "codex", shown: true },
+    { id: "grok", shown: true },
+  ],
 };
 
 describe("retrato e Cancelar (spec 008, research.md R1)", () => {
@@ -47,6 +52,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       autostart: false,
       autoUpdate: false,
       shortcut: "Ctrl+Alt+K",
+      notchProviders: [{ id: "grok", shown: true }],
     };
     expect(undoSteps(start, changed).map((s) => s.kind)).toEqual([
       "visible",
@@ -59,11 +65,13 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       "autostart",
       "autoUpdate",
       "shortcut",
+      "notchProviders",
     ]);
   });
 
   it("o que muda por fora (atualização, provedores, avisos) não entra no retrato", () => {
     const view = {
+      notchProviders: [],
       version: "0.9.0",
       visible: true,
       scalePercent: 100,
