@@ -465,6 +465,17 @@ fieldset.setting-row {
   gap: 10px;
 }
 
+.card:has(.shape-grid) {
+  container-type: inline-size;
+}
+
+/* Com espaço, as seis formas numa linha, como na referência (spec 016). */
+@container (min-width: 700px) {
+  .shape-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}
+
 .shape-card {
   position: relative;
   display: flex;
