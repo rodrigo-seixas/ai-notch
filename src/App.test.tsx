@@ -801,3 +801,34 @@ describe("anel da semana (spec 013)", () => {
     }
   });
 });
+
+describe("spec 016: IAs escolhidas e formas em pé", () => {
+  const withSnapshots = (state: typeof defaultState) =>
+    invoke.mockImplementation((cmd: string, args?: { open?: boolean }) => {
+      if (cmd === "get_notch_state") return Promise.resolve(state);
+      if (cmd === "get_provider_snapshots") return Promise.resolve([okSnapshot, codexSnapshot]);
+      if (cmd === "set_card_open") return Promise.resolve(args?.open ? { ...state, card: openState.card } : state);
+      return Promise.resolve(null);
+    });
+
+  it("IA desligada não aparece no notch nem no card de detalhes", async () => {
+    withSnapshots({ ...defaultState, providers: ["codex"] });
+    const el = await render();
+    expect([...el.querySelectorAll(".notch [data-provider]")].map((e) => e.getAttribute("data-provider"))).toEqual(["codex"]);
+    await act(async () => pointer("pointerover", el.querySelector(".notch")!));
+    await act(async () => vi.advanceTimersByTime(CARD_DELAY_MS));
+    expect(el.querySelector(".usage-card__title")?.textContent).toBe("Codex");
+  });
+
+  it("na lateral esquerda, o Líquido empilha as partes pela altura da forma", async () => {
+    const pill = { x: 10, y: 10, width: 43, height: 198, radius: 21 };
+    withSnapshots({ ...defaultState, shape: "liquid", rows: 2, pill, visibility: { ...defaultState.visibility, edge: "left" } });
+    const el = await render();
+    expect(el.querySelector(".notch-frame")!.classList.contains("notch-frame--vertical")).toBe(true);
+    const parts = [...el.querySelectorAll<HTMLElement>(".notch__part")];
+    expect(parts).toHaveLength(2);
+    expect(parts[0].style.top).toBe("0px");
+    expect(parseFloat(parts[1].style.top)).toBeGreaterThan(90);
+    expect(parts[0].style.width).toBe("100%");
+  });
+});

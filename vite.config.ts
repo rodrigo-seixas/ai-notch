@@ -29,6 +29,9 @@ export default defineConfig(() => ({
     environment: "jsdom",
     // Só os testes do frontend; scripts/ e .claude/hooks/ rodam no node --test.
     include: ["src/**/*.test.{ts,tsx}"],
+    // A tela de Configurações monta a janela inteira a cada teste; com os
+    // arquivos rodando em paralelo, 5 s às vezes não bastam (spec 016).
+    testTimeout: 15_000,
   },
 
   // Opções do Vite pensadas para o Tauri, aplicadas só em `tauri dev` e `tauri build`:

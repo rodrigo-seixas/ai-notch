@@ -483,12 +483,26 @@ pub fn set_notch_providers<R: Runtime>(
     list: Vec<preferences::NotchProvider>,
 ) -> SettingsView {
     if let Some(full) = accept_notch_providers(&list) {
+        // Linhas contadas com a lista nova antes do ajuste, e as duas
+        // gravadas juntas: um ajuste só, sem estado intermediário (revisão
+        // de QA da spec 016).
+        let shown: Vec<&str> = full
+            .iter()
+            .filter(|p| p.shown)
+            .map(|p| p.id.as_str())
+            .collect();
+        let rows = app
+            .try_state::<providers::Providers>()
+            .map(|p| {
+                crate::provider::notch_rows(&p.snapshots(crate::claude::client::now_ms()), &shown)
+            })
+            .unwrap_or(1);
         notch_window::refit(&app, |rt| {
             let mut prefs = rt.prefs.clone();
             prefs.notch_providers = Some(full);
             rt.update_prefs(prefs);
+            rt.rows = rows;
         });
-        notch_window::sync_rows(&app);
     }
     current_view(&app)
 }

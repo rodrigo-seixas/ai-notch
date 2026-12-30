@@ -1219,7 +1219,13 @@ describe("spec 016: IAs no notch, menu à esquerda e Aparência reorganizada", (
     expect(el.querySelector(".settings__saved")!.textContent).toBe("Alterações pendentes");
     await act(async () => button(el, "Descartar").click());
     expect(api.setNotchProviders).toHaveBeenLastCalledWith(one.notchProviders);
-  });
+    // Esc (e o X, que usa o mesmo caminho) também volta a lista e fecha.
+    await act(async () => button(el, "Descer Claude").click());
+    vi.mocked(api.setNotchProviders).mockClear();
+    await act(async () => pressEsc());
+    expect(api.setNotchProviders).toHaveBeenCalledWith(one.notchProviders);
+    expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  }, 15_000);
 
   it("menu lateral à esquerda e Aparência na ordem da imagem, sem legenda (FR-004, FR-005)", async () => {
     const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");

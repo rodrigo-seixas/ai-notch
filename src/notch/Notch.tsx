@@ -110,7 +110,8 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
 // mostrar (spec 005, FR-014; spec 012). O Copilot (ainda não lido pelo Rust)
 // segue a regra do Claude. Sem nada para mostrar, o nome do app.
 /// Ordem padrão do notch, sem escolha do usuário.
-export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot"];
+/// O Copilot ainda não é lido pelo Rust: fica fora, como em `NOTCH_PROVIDERS`.
+export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok"];
 
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
 /// `chosen` é a lista de IAs ligadas pelo usuário, na ordem dele (spec 016).

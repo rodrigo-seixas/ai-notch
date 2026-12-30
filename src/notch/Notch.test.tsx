@@ -204,6 +204,8 @@ describe("Furo na tela, Dividido e Líquido", () => {
       nextAttemptAt: null,
     }) as unknown as ProviderSnapshot;
   const three = [snap("claude", 37), snap("codex", 82), snap("copilot", 95)];
+  // O Copilot ainda não está na ordem padrão (spec 016): estes casos o pedem.
+  const withCopilot = ["claude", "codex", "copilot", "grok"] as ProviderId[];
 
   it("a conta das partes é a mesma do Rust (tabela comum)", () => {
     const table = JSON.parse(readFileSync(join(root, "tests/fixtures/shape-parts-cases.json"), "utf8")) as {
@@ -220,7 +222,7 @@ describe("Furo na tela, Dividido e Líquido", () => {
     const r = createRoot(el);
     const g = partsGeometry({ ...defaultState.theme, size: { width: 240, height: 43.2 } }, 1, shape, 3);
     await act(async () =>
-      r.render(<Notch shape={shape} snapshots={three} parts={{ width: g.width, gap: g.gap, scale: 1 }} />),
+      r.render(<Notch shape={shape} snapshots={three} order={withCopilot} parts={{ width: g.width, gap: g.gap, scale: 1 }} />),
     );
     const parts = [...el.querySelectorAll<HTMLElement>(`.notch--${shape} .notch__part`)];
     expect(parts.map((p) => p.getAttribute("data-provider"))).toEqual(["claude", "codex", "copilot"]);
@@ -281,7 +283,7 @@ describe("Furo na tela, Dividido e Líquido", () => {
   it("Pílula com 3 IAs mostra os 3 anéis", async () => {
     const el = document.createElement("div");
     const r = createRoot(el);
-    await act(async () => r.render(<Notch shape="pill" snapshots={three} />));
+    await act(async () => r.render(<Notch shape="pill" snapshots={three} order={withCopilot} />));
     expect(el.querySelectorAll(".ring")).toHaveLength(3);
     expect(el.querySelector(".notch__more")).toBeNull();
     r.unmount();

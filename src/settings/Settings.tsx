@@ -574,24 +574,24 @@ export function Settings({ api }: { api: SettingsApi }) {
               </p>
             </fieldset>
             <div className="setting-row--divided">
-            <fieldset className="plain">
-              <legend className="card__title">Ao aparecer e sumir</legend>
-              <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
-              <div className="chips">
-                {EFFECTS.map(([effect, text]) => (
-                  <label key={effect} className="chip">
-                    <input
-                      type="radio"
-                      name="reveal-effect"
-                      value={effect}
-                      checked={view.appearance.effect === effect}
-                      onChange={() => run(api.setEffect(effect))}
-                    />
-                    {text}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
+              <fieldset className="plain">
+                <legend className="card__title">Ao aparecer e sumir</legend>
+                <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
+                <div className="chips">
+                  {EFFECTS.map(([effect, text]) => (
+                    <label key={effect} className="chip">
+                      <input
+                        type="radio"
+                        name="reveal-effect"
+                        value={effect}
+                        checked={view.appearance.effect === effect}
+                        onChange={() => run(api.setEffect(effect))}
+                      />
+                      {text}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
             </div>
           </div>
           <div className="card">
