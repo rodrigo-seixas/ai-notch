@@ -1,0 +1,4 @@
+{"jsonrpc":"2.0","method":"session.lifecycle","params":{"type":"x"}}
+{"jsonrpc":"2.0","id":"s1","method":"server.request","params":{}}
+{"jsonrpc":"2.0","id":7,"result":{"outro":true}}
+{"jsonrpc":"2.0","id":1,"result":{"quotaSnapshots":{"chat":{"isUnlimitedEntitlement":false,"entitlementRequests":200,"usedRequests":120,"remainingPercentage":40,"hasQuota":true}}}}

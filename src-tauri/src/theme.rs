@@ -121,12 +121,15 @@ impl Default for DropShape {
 impl DropShape {
     /// Largura do corpo para `rows` IAs.
     pub fn body_for(&self, rows: u8) -> f64 {
+        let three = self
+            .width_three
+            .unwrap_or(self.width_two + 1.7 * (self.width_two - self.width));
         match rows {
             0 | 1 => self.width,
             2 => self.width_two,
-            _ => self
-                .width_three
-                .unwrap_or(self.width_two + 1.7 * (self.width_two - self.width)),
+            3 => three,
+            // Cada IA a mais cresce o que a terceira cresceu (v0.17.0).
+            n => three + f64::from(n - 3) * (three - self.width_two),
         }
     }
 }
@@ -279,10 +282,11 @@ pub struct Size {
 impl Size {
     /// Largura da Pílula para `rows` IAs (spec 010, research.md R4).
     pub fn width_for(&self, rows: u8) -> f64 {
-        if rows >= 3 {
-            self.width_three.unwrap_or(self.width + 80.0)
-        } else {
-            self.width
+        let three = self.width_three.unwrap_or(self.width + 80.0);
+        match rows {
+            0..=2 => self.width,
+            // Cada IA a mais cresce o que a terceira cresceu (v0.17.0).
+            n => three + f64::from(n - 3) * (three - self.width),
         }
     }
 }

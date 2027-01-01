@@ -57,7 +57,7 @@ function ProviderSection({ snapshot, now, warningAt, criticalAt }: SectionProps)
               >
                 <span style={{ width: `${w.expired ? 0 : drawPercent(w.percent)}%` }} />
               </div>
-              <div className="usage-card__reset">{resetText(w.resetsAt, now, w.expired)}</div>
+              <div className="usage-card__reset">{resetText(w.resetsAt, now, w.expired, snapshot.provider === "copilot")}</div>
             </li>
           ))}
         </ul>

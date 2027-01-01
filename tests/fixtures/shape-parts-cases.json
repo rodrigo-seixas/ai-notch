@@ -1,5 +1,5 @@
 {
- "_comment": "Partes do Furo, do Dividido e do Líquido no tema padrão (spec 010, research.md R1). Conferidas pelo Rust (placement::shape_layout e part_rects) e pelo frontend (parts.ts). Medidas em px lógicos, já na escala.",
+ "_comment": "Partes do Furo, do Dividido e do Líquido no tema padrão (spec 010, research.md R1). Conferidas pelo Rust (placement::shape_layout e part_rects) e pelo frontend (parts.ts). Medidas em px lógicos, já na escala. Desde a v0.17.0: até 4 partes (todas as IAs, sem \"+N\").",
  "cases": [
   {
    "name": "punch, 0 IA(s), 1x",
@@ -74,15 +74,16 @@
    "rows": 4,
    "scale": 1,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 64,
     "height": 64,
     "gap": 12,
-    "width": 216,
+    "width": 292,
     "xs": [
      0,
      76,
-     152
+     152,
+     228
     ]
    }
   },
@@ -159,15 +160,16 @@
    "rows": 4,
    "scale": 1.25,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 80,
     "height": 80,
     "gap": 15,
-    "width": 270,
+    "width": 365,
     "xs": [
      0,
      95,
-     190
+     190,
+     285
     ]
    }
   },
@@ -244,15 +246,16 @@
    "rows": 4,
    "scale": 0.8,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 51,
     "height": 51,
     "gap": 10,
-    "width": 173,
+    "width": 234,
     "xs": [
      0,
      61,
-     122
+     122,
+     183
     ]
    }
   },
@@ -329,15 +332,16 @@
    "rows": 4,
    "scale": 1,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 104,
     "height": 43,
     "gap": 12,
-    "width": 336,
+    "width": 452,
     "xs": [
      0,
      116,
-     232
+     232,
+     348
     ]
    }
   },
@@ -414,15 +418,16 @@
    "rows": 4,
    "scale": 1.25,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 130,
     "height": 54,
     "gap": 15,
-    "width": 420,
+    "width": 565,
     "xs": [
      0,
      145,
-     290
+     290,
+     435
     ]
    }
   },
@@ -499,15 +504,16 @@
    "rows": 4,
    "scale": 0.8,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 83,
     "height": 35,
     "gap": 10,
-    "width": 269,
+    "width": 362,
     "xs": [
      0,
      93,
-     186
+     186,
+     279
     ]
    }
   },
@@ -584,15 +590,16 @@
    "rows": 4,
    "scale": 1,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 96,
     "height": 43,
     "gap": 6,
-    "width": 300,
+    "width": 402,
     "xs": [
      0,
      102,
-     204
+     204,
+     306
     ]
    }
   },
@@ -669,15 +676,16 @@
    "rows": 4,
    "scale": 1.25,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 120,
     "height": 54,
     "gap": 8,
-    "width": 376,
+    "width": 504,
     "xs": [
      0,
      128,
-     256
+     256,
+     384
     ]
    }
   },
@@ -754,15 +762,16 @@
    "rows": 4,
    "scale": 0.8,
    "expected": {
-    "parts": 3,
+    "parts": 4,
     "partWidth": 77,
     "height": 35,
     "gap": 5,
-    "width": 241,
+    "width": 323,
     "xs": [
      0,
      82,
-     164
+     164,
+     246
     ]
    }
   }

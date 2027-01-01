@@ -75,6 +75,10 @@ impl Reading {
     /// é a sessão de 5 h (Claude, ou Codex pago). Grok e Codex Free: nenhum.
     pub fn outer_window(&self) -> Option<&UsageWindow> {
         let main = self.ring_window()?;
+        // Copilot Free (spec 018): chat no anel, sugestões de código fora.
+        if main.id == "chat" {
+            return self.windows.iter().find(|w| w.id == "completions");
+        }
         if !["five_hour", "primary"].contains(&main.id.as_str()) {
             return None;
         }
@@ -149,8 +153,8 @@ pub fn notch_rows(snapshots: &[ProviderSnapshot], chosen: &[&str]) -> u8 {
         .filter(|s| chosen.contains(&s.provider))
         .filter(|s| match s.provider {
             // Sem login, o Codex também aparece como "!" até sumir (spec 011).
-            // O Grok segue a mesma regra (spec 012).
-            "codex" | "grok" => {
+            // O Grok (spec 012) e o Copilot (spec 018) seguem a mesma regra.
+            "codex" | "grok" | "copilot" => {
                 matches!(
                     s.status,
                     ProviderStatus::Ok
@@ -867,6 +871,7 @@ mod tests {
                     provider: match s["provider"].as_str().unwrap() {
                         "codex" => "codex",
                         "grok" => "grok",
+                        "copilot" => "copilot",
                         _ => "claude",
                     },
                     status: match s["status"].as_str().unwrap() {

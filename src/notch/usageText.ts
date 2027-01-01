@@ -42,8 +42,9 @@ export function shortResetText(resetsAt: number | null, now: number, expired = f
 }
 
 /// Texto de reinício de uma janela.
-export function resetText(resetsAt: number | null, now: number, expired = false): string {
-  if (resetsAt === null) return "reinício não informado";
+/// `monthly`: cota do mês sem data informada (Copilot Free, spec 018).
+export function resetText(resetsAt: number | null, now: number, expired = false, monthly = false): string {
+  if (resetsAt === null) return monthly ? "reinicia no mês que vem" : "reinício não informado";
   const diff = resetsAt - now;
   if (expired) return `reiniciou às ${clock(resetsAt)}`;
   if (diff <= 0) return "reiniciando";
@@ -103,6 +104,11 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
       ? "Entre no Grok (grok login no terminal) para ver seu consumo aqui."
       : `Lido há ${age(s.fetchedAt, now)}. Rode grok login no terminal para atualizar.`;
   }
+  if (s.provider === "copilot") {
+    return s.fetchedAt === null
+      ? "Entre no Copilot (rode copilot no terminal e use /login) para ver seu consumo aqui."
+      : `Lido há ${age(s.fetchedAt, now)}. Rode copilot no terminal e use /login para atualizar.`;
+  }
   if (s.provider === "codex") {
     return s.fetchedAt === null
       ? "Entre no Codex para ver seu consumo aqui."
@@ -116,13 +122,25 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
 }
 
 function noneText(s: ProviderSnapshot): string {
+  if (s.provider === "copilot") {
+    if (s.noneReason === "notInstalled") {
+      return "Copilot: não instalado. Instale o Copilot CLI para ver o consumo aqui.";
+    }
+    return s.noneReason === "nothingMeasured"
+      ? "O Copilot não informou nenhuma cota com limite para esta conta."
+      : s.noneReason === "notConnected"
+        ? "Entre no Copilot (rode copilot no terminal e use /login) para ver seu consumo aqui."
+        : "Lendo o consumo do Copilot...";
+  }
   if (s.provider === "grok") {
     if (s.noneReason === "notInstalled") {
       return "Grok: não instalado. Instale o Grok Build para ver o consumo aqui.";
     }
     return s.noneReason === "nothingMeasured"
       ? "O Grok não informou um percentual de uso para esta conta."
-      : "Lendo o consumo do Grok...";
+      : s.noneReason === "notConnected"
+        ? "Entre no Grok (grok login no terminal) para ver seu consumo aqui."
+        : "Lendo o consumo do Grok...";
   }
   if (s.provider === "codex") {
     if (s.noneReason === "notInstalled") {
@@ -130,7 +148,9 @@ function noneText(s: ProviderSnapshot): string {
     }
     return s.noneReason === "nothingMeasured"
       ? "O Codex não informou nenhum limite para esta conta."
-      : "Lendo o consumo do Codex...";
+      : s.noneReason === "notConnected"
+        ? "Entre no Codex para ver seu consumo aqui."
+        : "Lendo o consumo do Codex...";
   }
   return s.noneReason === "nothingMeasured"
     ? "O Claude não informou nenhuma janela de limite para esta conta."

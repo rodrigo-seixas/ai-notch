@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"quotaSnapshots":{"chat":{"isUnlimitedEntitlement":true,"entitlementRequests":-1,"usedRequests":5,"remainingPercentage":100,"hasQuota":true},"premium_interactions":{"isUnlimitedEntitlement":true,"entitlementRequests":-1,"hasQuota":true}}}}

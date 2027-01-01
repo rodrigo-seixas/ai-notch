@@ -5,8 +5,8 @@
 import type { ProviderId, ProviderSnapshot } from "./provider";
 import type { Shape, Theme } from "./types";
 
-/** IAs que as formas mostram, fora o Cartão (spec 010, FR-007). */
-export const MAX_SHOWN = 3;
+/** IAs que as formas mostram: todas as do app, sem "+N" (pedido do Rodrigo, 01/01/2027). */
+export const MAX_SHOWN = 4;
 
 export type PartsShape = "punch" | "split" | "liquid";
 
@@ -53,8 +53,8 @@ export function partsGap(theme: Theme, scale: number, shape: PartsShape): number
 }
 
 /**
- * O que a forma mostra (spec 010, FR-007): até 3 IAs, todas; com 4 ou mais,
- * as 2 de maior uso entre as que têm anel e "+N" para as outras.
+ * O que a forma mostra: até 4 IAs, todas (v0.17.0; antes, até 3). Com mais,
+ * as 3 de maior uso entre as que têm anel e "+N" para as outras.
  */
 export function shownProviders(
   snapshots: ProviderSnapshot[],

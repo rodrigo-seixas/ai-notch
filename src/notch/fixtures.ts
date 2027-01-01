@@ -112,3 +112,21 @@ export const grokSnapshot: ProviderSnapshot = {
   retryAt: null,
   nextAttemptAt: NOW + 4 * MIN,
 };
+
+/** Copilot Free (spec 018): chat no anel, sugestões de código no anel de
+ * fora, sem data de reinício (o CLI não informa no Free). Valores sintéticos. */
+export const copilotSnapshot: ProviderSnapshot = {
+  provider: "copilot",
+  status: "ok",
+  noneReason: null,
+  ring: { label: "Chat", percent: 30, expired: false },
+  outerRing: { label: "Sugestões de código", percent: 10, expired: false },
+  windows: [
+    { id: "chat", label: "Chat", percent: 30, resetsAt: null, expired: false },
+    { id: "completions", label: "Sugestões de código", percent: 10, resetsAt: null, expired: false },
+  ],
+  plan: null,
+  fetchedAt: NOW - MIN,
+  retryAt: null,
+  nextAttemptAt: NOW + 4 * MIN,
+};

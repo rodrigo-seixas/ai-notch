@@ -3,7 +3,7 @@ Acompanhe seus tokens de forma simples e personalizável
 
 ## Status
 
-Em construção, versão 0.10. Um notch na borda da tela mostra quanto da cota do Claude e do Codex você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
+Em construção, versão 0.17. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok e do GitHub Copilot você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
 
 - Personalização do notch (o diferencial do projeto): [docs/personalizacao.md](docs/personalizacao.md)
 

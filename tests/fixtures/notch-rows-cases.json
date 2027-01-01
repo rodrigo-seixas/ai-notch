@@ -1,5 +1,5 @@
 {
-  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece). Desde a spec 016: chosen (opcional) é a lista de IAs ligadas, na ordem; sem ele, todas na ordem padrão; ids é a ordem esperada no notch.",
+  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece). Desde a spec 016: chosen (opcional) é a lista de IAs ligadas, na ordem; sem ele, todas na ordem padrão; ids é a ordem esperada no notch. Desde a spec 018: o Copilot segue a regra do Codex e do Grok.",
   "cases": [
     {
       "name": "nada lido ainda",
@@ -387,6 +387,91 @@
       "rows": 1,
       "ids": [],
       "shown": 0
+    },
+    {
+      "name": "Copilot sem login aparece como !, não instalado não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "copilot",
+          "status": "none",
+          "noneReason": "notConnected"
+        },
+        {
+          "provider": "grok",
+          "status": "none",
+          "noneReason": "notInstalled"
+        }
+      ],
+      "shown": 2,
+      "rows": 2,
+      "ids": [
+        "claude",
+        "copilot"
+      ]
+    },
+    {
+      "name": "quatro IAs com leitura, Copilot primeiro na escolha",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "stale",
+          "noneReason": null
+        },
+        {
+          "provider": "copilot",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "chosen": [
+        "copilot",
+        "claude",
+        "codex",
+        "grok"
+      ],
+      "shown": 4,
+      "rows": 4,
+      "ids": [
+        "copilot",
+        "claude",
+        "codex",
+        "grok"
+      ]
+    },
+    {
+      "name": "Copilot com erro sem leitura não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "copilot",
+          "status": "error",
+          "noneReason": null
+        }
+      ],
+      "shown": 1,
+      "rows": 1,
+      "ids": [
+        "claude"
+      ]
     }
   ]
 }
