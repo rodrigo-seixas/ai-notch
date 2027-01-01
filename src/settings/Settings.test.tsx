@@ -1175,14 +1175,17 @@ describe("nova Aparência (spec 015)", () => {
 });
 
 describe("spec 016: IAs no notch, menu à esquerda e Aparência reorganizada", () => {
-  const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLLIElement>(".notch-providers__row")];
+  const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLLIElement>(".provider-row")];
 
   it("liga, desliga e muda a ordem das IAs, pelo Rust (FR-001, FR-002)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
     await openTab(el, "Provedores");
     expect(rows(el).map((r) => r.dataset.provider)).toEqual(["claude", "codex", "grok"]);
-    expect(el.querySelector(".notch-providers")!.getAttribute("aria-labelledby")).toBe("notch-providers-title");
+    // As opções ficam na mesma linha do estado, sem repetir a lista.
+    expect(el.querySelectorAll(".provider-rows")).toHaveLength(1);
+    expect(rows(el)[1].querySelector(".provider-row__state")).not.toBeNull();
+    expect(rows(el)[1].querySelector("input")!.getAttribute("aria-label")).toBe("Mostrar Codex no notch");
     await act(async () => rows(el)[1].querySelector("input")!.click());
     expect(api.setNotchProviders).toHaveBeenLastCalledWith([
       { id: "claude", shown: true },

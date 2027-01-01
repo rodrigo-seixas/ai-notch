@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, ChevronDown, ChevronUp, Settings as SettingsIcon } from "lucide-react";
 import { Preview } from "./Preview";
 import { ShapeIcon } from "./ShapeIcon";
@@ -83,13 +83,18 @@ const CONNECTION = {
   noData: { Icon: CircleHelp, label: "Sem dados" },
 } as const;
 
-/// Quais IAs aparecem no notch e em que ordem (spec 016). Quantas: as
-/// ligadas. Pelo menos uma fica ligada; as setas mudam a posição.
-function NotchProviderList({
+/// Provedores (spec 011; spec 016): uma linha por IA, na ordem do notch,
+/// com o estado e, em colunas na mesma linha, se aparece no notch e as setas
+/// da ordem. Quantas aparecem: as ligadas. Pelo menos uma fica ligada.
+function ProviderTable({
   list,
+  snapshots,
+  now,
   onChange,
 }: {
   list: NotchProviderChoice[];
+  snapshots: ProviderSnapshot[];
+  now: number;
   onChange: (list: NotchProviderChoice[]) => void;
 }) {
   const shownCount = list.filter((p) => p.shown).length;
@@ -101,36 +106,36 @@ function NotchProviderList({
   };
   return (
     <div className="card">
-      <h3 id="notch-providers-title" className="card__title">
-        No notch
-      </h3>
-      <p className="card__lead">
-        Escolha quais IAs aparecem e em que ordem. {shownCount === 1 ? "1 IA ligada" : `${shownCount} IAs ligadas`}; uma IA
-        ligada só aparece quando tem algo a mostrar.
-      </p>
-      <ol className="notch-providers" aria-labelledby="notch-providers-title">
+      <div className="provider-table__head" aria-hidden="true">
+        <span>IA</span>
+        <span>Estado</span>
+        <span>No notch</span>
+        <span>Ordem</span>
+      </div>
+      <ol className="provider-rows" aria-label="IAs">
         {list.map((p, i) => {
           const name = PROVIDER_NAMES[p.id];
+          const snapshot = snapshots.find((s) => s.provider === p.id);
+          // O Rust manda o retrato de toda IA da lista; sem ele, a linha
+          // não aparece (não há estado para mostrar).
+          if (!snapshot && snapshots.length > 0) return null;
           const last = p.shown && shownCount === 1;
           return (
-            <li key={p.id} className="notch-providers__row" data-provider={p.id}>
-              <span className="notch-providers__pos" aria-hidden="true">
-                {i + 1}
-              </span>
-              <ProviderLogo provider={p.id} className="provider-row__logo" />
-              <label className="notch-providers__name">
+            <ProviderRow key={p.id} id={p.id} snapshot={snapshot} now={now}>
+              <span className="provider-row__show">
                 <input
                   type="checkbox"
                   checked={p.shown}
+                  aria-label={`Mostrar ${name} no notch`}
                   aria-disabled={last}
                   aria-describedby={last ? "notch-providers-last" : undefined}
+                  title={last ? "Pelo menos uma IA fica no notch." : undefined}
                   onChange={() => {
                     if (!last) toggle(i);
                   }}
                 />
-                {name}
-              </label>
-              <span className="notch-providers__move">
+              </span>
+              <span className="provider-row__move">
                 <button
                   type="button"
                   className="ghost"
@@ -154,29 +159,41 @@ function NotchProviderList({
                   <ChevronDown aria-hidden="true" />
                 </button>
               </span>
-            </li>
+            </ProviderRow>
           );
         })}
       </ol>
       <p id="notch-providers-last" className="card__lead" hidden={shownCount !== 1}>
-        Pelo menos uma IA fica ligada.
+        Pelo menos uma IA fica no notch.
       </p>
     </div>
   );
 }
 
-/// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena e
-/// o estado à direita (spec 011, FR-007).
-function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: number }) {
-  const name = PROVIDER_NAMES[snapshot.provider];
-  const state = connection(snapshot);
+/// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena,
+/// o estado e as colunas do notch (spec 011, FR-007; spec 016).
+function ProviderRow({
+  id,
+  snapshot,
+  now,
+  children,
+}: {
+  id: ProviderSnapshot["provider"];
+  snapshot: ProviderSnapshot | undefined;
+  now: number;
+  children?: ReactNode;
+}) {
+  const name = PROVIDER_NAMES[id];
+  const state = snapshot ? connection(snapshot) : "checking";
   const { Icon, label } = CONNECTION[state];
   // A linha de estado da spec 003, sem o nome (que já está ao lado).
-  // O "conectado" já está no ícone à direita: fica só a leitura.
-  const detail = settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "");
+  // O "conectado" já está no ícone: fica só a leitura.
+  const detail = snapshot
+    ? settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "")
+    : "sem dados";
   return (
-    <li className="provider-row" data-provider={snapshot.provider}>
-      <ProviderLogo provider={snapshot.provider} className="provider-row__logo" />
+    <li className="provider-row" data-provider={id}>
+      <ProviderLogo provider={id} className="provider-row__logo" />
       <span className="provider-row__text">
         <span className="provider-row__name">{name}</span>
         <span className="provider-row__detail" role="status">
@@ -186,6 +203,7 @@ function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: numbe
       <span className={`provider-row__state provider-row__state--${state}`} role="img" aria-label={label} title={label}>
         <Icon aria-hidden="true" focusable="false" />
       </span>
+      {children}
     </li>
   );
 }
@@ -724,20 +742,20 @@ export function Settings({ api }: { api: SettingsApi }) {
 
         <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" tabIndex={0} hidden={tab !== "providers"}>
           <h2>Provedores</h2>
-          <p className="section-lead">As IAs que o AI Notch acompanha e o estado de cada uma.</p>
-          <div className="card">
-            {view.providers.length === 0 && (
-              <p className="row" role="status">
-                Claude: sem dados
-              </p>
-            )}
-            <ul className="provider-rows" aria-label="IAs">
-              {view.providers.map((s) => (
-                <ProviderRow key={s.provider} snapshot={s} now={now} />
-              ))}
-            </ul>
-          </div>
-          <NotchProviderList list={view.notchProviders} onChange={(list) => run(api.setNotchProviders(list))} />
+          <p className="section-lead">
+            As IAs que o AI Notch acompanha, o estado de cada uma e quais aparecem no notch, na ordem da lista.
+          </p>
+          {view.providers.length === 0 && (
+            <p className="row" role="status">
+              Claude: sem dados
+            </p>
+          )}
+          <ProviderTable
+            list={view.notchProviders}
+            snapshots={view.providers}
+            now={now}
+            onChange={(list) => run(api.setNotchProviders(list))}
+          />
         </section>
 
         <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={tab !== "about"}>

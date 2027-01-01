@@ -62,18 +62,19 @@ function Disconnected({ provider }: { provider: ProviderId }) {
   );
 }
 
+/// Rótulo do "!" sem leitura: o que houve, com o nome da IA.
+function statusLabel(s: ProviderSnapshot): string {
+  if (s.status === "needsAuth") return alertLabel(s.provider);
+  const text = notchText(s);
+  return text.startsWith(PROVIDER_NAMES[s.provider]) ? text : `${PROVIDER_NAMES[s.provider]}: ${text}`;
+}
+
 /// Anel (ou texto curto) de um provedor, com o ícone oficial (spec 010).
 export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = false }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   if (isDisconnected(snapshot)) return <Disconnected provider={snapshot.provider} />;
   const alert = snapshot.status === "needsAuth" && (
-    <span
-      className="notch__alert"
-      role="img"
-      aria-label={alertLabel(snapshot.provider)}
-      // Sem anel, o Claude já diz "Login" em texto; os outros só têm o nome.
-      aria-hidden={snapshot.ring || snapshot.provider !== "claude" ? undefined : true}
-    >
+    <span className="notch__alert" role="img" aria-label={alertLabel(snapshot.provider)}>
       !
     </span>
   );
@@ -97,10 +98,19 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
       </>
     );
   }
+  // Sem leitura (login, erro, aguardando): só o ícone da IA e o "!" em
+  // todas as formas; o que houve e o que fazer ficam no card ao passar o
+  // mouse e no rótulo (pedido do Rodrigo em 01/01/2027, spec 017).
   return (
-    <span className={`notch__status notch__status--${snapshot.status}`}>
-      {alert}
-      {notchText(snapshot)}
+    <span
+      className={`notch__status notch__status--${snapshot.status}`}
+      role="img"
+      aria-label={statusLabel(snapshot)}
+    >
+      <ProviderLogo provider={snapshot.provider} className="notch__part-logo" />
+      <span className="notch__alert" aria-hidden="true">
+        !
+      </span>
     </span>
   );
 }

@@ -98,9 +98,10 @@ describe("segundo anel (história 1)", () => {
     const without = render(
       <Notch snapshots={[okSnapshot, codex({ status: "needsAuth", ring: null, windows: [] })]} />,
     );
-    const alert = without.querySelector(".notch__alert")!;
-    expect(alert.getAttribute("aria-label")).toBe("Login do Codex necessário");
-    expect(alert.getAttribute("aria-hidden")).toBeNull();
+    // Spec 017: sem leitura, só o ícone e o "!"; o rótulo diz o estado.
+    const status = without.querySelector('[data-provider="codex"] .notch__status, .notch__status')!;
+    expect(status.textContent).toBe("!");
+    expect(status.getAttribute("aria-label")).toBe("Login do Codex necessário");
     expect(without.textContent).not.toContain("0%");
   });
 });

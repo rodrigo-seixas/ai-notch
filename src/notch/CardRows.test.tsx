@@ -53,7 +53,9 @@ describe("Cartão (spec 006, história 2)", () => {
     const el = card([{ ...okSnapshot, status: "needsAuth", ring: null, windows: [], fetchedAt: null }, login]);
     const [claude, codex] = rows(el);
     expect(claude.textContent).not.toContain("0%");
-    expect(claude.textContent).toContain("Login");
+    // Spec 017: só o "!", com o estado no rótulo; o card explica.
+    expect(claude.querySelector('[role="img"].notch__status[role="img"]')).not.toBeNull();
+    expect(claude.querySelector(".notch__status")!.textContent).toBe("!");
     expect(codex.textContent).not.toContain("0%");
     expect(codex.querySelector(".notch__row-reset")).toBeNull();
   });
