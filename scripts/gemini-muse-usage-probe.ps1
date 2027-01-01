@@ -1,4 +1,4 @@
-# Sonda da cota do Gemini (Antigravity CLI ou Gemini CLI) e do Muse Code
+﻿# Sonda da cota do Gemini (Antigravity CLI ou Gemini CLI) e do Muse Code
 # (pesquisa dos provedores, 01/01/2027). Pergunta ao próprio CLI instalado, pelo
 # comando de leitura oficial (`agy usage --json` e `muse usage --json`), sem
 # rodar o modelo, e mostra a resposta para virar fixture sintética. Não lê o
@@ -45,7 +45,7 @@ function Show($text) {
   }
 }
 
-function Probe($label, $names, $usageArgs) {
+function Probe($label, $names, $usageArgs, $folders) {
   Write-Host ""
   Write-Host "=== $label ===" -ForegroundColor Cyan
   $cmd = $null
@@ -53,7 +53,22 @@ function Probe($label, $names, $usageArgs) {
     $cmd = Get-Command $n -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($cmd) { break }
   }
-  if ($null -eq $cmd) { Write-Host "Não encontrado no PATH ($($names -join ', '))." -ForegroundColor Yellow; return }
+  # Fora do PATH: as pastas em que o instalador oficial costuma pôr o CLI.
+  if ($null -eq $cmd) {
+    foreach ($f in $folders) {
+      foreach ($n in $names) {
+        $path = Join-Path ([Environment]::ExpandEnvironmentVariables($f)) "$n.exe"
+        if (Test-Path $path) { $cmd = Get-Item $path; Write-Host "Achado fora do PATH." -ForegroundColor Yellow; break }
+      }
+      if ($cmd) { break }
+    }
+  }
+  if ($null -eq $cmd) {
+    Write-Host "Não encontrado no PATH nem em: $($folders -join '; ')" -ForegroundColor Yellow
+    return
+  }
+  if ($cmd.Source) { $exe = $cmd.Source } else { $exe = $cmd.FullName }
+  $cmd = [PSCustomObject]@{ Source = $exe; Name = [IO.Path]::GetFileName($exe) }
   Write-Host "Caminho: $($cmd.Source)"
   $v = Run $cmd.Source "--version" 20
   Write-Host "Versão: $("$($v.out)$($v.err)".Trim())"
@@ -65,8 +80,15 @@ function Probe($label, $names, $usageArgs) {
   if ("$($r.err)".Trim() -ne "") { Write-Host "Erros:"; Show $r.err }
 }
 
-Probe "Antigravity CLI (Gemini)" @("agy", "antigravity") "usage --json"
-Probe "Gemini CLI" @("gemini") $null
-Probe "Muse Code (Meta)" @("muse") "usage --json"
+Probe "Antigravity CLI (Gemini)" @("agy") "usage --json" @("%LOCALAPPDATA%\agy\bin", "%USERPROFILE%\.local\bin")
+Probe "Gemini CLI" @("gemini") $null @("%APPDATA%\npm")
+Probe "Muse Code (Meta)" @("muse") "usage --json" @("%USERPROFILE%\.local\bin", "%LOCALAPPDATA%\muse\bin", "%LOCALAPPDATA%\Programs\muse")
+
+# O app Antigravity (editor) é separado do CLI: só informa se está instalado.
+Write-Host ""
+Write-Host "=== App Antigravity (editor) ===" -ForegroundColor Cyan
+$app = @("%LOCALAPPDATA%\Programs\Antigravity", "%ProgramFiles%\Antigravity") |
+  ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) } | Where-Object { Test-Path $_ }
+if ($app) { Write-Host "Instalado em: $($app -join '; ')" } else { Write-Host "Não encontrado." }
 Write-Host ""
 Write-Host "Pronto. Tire um print desta janela (ou copie o texto) e mande no chat." -ForegroundColor Green
