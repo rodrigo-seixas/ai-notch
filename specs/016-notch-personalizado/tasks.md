@@ -9,4 +9,4 @@
 - [x] T007 Versão 0.16.0
 - [x] T008 Revisão do qa-engineer
 - [x] T010 Ajustes da revisão: linhas contadas com a lista nova num ajuste só (`src-tauri/src/settings_window.rs`); Copilot fora da ordem padrão (`src/notch/Notch.tsx`); testes do App (IA desligada fora do card, Líquido em pé) e do Esc com a lista
-- [ ] T009 Validação do Rodrigo no Windows (SC-001 a SC-003)
+- [x] T009 Validação do Rodrigo no Windows (SC-001 a SC-003)
