@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":1,"result":{"login":"SINTETICO","email":"pessoa@example.invalid","quotaSnapshots":{"chat":{"isUnlimitedEntitlement":false,"entitlementRequests":200,"usedRequests":50,"remainingPercentage":75,"hasQuota":true,"conta":"SINTETICO"}}}}

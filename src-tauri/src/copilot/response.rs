@@ -57,10 +57,12 @@ enum Percent {
 }
 
 fn used_percent(s: &Snapshot) -> Percent {
-    if s.is_unlimited_entitlement || s.has_quota == Some(false) {
+    // Só conta uma cota com `hasQuota: true` (contrato); sem o campo, não
+    // há como saber se é cota. Limite 0 também não é cota (premium no Free).
+    if s.is_unlimited_entitlement || s.has_quota != Some(true) {
         return Percent::None;
     }
-    if s.entitlement_requests.is_some_and(|e| e < 0.0) {
+    if s.entitlement_requests.is_some_and(|e| e <= 0.0) {
         // -1 é "ilimitado" no SDK.
         return Percent::None;
     }
@@ -235,6 +237,49 @@ mod tests {
             panic!()
         };
         assert_eq!(r.windows[0].percent, 100.0);
+    }
+
+    #[test]
+    fn reset_within_a_minute_of_the_reading_is_not_informed() {
+        let at = |offset_s: i64| {
+            let v = serde_json::json!({"quotaSnapshots": {"chat": {
+                "hasQuota": true, "entitlementRequests": 200, "remainingPercentage": 50,
+                "resetDate": iso(NOW + offset_s * 1000)}}});
+            match parse_quota(&v, NOW) {
+                Outcome::Read(r) => r.windows[0].resets_at,
+                other => panic!("{other:?}"),
+            }
+        };
+        assert_eq!(at(-3600), None, "no passado");
+        assert_eq!(at(59), None);
+        assert_eq!(at(61), Some(NOW + 61_000));
+        // Sem `hasQuota` ou com limite 0: não é cota.
+        let v = serde_json::json!({"quotaSnapshots": {
+            "chat": {"entitlementRequests": 200, "remainingPercentage": 50},
+            "premium_interactions": {"hasQuota": true, "entitlementRequests": 0, "remainingPercentage": 0}}});
+        assert_eq!(parse_quota(&v, NOW), Outcome::NothingMeasured);
+    }
+
+    /// Data ISO 8601 em UTC a partir de milissegundos (só para os testes;
+    /// dias civis pelo algoritmo de Howard Hinnant).
+    fn iso(ms: i64) -> String {
+        let secs = ms.div_euclid(1000);
+        let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
+        let z = days + 719_468;
+        let era = z.div_euclid(146_097);
+        let doe = z - era * 146_097;
+        let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+        let mp = (5 * doy + 2) / 153;
+        let d = doy - (153 * mp + 2) / 5 + 1;
+        let m = if mp < 10 { mp + 3 } else { mp - 9 };
+        let y = yoe + era * 400 + i64::from(m <= 2);
+        format!(
+            "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.000Z",
+            rem / 3600,
+            rem / 60 % 60,
+            rem % 60
+        )
     }
 
     #[test]

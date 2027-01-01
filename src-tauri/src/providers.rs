@@ -570,4 +570,102 @@ mod tests {
             std::fs::remove_dir_all(d).unwrap();
         }
     }
+
+    /// Spec 018, SC-002 e FR-007: as respostas sintéticas do Copilot passam
+    /// pela máquina até o estado do notch, e nada da conta nem mensagem do
+    /// CLI vai para o arquivo de estado, o log ou o retrato.
+    #[tokio::test]
+    async fn copilot_fixtures_reach_every_state_without_leaking_account_data() {
+        use crate::copilot::rpc::tests::{fake, fixture};
+        use crate::provider::{DEFAULT_HIDE_AFTER_MS, STALE_AFTER_MS};
+        let long = Duration::from_secs(20);
+        let dir = temp("copilot");
+        let mut payloads = Vec::new();
+        let mut rt = ProviderRuntime::new("copilot", Some(dir.clone()));
+        let t = now_ms();
+        let (o, d) = copilot::attempt_with(&fixture("conta-sentinela.jsonl"), long).await;
+        rt.record(t, o, &d);
+        let s = rt.snapshot(t);
+        assert_eq!(s.status, ProviderStatus::Ok);
+        assert_eq!(s.ring.as_ref().unwrap().percent, 25.0);
+        payloads.push(serde_json::to_string(&s).unwrap());
+        // Free: chat no anel, sugestões no anel de fora (escolha do Rodrigo).
+        let (o, d) = copilot::attempt_with(&fixture("quota-free.jsonl"), long).await;
+        let at = t + MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.ring.as_ref().unwrap().label, "Chat");
+        assert_eq!(s.outer_ring.as_ref().unwrap().label, "Sugestões de código");
+        // Uma falha depois de 15 min: o dado antigo fica, esmaecido.
+        let later = at + STALE_AFTER_MS + 1;
+        let (o, d) = copilot::attempt_with(&fake("exit", None), long).await;
+        rt.record(later, o, &d);
+        assert_eq!(rt.snapshot(later).status, ProviderStatus::Stale);
+        let (o, d) = copilot::attempt_with(&fixture("erro-limite.jsonl"), long).await;
+        let at = later + MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        assert_eq!(rt.snapshot(at).status, ProviderStatus::Backoff);
+        let (o, d) = copilot::attempt_with(&fixture("login-vencido.jsonl"), long).await;
+        let at = later + 100 * MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        payloads.push(serde_json::to_string(&s).unwrap());
+        let (o, d) = copilot::attempt_with(&fixture("metodo-inexistente.jsonl"), long).await;
+        let at = at + 100 * MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        payloads.push(serde_json::to_string(&rt.snapshot(at)).unwrap());
+
+        // Nunca entrou: "!" que some depois do tempo do tema (spec 011), e a
+        // próxima consulta só depois de 5 minutos.
+        let dir2 = temp("copilot-sem-login");
+        let mut off = ProviderRuntime::new("copilot", Some(dir2.clone()));
+        let (o, d) = copilot::attempt_with(&fixture("nao-logado.jsonl"), long).await;
+        off.record(t, o, &d);
+        let s = off.snapshot(t);
+        assert_eq!(
+            (s.status, s.none_reason, s.hidden),
+            (ProviderStatus::None, Some(NoneReason::NotConnected), false)
+        );
+        assert!(off.snapshot(t + DEFAULT_HIDE_AFTER_MS + 1).hidden);
+        assert!(!off.machine.should_attempt(t + MIN_INTERVAL_MS - 1));
+        payloads.push(serde_json::to_string(&s).unwrap());
+        // Ilimitado: sem medição, nunca 0%.
+        let dir3 = temp("copilot-ilimitado");
+        let mut unl = ProviderRuntime::new("copilot", Some(dir3.clone()));
+        let (o, d) = copilot::attempt_with(&fixture("quota-ilimitado.jsonl"), long).await;
+        unl.record(t, o, &d);
+        let s = unl.snapshot(t);
+        assert_eq!(
+            (s.status, s.none_reason, s.ring.is_none()),
+            (
+                ProviderStatus::None,
+                Some(NoneReason::NothingMeasured),
+                true
+            )
+        );
+
+        let log = std::fs::read_to_string(dir.join("copilot-tentativas.log")).unwrap();
+        assert!(log.contains("codigo=-32601"), "{log}");
+        let mut texts = payloads;
+        for d in [&dir, &dir2] {
+            texts.push(std::fs::read_to_string(d.join("copilot.json")).unwrap());
+            texts.push(std::fs::read_to_string(d.join("copilot-tentativas.log")).unwrap());
+        }
+        for text in &texts {
+            for sentinel in [
+                "SINTETICO",
+                "example.invalid",
+                "pessoa@",
+                "Bad credentials",
+                "Not authenticated",
+                "rate limit",
+            ] {
+                assert!(!text.contains(sentinel), "vazou {sentinel}: {text}");
+            }
+        }
+        for d in [dir, dir2, dir3] {
+            std::fs::remove_dir_all(d).unwrap();
+        }
+    }
 }

@@ -128,7 +128,9 @@ function noneText(s: ProviderSnapshot): string {
     }
     return s.noneReason === "nothingMeasured"
       ? "O Copilot não informou nenhuma cota com limite para esta conta."
-      : "Lendo o consumo do Copilot...";
+      : s.noneReason === "notConnected"
+        ? "Entre no Copilot (rode copilot no terminal e use /login) para ver seu consumo aqui."
+        : "Lendo o consumo do Copilot...";
   }
   if (s.provider === "grok") {
     if (s.noneReason === "notInstalled") {
@@ -136,7 +138,9 @@ function noneText(s: ProviderSnapshot): string {
     }
     return s.noneReason === "nothingMeasured"
       ? "O Grok não informou um percentual de uso para esta conta."
-      : "Lendo o consumo do Grok...";
+      : s.noneReason === "notConnected"
+        ? "Entre no Grok (grok login no terminal) para ver seu consumo aqui."
+        : "Lendo o consumo do Grok...";
   }
   if (s.provider === "codex") {
     if (s.noneReason === "notInstalled") {
@@ -144,7 +148,9 @@ function noneText(s: ProviderSnapshot): string {
     }
     return s.noneReason === "nothingMeasured"
       ? "O Codex não informou nenhum limite para esta conta."
-      : "Lendo o consumo do Codex...";
+      : s.noneReason === "notConnected"
+        ? "Entre no Codex para ver seu consumo aqui."
+        : "Lendo o consumo do Codex...";
   }
   return s.noneReason === "nothingMeasured"
     ? "O Claude não informou nenhuma janela de limite para esta conta."

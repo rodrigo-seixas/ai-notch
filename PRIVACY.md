@@ -19,7 +19,8 @@ O AI Notch roda só no seu computador. Ele não tem servidor próprio, não cole
 ## O que nunca sai
 
 - Token, chave ou e-mail não aparecem em log, mensagem de erro ou tela, e não vão para nenhum lugar além do endereço oficial de cada IA.
-- O AI Notch só lê os arquivos de login das ferramentas de IA. Ele nunca escreve neles e não contorna a segurança de nenhum programa.
+- O AI Notch só lê o arquivo de login do Claude Code. No Codex, no Grok e no Copilot, nenhum arquivo de login é lido: o app pergunta o consumo ao próprio programa. Ele nunca escreve em arquivo de login e não contorna a segurança de nenhum programa.
+- Desligar uma IA em Configurações → Provedores só a tira do notch; a leitura do consumo continua enquanto o programa dela estiver instalado.
 
 ## O que muda no seu computador
 

@@ -10,3 +10,4 @@ Respostas sintéticas do `copilot --headless --no-auto-update --stdio` ao pedido
 - `erro-limite.jsonl`, `metodo-inexistente.jsonl`, `erro-generico.jsonl`: erros (hipótese de formato, fora o código -32601 do JSON-RPC).
 - `notificacoes.jsonl`: notificação, pedido do servidor e resposta de outro id antes da cota.
 - `saida-invalida.txt`: cabeçalho sem tamanho válido, enviado como está.
+- `conta-sentinela.jsonl`, `login-vencido.jsonl`: dados de conta inventados (`SINTETICO`, `pessoa@example.invalid`) que o teste de vazamento procura no estado, no log e no retrato.

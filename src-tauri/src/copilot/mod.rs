@@ -50,7 +50,11 @@ pub fn from_rpc(rpc: RpcOutcome, now: i64) -> (Outcome, String) {
             };
             (outcome, reason)
         }
-        RpcOutcome::Rejected(outcome) => (outcome, "rpc"),
+        RpcOutcome::Rejected(outcome, code) => {
+            // Só o código numérico do JSON-RPC, nunca a mensagem do CLI.
+            let code = code.map_or("-".to_string(), |c| c.to_string());
+            return (outcome, format!("motivo=rpc codigo={code}"));
+        }
         RpcOutcome::Failed(reason) => (
             Outcome::Failed,
             match reason {
@@ -109,7 +113,9 @@ mod tests {
         let (_, line) = attempt_with(&fixture("quota-formato-estranho.jsonl"), LONG).await;
         assert_eq!(line, "motivo=formato");
         let (_, line) = attempt_with(&fixture("nao-logado.jsonl"), LONG).await;
-        assert_eq!(line, "motivo=rpc");
+        assert_eq!(line, "motivo=rpc codigo=-32603");
+        let (_, line) = attempt_with(&fixture("metodo-inexistente.jsonl"), LONG).await;
+        assert_eq!(line, "motivo=rpc codigo=-32601");
     }
 
     #[test]
@@ -121,8 +127,16 @@ mod tests {
             ["copilot", "_internal"].concat(),
             ["auth", " token"].concat(),
             ["GITHUB", "_TOKEN"].concat(),
-            ["COPILOT_GITHUB", "_TOKEN"].concat(),
+            ["GH", "_TOKEN"].concat(),
             ["github-", "copilot"].concat(),
+            // Pasta de dados do CLI e o Gerenciador de Credenciais do Windows,
+            // onde o CLI guarda o login.
+            ["\".", "copilot"].concat(),
+            [".copi", "lot/"].concat(),
+            ["Cred", "Read"].concat(),
+            ["key", "ring"].concat(),
+            ["win", "cred"].concat(),
+            ["api.", "github.com"].concat(),
         ];
         fn files(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
             for entry in std::fs::read_dir(dir).unwrap() {
@@ -135,10 +149,20 @@ mod tests {
             }
         }
         let mut all = Vec::new();
-        files(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-            &mut all,
-        );
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        files(&root.join("src"), &mut all);
+        // O frontend também não pode chegar ao login (nem por engano).
+        fn web(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    web(&path, out);
+                } else if path.extension().is_some_and(|e| e == "ts" || e == "tsx") {
+                    out.push(path);
+                }
+            }
+        }
+        web(&root.join("..").join("src"), &mut all);
         for path in all {
             let text = std::fs::read_to_string(&path).unwrap();
             for word in &forbidden {

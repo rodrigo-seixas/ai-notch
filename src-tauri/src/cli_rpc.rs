@@ -209,9 +209,9 @@ pub async fn next_framed<R: AsyncBufRead + Unpin>(
             // Linha vazia solta antes do cabeçalho: ignora.
             continue;
         }
-        if let Some((name, value)) = line.split_once(':')
-            && name.trim().eq_ignore_ascii_case("content-length")
-        {
+        // O cabeçalho pode vir colado num aviso sem quebra de linha.
+        if let Some(at) = line.to_ascii_lowercase().find("content-length:") {
+            let value = &line[at + "content-length:".len()..];
             length = Some(value.trim().parse().map_err(|_| FailReason::Unreadable)?);
         }
     }
@@ -317,6 +317,10 @@ mod tests {
             b"Content-Length: 9\r\n\r\n{}".to_vec(),
         ));
         assert_eq!(next_framed(&mut reader).await, Err(FailReason::Exited));
+        // Linha vazia solta, aviso numa linha e aviso colado no cabeçalho.
+        let text = "\r\naviso qualquer\r\nwarn: xContent-Length: 2\r\n\r\n{}";
+        let mut reader = BufReader::new(std::io::Cursor::new(text.as_bytes().to_vec()));
+        assert_eq!(next_framed(&mut reader).await, Ok(Some(b"{}".to_vec())));
     }
 
     #[tokio::test]

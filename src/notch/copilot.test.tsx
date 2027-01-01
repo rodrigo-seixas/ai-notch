@@ -25,8 +25,8 @@ describe("anel do Copilot (história 1)", () => {
     expect(merged.map((s) => s.provider)).toEqual(["claude", "copilot"]);
     expect(notchProviders(merged)).toEqual(["claude", "copilot"]);
     const el = render(<Notch snapshots={merged} />);
-    const rings = [...el.querySelectorAll('[data-provider="copilot"] .ring, .ring')];
-    const ring = rings.find((r) => r.querySelector('[data-logo="copilot"]'))!;
+    const ring = [...el.querySelectorAll(".ring")].find((r) => r.querySelector('[data-logo="copilot"]'))!;
+    expect(ring).toBeDefined();
     expect(ring.getAttribute("aria-label")).toContain("Copilot, Chat: 30% usado");
   });
 
@@ -65,10 +65,17 @@ describe("quando o dado do Copilot não é confiável (história 2)", () => {
   it("login pendente: só o \"!\" no notch e o card diz como entrar", () => {
     const s = copilot({ status: "needsAuth", ring: null, outerRing: null, windows: [], fetchedAt: null });
     const el = render(<Notch snapshots={[okSnapshot, s]} />);
-    const status = el.querySelector('[data-provider="copilot"] .notch__status, .notch__status[aria-label*="Copilot"]')!;
+    const status = [...el.querySelectorAll(".notch__status")].find((n) => n.querySelector('[data-logo="copilot"]'))!;
     expect(status.textContent).toBe("!");
     expect(status.getAttribute("aria-label")).toBe("Login do Copilot necessário");
     expect(footerText(s, NOW)).toContain("/login");
+  });
+
+  it("sem login (o Rust manda notConnected): \"!\" até sumir, e o card diz como entrar", () => {
+    const off = copilot({ status: "none", noneReason: "notConnected", ring: null, outerRing: null, windows: [], fetchedAt: null });
+    expect(notchProviders([okSnapshot, off])).toEqual(["claude", "copilot"]);
+    expect(notchProviders([okSnapshot, { ...off, hidden: true }])).toEqual(["claude"]);
+    expect(footerText(off, NOW)).toBe("Entre no Copilot (rode copilot no terminal e use /login) para ver seu consumo aqui.");
   });
 
   it("textos de não instalado e sem medição", () => {

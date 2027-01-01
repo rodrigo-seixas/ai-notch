@@ -25,9 +25,10 @@ pub const METHODS: [&str; 1] = ["account.getQuota"];
 pub enum RpcOutcome {
     /// `result` de `account.getQuota`.
     Quota(Value),
-    /// Erro JSON-RPC, já classificado. A mensagem do Copilot é descartada
-    /// aqui: nada dela sai deste módulo.
-    Rejected(Outcome),
+    /// Erro JSON-RPC, já classificado, com o código numérico (vai para o
+    /// log: separa um CLI antigo, -32601, de um erro do servidor). A mensagem
+    /// do Copilot é descartada aqui: nada dela sai deste módulo.
+    Rejected(Outcome, Option<i64>),
     Failed(FailReason),
 }
 
@@ -51,10 +52,11 @@ async fn converse<R: AsyncBufRead + Unpin>(stdin: &mut ChildStdin, reader: &mut 
             Some(result) => RpcOutcome::Quota(result.clone()),
             None => {
                 let error = &r["error"];
-                RpcOutcome::Rejected(response::classify_error(
-                    error["code"].as_i64(),
-                    error["message"].as_str().unwrap_or_default(),
-                ))
+                let code = error["code"].as_i64();
+                RpcOutcome::Rejected(
+                    response::classify_error(code, error["message"].as_str().unwrap_or_default()),
+                    code,
+                )
             }
         },
         Err(reason) => RpcOutcome::Failed(reason),
@@ -231,11 +233,11 @@ pub(crate) mod tests {
     async fn errors_are_classified() {
         assert_eq!(
             read_quota(&fixture("nao-logado.jsonl"), LONG).await,
-            RpcOutcome::Rejected(Outcome::SignedOut)
+            RpcOutcome::Rejected(Outcome::SignedOut, Some(-32603))
         );
         assert_eq!(
             read_quota(&fixture("metodo-inexistente.jsonl"), LONG).await,
-            RpcOutcome::Rejected(Outcome::Failed)
+            RpcOutcome::Rejected(Outcome::Failed, Some(-32601))
         );
     }
 
@@ -259,6 +261,6 @@ pub(crate) mod tests {
         );
         let raw = format!("raw:{}", fixture_path("saida-invalida.txt").display());
         let outcome = read_quota(&fake(&raw, None), Duration::from_secs(3)).await;
-        assert!(matches!(outcome, RpcOutcome::Failed(_)), "{outcome:?}");
+        assert_eq!(outcome, RpcOutcome::Failed(FailReason::Unreadable));
     }
 }

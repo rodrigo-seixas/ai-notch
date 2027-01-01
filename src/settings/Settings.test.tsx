@@ -437,6 +437,40 @@ describe("tela de Configurações", () => {
     expect(rows[2].querySelector(".provider-row__state")!.getAttribute("aria-label")).toBe("Não conectado");
   });
 
+  it("Copilot na quarta linha, com ícone e estado, e dá para subir na ordem (spec 018, história 3)", async () => {
+    const row = (provider: "claude" | "codex" | "grok" | "copilot", over = {}) => ({
+      provider,
+      status: "ok" as const,
+      noneReason: null,
+      ring: null,
+      windows: [],
+      plan: null,
+      fetchedAt: Date.now(),
+      retryAt: null,
+      nextAttemptAt: null,
+      ...over,
+    });
+    const { api } = fakeApi({
+      ...base,
+      providers: [row("claude"), row("codex"), row("grok"), row("copilot")],
+      notchProviders: [...base.notchProviders, { id: "copilot", shown: true }],
+    });
+    const el = await render(api);
+    const rows = [...el.querySelectorAll(".provider-row")];
+    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex", "grok", "copilot"]);
+    expect(rows[3].querySelector(".provider-row__name")!.textContent).toBe("Copilot");
+    expect(rows[3].querySelector('[data-logo="copilot"]')).not.toBeNull();
+    expect(rows[3].querySelector('input[aria-label="Mostrar Copilot no notch"]')).not.toBeNull();
+    const up = rows[3].querySelector<HTMLButtonElement>('button[aria-label="Subir Copilot"]')!;
+    await act(async () => up.click());
+    expect(api.setNotchProviders).toHaveBeenCalledWith([
+      { id: "claude", shown: true },
+      { id: "codex", shown: true },
+      { id: "copilot", shown: true },
+      { id: "grok", shown: true },
+    ]);
+  });
+
   it("anel da semana: contínuo ou pontilhado, salvo pelo Rust (spec 013)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
