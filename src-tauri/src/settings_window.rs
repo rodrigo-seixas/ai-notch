@@ -210,7 +210,7 @@ pub fn build_view(
         scale,
         can_grow: scale < MAX_SCALE,
         can_shrink: scale > MIN_SCALE,
-        is_default_size: (scale - 1.0).abs() < 1e-9,
+        is_default_size: (scale - crate::preferences::DEFAULT_SCALE).abs() < 1e-9,
         autostart,
         auto_update: true,
         warnings: warning_texts(warnings),
@@ -378,7 +378,7 @@ pub fn set_notch_visible<R: Runtime>(app: AppHandle<R>, visible: bool) -> Settin
 #[tauri::command]
 pub fn change_size<R: Runtime>(app: AppHandle<R>, steps: i32) -> SettingsView {
     let scale = if steps == 0 {
-        1.0
+        crate::preferences::DEFAULT_SCALE
     } else {
         placement::step_scale(notch_window::current_scale(&app), steps)
     };
@@ -645,9 +645,10 @@ mod tests {
 
     #[test]
     fn view_reflects_size_limits_and_percent() {
-        let v = build_view("0.2.0", true, 1.0, true, &[], None);
-        assert_eq!(v.scale_percent, 100);
+        let v = build_view("0.2.0", true, 1.15, true, &[], None);
+        assert_eq!(v.scale_percent, 115);
         assert!(v.can_grow && v.can_shrink && v.is_default_size);
+        assert!(!build_view("0.2.0", true, 1.0, true, &[], None).is_default_size);
         let max = build_view("0.2.0", true, 2.0, true, &[], None);
         assert!(!max.can_grow && max.can_shrink && !max.is_default_size);
         let min = build_view("0.2.0", true, 0.5, true, &[], None);
@@ -720,7 +721,7 @@ mod tests {
         assert_eq!(exact_scale(1.37), 1.37);
         assert_eq!(exact_scale(9.0), MAX_SCALE);
         assert_eq!(exact_scale(0.1), MIN_SCALE);
-        assert_eq!(exact_scale(f64::NAN), 1.0);
+        assert_eq!(exact_scale(f64::NAN), crate::preferences::DEFAULT_SCALE);
         assert_eq!(WINDOW_SIZE, (900.0, 700.0));
         assert_eq!(MIN_WINDOW_SIZE, (720.0, 520.0));
         // Tela grande: o tamanho de abertura. Sem monitor: também.

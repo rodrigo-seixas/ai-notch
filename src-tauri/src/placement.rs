@@ -68,8 +68,9 @@ pub struct Layout {
     pub gap: f64,
 }
 
-/// Partes que as formas com partes mostram no máximo (spec 010, FR-007).
-pub const MAX_PARTS: u8 = 3;
+/// Partes que as formas com partes mostram no máximo: todas as IAs do app,
+/// sem "+N" (pedido do Rodrigo em 01/01/2027; antes, 3 e "+N").
+pub const MAX_PARTS: u8 = 4;
 
 /// Formas com uma parte por IA (spec 010).
 pub fn has_parts(shape: Shape) -> bool {
@@ -927,16 +928,17 @@ pub fn region_for(
 /// Escala do notch dentro de 50% a 200%, arredondada a 0,01 (FR-010).
 pub fn clamp_scale(scale: f64) -> f64 {
     if !scale.is_finite() {
-        return 1.0;
+        return crate::preferences::DEFAULT_SCALE;
     }
     (scale.clamp(MIN_SCALE, MAX_SCALE) * 100.0).round() / 100.0
 }
 
-/// Um passo de 10% pelo menu, contado em décimos para não acumular erro de
-/// arredondamento (1,0 → 1,1 → 1,2).
+/// Um passo de 10% pelo menu, contado em centésimos inteiros para não acumular
+/// erro de arredondamento (1,15 → 1,25 → 1,35).
 pub fn step_scale(scale: f64, steps: i32) -> f64 {
-    let tenths = (clamp_scale(scale) * 10.0).round() as i32 + steps;
-    clamp_scale(tenths as f64 / 10.0)
+    // Em centésimos: do padrão 1,15, um passo vai a 1,25 ou 1,05.
+    let hundredths = (clamp_scale(scale) * 100.0).round() as i32 + 10 * steps;
+    clamp_scale(f64::from(hundredths) / 100.0)
 }
 
 /// Espaço entre a pílula e o card de detalhes (px lógicos).
@@ -1433,9 +1435,10 @@ mod tests {
         let drop = |rows| shape_layout(&theme, 1.0, Shape::Drop, rows).pill.width;
         assert_eq!(drop(1), 116.0);
         assert_eq!(drop(2), 172.0);
-        // Spec 010: com 3, cabem os 3 anéis; com 4 ou mais, 2 anéis e "+N".
+        // Spec 010: com 3, cabem os 3 anéis. Desde a v0.17.0, com 4 cabem os
+        // 4 (a quarta IA cresce o que a terceira cresceu), sem "+N".
         assert_eq!(drop(3), 267.0);
-        assert_eq!(drop(4), drop(3));
+        assert_eq!(drop(4), 362.0);
     }
 
     #[test]
@@ -1736,7 +1739,23 @@ mod tests {
         assert_eq!(three.pill.width, 320.0, "sem widthThree, width + 80");
         let drop = shape_layout(&theme, 1.0, Shape::Drop, 3);
         assert_eq!(drop.pill.width, 267.0);
-        assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 4).pill.width, 267.0);
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 4).pill.width, 362.0);
+        // Com 4 IAs, a Pílula cresce mais 80 (v0.17.0).
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Pill, 4).pill.width, 400.0);
+        // Com 5 ou mais, nada passa do tamanho de 4.
+        for shape in [
+            Shape::Pill,
+            Shape::Drop,
+            Shape::Split,
+            Shape::Punch,
+            Shape::Liquid,
+        ] {
+            assert_eq!(
+                shape_layout(&theme, 1.0, shape, 5),
+                shape_layout(&theme, 1.0, shape, 4),
+                "{shape:?}"
+            );
+        }
         assert_eq!((two.parts, two.gap), (1, 0.0));
     }
 
@@ -2203,7 +2222,10 @@ mod tests {
         assert_eq!(clamp_scale(3.0), 2.0);
         assert_eq!(clamp_scale(0.1), 0.5);
         assert_eq!(clamp_scale(1.234), 1.23);
-        assert_eq!(clamp_scale(f64::NAN), 1.0);
+        assert_eq!(clamp_scale(f64::NAN), crate::preferences::DEFAULT_SCALE);
+        // Do padrão 1,15, os passos seguem de 10 em 10 pontos.
+        assert_eq!(step_scale(1.15, 1), 1.25);
+        assert_eq!(step_scale(1.15, -1), 1.05);
         let mut s = 1.0;
         let mut seen = vec![];
         for _ in 0..3 {
@@ -2213,7 +2235,7 @@ mod tests {
         assert_eq!(seen, vec![1.1, 1.2, 1.3]);
         assert_eq!(step_scale(2.0, 1), 2.0);
         assert_eq!(step_scale(0.5, -1), 0.5);
-        assert_eq!(step_scale(1.23, -1), 1.1);
+        assert_eq!(step_scale(1.23, -1), 1.13);
     }
 
     #[test]

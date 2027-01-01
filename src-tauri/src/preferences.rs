@@ -14,8 +14,12 @@ use crate::theme::{DEFAULT_THEME_ID, Effect, Shape};
 pub const FILE_NAME: &str = "preferences.json";
 pub const MIN_SCALE: f64 = 0.5;
 pub const MAX_SCALE: f64 = 2.0;
-/// Versão atual do arquivo. A 2 veio com o tema padrão 20% maior (v0.5.1).
-pub const CURRENT_VERSION: u32 = 2;
+/// Versão atual do arquivo. A 2 veio com o tema padrão 20% maior (v0.5.1);
+/// a 3, com o tamanho padrão 15% maior (v0.17.0).
+pub const CURRENT_VERSION: u32 = 3;
+/// Tamanho padrão do notch (v0.17.0, pedido do Rodrigo: 15% maior que o
+/// 100% de antes). O botão "Padrão" volta a ele.
+pub const DEFAULT_SCALE: f64 = 1.15;
 /// O tema padrão cresceu 20%: o 100% novo é o 120% antigo.
 const DEFAULT_THEME_GROWTH: f64 = 1.2;
 
@@ -240,7 +244,7 @@ impl Default for Preferences {
             version: CURRENT_VERSION,
             active_theme: DEFAULT_THEME_ID.to_string(),
             visible: true,
-            scale: 1.0,
+            scale: DEFAULT_SCALE,
             position: None,
             autostart_initialized: false,
             visibility: Visibility::default(),
@@ -274,7 +278,7 @@ impl Preferences {
         if self.scale.is_finite() {
             self.scale.clamp(MIN_SCALE, MAX_SCALE)
         } else {
-            1.0
+            DEFAULT_SCALE
         }
     }
 }
@@ -319,6 +323,18 @@ pub fn migrate(mut prefs: Preferences) -> Preferences {
         }
         prefs.version = 2;
     }
+    if prefs.version < 3 {
+        // Todo notch cresce 15%, como o padrão novo: quem estava no padrão
+        // antigo (100%) passa ao novo (115%).
+        // Escala ilegível já vira o padrão novo; não cresce de novo.
+        prefs.scale = if prefs.scale.is_finite() {
+            let scale = prefs.clamped_scale() * DEFAULT_SCALE;
+            ((scale * 100.0).round() / 100.0).clamp(MIN_SCALE, MAX_SCALE)
+        } else {
+            DEFAULT_SCALE
+        };
+        prefs.version = 3;
+    }
     prefs
 }
 
@@ -348,7 +364,7 @@ mod tests {
     fn missing_fields_take_their_defaults() {
         let prefs: Preferences = serde_json::from_str(r#"{ "activeTheme": "azul" }"#).unwrap();
         assert_eq!(prefs.active_theme, "azul");
-        assert_eq!(prefs.scale, 1.0);
+        assert_eq!(prefs.scale, DEFAULT_SCALE);
         assert!(prefs.visible);
         assert_eq!(prefs.position, None);
     }
@@ -612,13 +628,14 @@ mod tests {
             active_theme: theme.into(),
             ..Default::default()
         };
-        assert_eq!(migrate(old(1.2, "padrao")).scale, 1.0);
-        assert_eq!(migrate(old(1.0, "padrao")).scale, 0.83);
-        assert_eq!(migrate(old(0.5, "padrao")).scale, MIN_SCALE);
-        assert_eq!(migrate(old(2.0, "padrao")).scale, 1.67);
-        // Tema do usuário: o tamanho não mudou, a escala também não.
-        assert_eq!(migrate(old(1.2, "azul")).scale, 1.2);
-        assert_eq!(migrate(old(1.2, "azul")).version, 2);
+        // Da versão 1, passa pela 2 (divide por 1,2 no tema padrão) e pela 3
+        // (todo notch 15% maior, v0.17.0).
+        assert_eq!(migrate(old(1.2, "padrao")).scale, 1.15);
+        assert_eq!(migrate(old(1.0, "padrao")).scale, 0.95);
+        assert_eq!(migrate(old(2.0, "padrao")).scale, 1.92);
+        // Tema do usuário: só o crescimento da versão 3.
+        assert_eq!(migrate(old(1.2, "azul")).scale, 1.38);
+        assert_eq!(migrate(old(1.2, "azul")).version, CURRENT_VERSION);
         // Já migrado: não divide de novo.
         let done = migrate(old(1.2, "padrao"));
         assert_eq!(migrate(done.clone()), done);
@@ -633,16 +650,33 @@ mod tests {
         )
         .unwrap();
         let prefs = load_or_repair(&dir.0);
-        assert_eq!((prefs.version, prefs.scale), (2, 1.0));
-        assert_eq!(load(&dir.0).scale, 1.0);
-        assert_eq!(load_or_repair(&dir.0).scale, 1.0);
+        assert_eq!((prefs.version, prefs.scale), (3, 1.15));
+        assert_eq!(load(&dir.0).scale, 1.15);
+        assert_eq!(load_or_repair(&dir.0).scale, 1.15);
+    }
+
+    #[test]
+    fn version_2_grows_fifteen_percent_once() {
+        let v2 = |scale: f64| Preferences {
+            version: 2,
+            scale,
+            ..Default::default()
+        };
+        // O 100% de antes vira o padrão novo; os outros crescem junto.
+        assert_eq!(migrate(v2(1.0)).scale, DEFAULT_SCALE);
+        assert_eq!(migrate(v2(1.5)).scale, 1.73);
+        assert_eq!(migrate(v2(2.0)).scale, MAX_SCALE);
+        assert_eq!(migrate(v2(0.5)).scale, 0.57);
+        assert_eq!(migrate(v2(f64::NAN)).scale, DEFAULT_SCALE);
+        let done = migrate(v2(1.0));
+        assert_eq!(migrate(done.clone()), done);
     }
 
     #[test]
     fn new_installs_start_at_version_2() {
         assert_eq!(Preferences::default().version, CURRENT_VERSION);
         let prefs: Preferences = serde_json::from_str("{}").unwrap();
-        assert_eq!(migrate(prefs).scale, 1.0);
+        assert_eq!(migrate(prefs).scale, DEFAULT_SCALE);
     }
 
     #[test]
@@ -655,7 +689,7 @@ mod tests {
         prefs.scale = 0.1;
         assert_eq!(prefs.clamped_scale(), MIN_SCALE);
         prefs.scale = f64::NAN;
-        assert_eq!(prefs.clamped_scale(), 1.0);
+        assert_eq!(prefs.clamped_scale(), DEFAULT_SCALE);
     }
 
     #[test]

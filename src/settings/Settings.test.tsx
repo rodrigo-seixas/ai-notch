@@ -14,8 +14,8 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const base: SettingsView = {
   version: "0.2.0",
   visible: true,
-  scalePercent: 100,
-  scale: 1,
+  scalePercent: 115,
+  scale: 1.15,
   canGrow: true,
   canShrink: true,
   isDefaultSize: true,
@@ -53,7 +53,7 @@ function fakeApi(view: SettingsView = base) {
   const api: SettingsApi = {
     load: vi.fn(async () => view),
     setVisible: vi.fn(async (visible: boolean) => ({ ...view, visible })),
-    changeSize: vi.fn(async () => ({ ...view, scalePercent: 110, isDefaultSize: false })),
+    changeSize: vi.fn(async () => ({ ...view, scalePercent: 125, isDefaultSize: false })),
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
     setScaleExact: vi.fn(async (scale: number) => ({ ...view, scale })),
@@ -269,7 +269,7 @@ describe("tela de Configurações", () => {
   it("mostra versão, tamanho e as opções do estado", async () => {
     const el = await render(fakeApi().api);
     expect(el.textContent).toContain("AI Notch v0.2.0");
-    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("115%");
     expect(el.textContent).toContain("Você está na versão mais recente.");
     expect(button(el, "Tamanho padrão").disabled).toBe(true);
   });
@@ -279,7 +279,7 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     await act(async () => button(el, "Aumentar o notch").click());
     expect(api.changeSize).toHaveBeenCalledWith(1);
-    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("110%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("125%");
     await act(async () => button(el, "Tamanho padrão").click());
     expect(api.changeSize).toHaveBeenCalledWith(0);
   });
@@ -345,7 +345,7 @@ describe("tela de Configurações", () => {
     const autostart = el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1];
     await act(async () => autostart.click());
     expect(el.querySelector("[role=alert]")?.textContent).toContain("Não foi possível aplicar");
-    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("115%");
   });
 
   it("lê o estado de novo quando a tela volta a ter foco", async () => {
@@ -812,7 +812,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     expect(api.setShape).toHaveBeenLastCalledWith("pill");
     expect(api.setEffect).toHaveBeenLastCalledWith("fade");
     expect(api.setRestOpacity).toHaveBeenLastCalledWith(100);
-    expect(api.setScaleExact).toHaveBeenLastCalledWith(1);
+    expect(api.setScaleExact).toHaveBeenLastCalledWith(1.15);
     expect(api.setAutostart).toHaveBeenLastCalledWith(true);
     expect(api.setAutoUpdate).toHaveBeenLastCalledWith(true);
     expect(api.clearShortcut).toHaveBeenCalledTimes(1);
@@ -1133,7 +1133,7 @@ describe("nova Aparência (spec 015)", () => {
     const { api } = fakeApi();
     const el = await render(api);
     const size = el.querySelector<HTMLInputElement>("#notch-size")!;
-    expect([size.min, size.max, size.step, size.value]).toEqual(["50", "200", "10", "100"]);
+    expect([size.min, size.max, size.step, size.value]).toEqual(["50", "200", "5", "115"]);
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
       setter.call(size, "130");
@@ -1170,7 +1170,7 @@ describe("nova Aparência (spec 015)", () => {
     api.setScaleExact = vi.fn(
       (scale: number) =>
         new Promise<SettingsView>((done) =>
-          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round(scale * 100), isDefaultSize: scale === 1 }))),
+          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round(scale * 100), isDefaultSize: scale === 1.15 }))),
         ),
     );
     const el = await render(api);
@@ -1181,6 +1181,8 @@ describe("nova Aparência (spec 015)", () => {
         size.dispatchEvent(new Event("input", { bubbles: true }));
       });
     await drag("120");
+    // O controle anda de 5 em 5, para o padrão 115% ser um passo válido.
+    expect(size.step).toBe("5");
     await drag("140");
     // Antes da resposta, o marcador e o número já mostram o arrastado.
     expect(size.value).toBe("140");
@@ -1197,7 +1199,7 @@ describe("nova Aparência (spec 015)", () => {
       pending[2]();
     });
     await discard;
-    expect(api.setScaleExact).toHaveBeenLastCalledWith(1);
+    expect(api.setScaleExact).toHaveBeenLastCalledWith(1.15);
     expect(api.closeWindow).not.toHaveBeenCalled();
   });
 

@@ -22,6 +22,8 @@ O AI Notch mostra o Claude (spec 003), o Codex (spec 005) e o Grok (spec 012). O
 - P: O Copilot CLI está instalado? → R: Sim, GitHub Copilot CLI 1.0.98, instalado pelo npm (`%APPDATA%\npm\copilot.cmd`).
 - P: O CLI devolve a cota? → R: Sim. A sonda `scripts/copilot-quota-probe.ps1` rodou `copilot --headless --no-auto-update --stdio` e pediu `account.getQuota`. Veio `quotaSnapshots` com `chat` (200 no mês, 0 usados, 100% restante), `completions` (2.000, 0 usados) e `premium_interactions` com `hasQuota: false` (o Free não tem). O `resetDate` veio igual à hora da consulta: para o Free, o CLI não informa o reinício. Imagem em [sonda-free.png](./sonda-free.png); formato em [contracts/copilot-account-quota.md](./contracts/copilot-account-quota.md).
 - P: No Free, qual cota vai no anel? → R (Rodrigo, 01/01/2027): chat no anel de dentro e sugestões de código no anel fino de fora, como a semana do Claude (spec 013).
+- P: Com as 4 IAs ligadas, o notch mostra 2 anéis e "+2"? → R (Rodrigo, 01/01/2027, 19:53): não. O "+2" não faz nada ao clicar. Se o usuário quiser, as 4 aparecem ao mesmo tempo e o notch cresce para caber. O limite de IAs ainda será decidido por ele.
+- P: O tamanho padrão do notch está bom? → R (Rodrigo, 01/01/2027, 19:53): não, está pequeno. O padrão fica 15% maior.
 
 ## Cenários de Usuário e Testes *(obrigatório)*
 
@@ -77,6 +79,8 @@ Com o `copilot` instalado e o login feito, o notch mostra o anel do Copilot, com
 - **FR-008**: A leitura do Copilot NÃO DEVE atrasar a dos outros provedores.
 - **FR-009**: O Copilot DEVE entrar na lista do notch (spec 016), ligado e no fim da lista, como toda IA nova; como o Codex e o Grok, só aparece no notch quando tem algo a mostrar. Também aparece na seção Provedores.
 - **FR-010**: A versão do app DEVE passar para 0.17.0.
+- **FR-011**: Com até 4 IAs no notch, todas as formas DEVEM mostrar uma parte ou um anel para cada IA, sem "+N"; a Pílula, a Gota e as formas com partes crescem para caber (cada IA a mais cresce o que a terceira cresceu). O "+N" só volta com 5 IAs ou mais, com as 3 de maior uso.
+- **FR-012**: O tamanho padrão do notch DEVE ser 15% maior (escala 1,15, mostrada como 115% nas Configurações). Quem já usa o app também ganha os 15%, uma vez, na migração das preferências (versão 3). Os botões de tamanho seguem de 10 em 10 pontos a partir de 115%.
 
 ## Critérios de Sucesso *(obrigatório)*
 

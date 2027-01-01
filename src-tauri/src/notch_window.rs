@@ -1046,7 +1046,7 @@ pub fn close_card<R: Runtime>(app: &AppHandle<R>) {
 pub fn current_scale<R: Runtime>(app: &AppHandle<R>) -> f64 {
     app.try_state::<Mutex<NotchRuntime>>()
         .map(|rt| rt.lock().unwrap().prefs.clamped_scale())
-        .unwrap_or(1.0)
+        .unwrap_or(crate::preferences::DEFAULT_SCALE)
 }
 
 /// Mitigação 1 do gate de memória (research.md R6): pede ao WebView2 o nível
@@ -1270,12 +1270,14 @@ mod tests {
         });
         assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
         rt.card = None;
-        // A Gota muda de largura com 2 IAs, mas não de 3 para 4.
+        // A Gota muda de largura com 2 IAs e, desde a v0.17.0, também de 3
+        // para 4 (as 4 IAs aparecem, sem "+N"); com o mesmo número, guarda.
         rt.prefs.shape = Some(Shape::Drop);
         rt.prefs.visibility.edge = Edge::Top;
         assert_eq!(rows_action(&rt, 2, false), RowsAction::Refit);
         rt.rows = 3;
-        assert_eq!(rows_action(&rt, 4, false), RowsAction::Store);
+        assert_eq!(rows_action(&rt, 4, false), RowsAction::Refit);
+        assert_eq!(rows_action(&rt, 3, false), RowsAction::Same);
     }
 
     fn runtime_with(prefs: Preferences, opacity: f64) -> NotchRuntime {

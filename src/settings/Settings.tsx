@@ -723,7 +723,7 @@ export function Settings({ api }: { api: SettingsApi }) {
                 type="range"
                 min={MIN_SIZE}
                 max={MAX_SIZE}
-                step={10}
+                step={5}
                 value={scaleDraft ?? view.scalePercent}
                 aria-valuetext={`${scaleDraft ?? view.scalePercent}%`}
                 onChange={(e) => changeScale(Number(e.target.value))}

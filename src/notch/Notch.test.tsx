@@ -102,14 +102,17 @@ describe("conteúdo da Gota", () => {
     expect(dropContent([], [])).toEqual({ shown: [], more: 0 });
   });
 
-  it("3: mostra todas; 4 ou mais: as 2 de maior uso entre as que têm anel, na ordem do notch, e +N", () => {
+  it("até 4: mostra todas; 5 ou mais: as 3 de maior uso entre as que têm anel, na ordem do notch, e +N", () => {
     const s = [snap("claude", 40), snap("codex", null), snap("copilot", 85), snap("grok", 60)];
     const three = ["claude", "codex", "copilot"] as ProviderId[];
     expect(dropContent(s, three)).toEqual({ shown: three, more: 0 });
     const ids = ["claude", "codex", "copilot", "grok"] as ProviderId[];
-    expect(dropContent(s, ids)).toEqual({ shown: ["copilot", "grok"], more: 2 });
-    const noRing = [snap("claude", null), snap("codex", null), snap("copilot", null), snap("grok", null)];
-    expect(dropContent(noRing, ids)).toEqual({ shown: ["claude", "codex"], more: 2 });
+    // v0.17.0: com as 4 IAs do app, todas aparecem, sem "+N".
+    expect(dropContent(s, ids)).toEqual({ shown: ids, more: 0 });
+    // Uma quinta IA (futura): as 3 de maior uso e "+N" (cabem 4 partes).
+    const five = [...s, snap("gemini", 95)];
+    const fiveIds = [...ids, "gemini"] as ProviderId[];
+    expect(dropContent(five, fiveIds)).toEqual({ shown: ["copilot", "grok", "gemini"], more: 2 });
   });
 
   it("desenha o fundo, os anéis e, sem IA, o nome do app", async () => {
@@ -153,7 +156,7 @@ describe("Gota com 3 e 4 IAs", () => {
     r.unmount();
   });
 
-  it("4 IAs: as 2 de maior uso e o +2 com nome para o leitor de tela", async () => {
+  it("4 IAs: os 4 anéis, na ordem do notch, sem +N (v0.17.0)", async () => {
     const all = ["claude", "codex", "copilot", "grok"] as ProviderId[];
     const snapshots = all.map((id, i) => snap(id, i === 1 ? 90 : i === 3 ? 80 : 20));
     const el = document.createElement("div");
@@ -162,11 +165,9 @@ describe("Gota com 3 e 4 IAs", () => {
       r.render(<DropContent snapshots={snapshots} ids={all} warningAt={70} criticalAt={90} />),
     );
     const shown = el.querySelectorAll(".notch__provider");
-    expect([...shown].map((x) => x.getAttribute("data-provider"))).toEqual(["codex", "grok"]);
-    const more = el.querySelector(".notch__more")!;
-    expect(more.textContent).toBe("+2");
-    expect(more.getAttribute("role")).toBe("img");
-    expect(more.getAttribute("aria-label")).toBe("e mais 2 IAs no card");
+    expect([...shown].map((x) => x.getAttribute("data-provider"))).toEqual(all);
+    expect(el.querySelectorAll(".ring")).toHaveLength(4);
+    expect(el.querySelector(".notch__more")).toBeNull();
     r.unmount();
   });
 
@@ -251,7 +252,7 @@ describe("Furo na tela, Dividido e Líquido", () => {
     r.unmount();
   });
 
-  it("sem IA, uma parte com o app; com 4, duas IAs e uma parte com +N", async () => {
+  it("sem IA, uma parte com o app; com 4, uma parte para cada IA", async () => {
     const el = document.createElement("div");
     const r = createRoot(el);
     await act(async () => r.render(<Notch shape="split" snapshots={[]} parts={{ width: 104, gap: 12, scale: 1 }} />));
@@ -266,7 +267,7 @@ describe("Furo na tela, Dividido e Líquido", () => {
       r.render(
         <PartsContent
           shape="split"
-          parts={{ width: 336, gap: 12, scale: 1 }}
+          parts={{ width: 452, gap: 12, scale: 1 }}
           snapshots={four}
           ids={["claude", "codex", "copilot", "grok"]}
           warningAt={70}
@@ -275,8 +276,20 @@ describe("Furo na tela, Dividido e Líquido", () => {
       ),
     );
     const parts = el.querySelectorAll(".notch__part");
-    expect(parts).toHaveLength(3);
-    expect(parts[2].textContent).toBe("+2");
+    expect(parts).toHaveLength(4);
+    expect(el.querySelector(".notch__more")).toBeNull();
+    r.unmount();
+  });
+
+  it("Pílula com 4 IAs mostra os 4 anéis, sem +N (v0.17.0)", async () => {
+    const el = document.createElement("div");
+    const r = createRoot(el);
+    const four = [...three, snap("grok", 10)];
+    await act(async () =>
+      r.render(<Notch shape="pill" snapshots={four} order={["claude", "codex", "copilot", "grok"]} />),
+    );
+    expect(el.querySelectorAll(".notch__provider")).toHaveLength(4);
+    expect(el.querySelector(".notch__more")).toBeNull();
     r.unmount();
   });
 
