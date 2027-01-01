@@ -17,11 +17,16 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use crate::claude::client::now_ms;
 use crate::provider::{self, Outcome, ProviderMachine, ProviderSnapshot, ProviderStatus};
 use crate::settings_window::SETTINGS_LABEL;
-use crate::{claude, codex, grok};
+use crate::{claude, codex, copilot, grok};
 
 pub const CHANGED_EVENT: &str = "provider://changed";
 /// Ordem dos anéis, do card e das Configurações (FR-014, FR-016).
-pub const ORDER: [&str; 3] = [claude::PROVIDER_ID, codex::PROVIDER_ID, grok::PROVIDER_ID];
+pub const ORDER: [&str; 4] = [
+    claude::PROVIDER_ID,
+    codex::PROVIDER_ID,
+    grok::PROVIDER_ID,
+    copilot::PROVIDER_ID,
+];
 /// O laço acorda a cada 30 s para perceber a volta da suspensão.
 const TICK: Duration = Duration::from_secs(30);
 const LOG_MAX_BYTES: u64 = 64 * 1024;
@@ -186,6 +191,7 @@ async fn attempt(id: &'static str, version: &str) -> (Outcome, String) {
     match id {
         codex::PROVIDER_ID => codex::attempt(version).await,
         grok::PROVIDER_ID => grok::attempt().await,
+        copilot::PROVIDER_ID => copilot::attempt().await,
         _ => claude::attempt(version).await,
     }
 }
@@ -354,7 +360,7 @@ mod tests {
         let providers = Providers::in_dir(None);
         let snaps = providers.snapshots(clock());
         let ids: Vec<&str> = snaps.iter().map(|s| s.provider).collect();
-        assert_eq!(ids, ["claude", "codex", "grok"]);
+        assert_eq!(ids, ["claude", "codex", "grok", "copilot"]);
         // Antes da primeira tentativa: `none` sem motivo, nunca erro.
         assert!(
             snaps
@@ -381,14 +387,17 @@ mod tests {
             }
         };
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(*calls.lock().unwrap(), ["claude", "codex", "grok"]);
+        assert_eq!(
+            *calls.lock().unwrap(),
+            ["claude", "codex", "grok", "copilot"]
+        );
         // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
         CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 3);
+        assert_eq!(calls.lock().unwrap().len(), 4);
         CLOCK.fetch_add(1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 6);
+        assert_eq!(calls.lock().unwrap().len(), 8);
         assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
     }
 
@@ -432,7 +441,9 @@ mod tests {
                 "tenta codex",
                 "avisa claude+codex",
                 "tenta grok",
-                "avisa claude+codex+grok"
+                "avisa claude+codex+grok",
+                "tenta copilot",
+                "avisa claude+codex+grok+copilot"
             ]
         );
     }

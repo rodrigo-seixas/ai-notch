@@ -34,7 +34,7 @@ describe("anel do Grok (história 1)", () => {
   });
 
   it("a ordem é Claude, Codex e Grok", () => {
-    expect(PROVIDER_ORDER).toEqual(["claude", "codex", "grok"]);
+    expect(PROVIDER_ORDER).toEqual(["claude", "codex", "grok", "copilot"]);
     const merged = mergeSnapshot(mergeSnapshot([grokSnapshot], okSnapshot), codexSnapshot);
     expect(merged.map((s) => s.provider)).toEqual(["claude", "codex", "grok"]);
   });

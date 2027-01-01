@@ -143,12 +143,11 @@ export function NoReading({ snapshot }: { snapshot: ProviderSnapshot }) {
 }
 
 // Arrastar e redimensionar ficam no App, que conhece a margem (pointer.ts).
-// O Claude segue a spec 003; Codex e Grok só aparecem quando têm algo a
-// mostrar (spec 005, FR-014; spec 012). O Copilot (ainda não lido pelo Rust)
-// segue a regra do Claude. Sem nada para mostrar, o nome do app.
-/// Ordem padrão do notch, sem escolha do usuário.
-/// O Copilot ainda não é lido pelo Rust: fica fora, como em `NOTCH_PROVIDERS`.
-export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok"];
+// O Claude segue a spec 003; Codex, Grok e Copilot só aparecem quando têm
+// algo a mostrar (spec 005, FR-014; spec 012; spec 018). Sem nada para
+// mostrar, o nome do app.
+/// Ordem padrão do notch, sem escolha do usuário (igual a `NOTCH_PROVIDERS`).
+export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot"];
 
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
 /// `chosen` é a lista de IAs ligadas pelo usuário, na ordem dele (spec 016).
@@ -158,8 +157,8 @@ export function notchProviders(snapshots: ProviderSnapshot[], chosen: ProviderId
   const visible = snapshots.filter((s) => !s.hidden);
   return chosen.filter((id) => {
     const s = find(visible, id);
-    if (id === "claude" || id === "copilot") return s !== null;
-    // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
+    if (id === "claude") return s !== null;
+    // Sem login, Codex, Grok e Copilot também aparecem como "!" até sumir (spec 011).
     return cliInNotch(s) || (s !== null && isDisconnected(s));
   });
 }

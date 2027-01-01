@@ -158,6 +158,74 @@ pub async fn next_line<R: AsyncBufRead + Unpin>(
     }
 }
 
+/// Como `send`, com o cabeçalho `Content-Length` do LSP (Copilot CLI, spec 018).
+pub async fn send_framed(stdin: &mut ChildStdin, message: &Value) -> Result<(), FailReason> {
+    let body = message.to_string();
+    let framed = format!("Content-Length: {}\r\n\r\n{body}", body.len());
+    stdin
+        .write_all(framed.as_bytes())
+        .await
+        .map_err(|_| FailReason::Exited)?;
+    stdin.flush().await.map_err(|_| FailReason::Exited)
+}
+
+/// Como `wait_response`, lendo mensagens com cabeçalho `Content-Length`.
+/// Corpo maior que `MAX_LINE` ou cabeçalho sem tamanho: ilegível.
+pub async fn wait_framed_response<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+    id: u64,
+) -> Result<Value, FailReason> {
+    loop {
+        let Some(body) = next_framed(reader).await? else {
+            return Err(FailReason::Exited);
+        };
+        let Ok(value) = serde_json::from_slice::<Value>(&body) else {
+            continue;
+        };
+        let is_response = value.get("method").is_none()
+            && value.get("id").and_then(Value::as_u64) == Some(id)
+            && (value.get("result").is_some() || value.get("error").is_some());
+        if is_response {
+            return Ok(value);
+        }
+    }
+}
+
+/// Próxima mensagem com cabeçalho. `None` quando a saída fechou antes dela.
+pub async fn next_framed<R: AsyncBufRead + Unpin>(
+    reader: &mut R,
+) -> Result<Option<Vec<u8>>, FailReason> {
+    let mut length: Option<usize> = None;
+    loop {
+        let Some(line) = next_line(reader).await? else {
+            return Ok(None);
+        };
+        let line = String::from_utf8_lossy(&line);
+        let line = line.trim_end_matches('\r');
+        if line.is_empty() {
+            if length.is_some() {
+                break;
+            }
+            // Linha vazia solta antes do cabeçalho: ignora.
+            continue;
+        }
+        if let Some((name, value)) = line.split_once(':')
+            && name.trim().eq_ignore_ascii_case("content-length")
+        {
+            length = Some(value.trim().parse().map_err(|_| FailReason::Unreadable)?);
+        }
+    }
+    let length = length.unwrap_or_default();
+    if length > MAX_LINE {
+        return Err(FailReason::Unreadable);
+    }
+    let mut body = vec![0u8; length];
+    tokio::io::AsyncReadExt::read_exact(reader, &mut body)
+        .await
+        .map_err(|_| FailReason::Exited)?;
+    Ok(Some(body))
+}
+
 #[cfg(windows)]
 mod job {
     use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
@@ -227,6 +295,28 @@ mod tests {
         assert_eq!(next_line(&mut ok).await, Ok(Some(b"a".to_vec())));
         assert_eq!(next_line(&mut ok).await, Ok(Some(b"bc".to_vec())));
         assert_eq!(next_line(&mut ok).await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn framed_messages_are_read_by_length() {
+        let text = "Content-Length: 7\r\n\r\n{\"a\":1}\r\nContent-Length: 2\r\n\r\n{}";
+        let mut reader = BufReader::new(std::io::Cursor::new(text.as_bytes().to_vec()));
+        assert_eq!(
+            next_framed(&mut reader).await,
+            Ok(Some(b"{\"a\":1}".to_vec()))
+        );
+        assert_eq!(next_framed(&mut reader).await, Ok(Some(b"{}".to_vec())));
+        assert_eq!(next_framed(&mut reader).await, Ok(None));
+        let huge = format!("Content-Length: {}\r\n\r\n", MAX_LINE + 1);
+        let mut reader = BufReader::new(std::io::Cursor::new(huge.into_bytes()));
+        assert_eq!(next_framed(&mut reader).await, Err(FailReason::Unreadable));
+        let mut reader =
+            BufReader::new(std::io::Cursor::new(b"Content-Length: x\r\n\r\n".to_vec()));
+        assert_eq!(next_framed(&mut reader).await, Err(FailReason::Unreadable));
+        let mut reader = BufReader::new(std::io::Cursor::new(
+            b"Content-Length: 9\r\n\r\n{}".to_vec(),
+        ));
+        assert_eq!(next_framed(&mut reader).await, Err(FailReason::Exited));
     }
 
     #[tokio::test]

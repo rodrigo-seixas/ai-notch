@@ -169,7 +169,7 @@ where
 }
 
 /// IAs que o notch conhece, na ordem padrão (spec 016).
-pub const NOTCH_PROVIDERS: [&str; 3] = ["claude", "codex", "grok"];
+pub const NOTCH_PROVIDERS: [&str; 4] = ["claude", "codex", "grok", "copilot"];
 
 /// Uma IA na lista do notch: aparece ou não (spec 016, data-model.md).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -685,16 +685,21 @@ mod tests {
     fn notch_providers_are_lenient_complete_and_ordered() {
         // Ausente: todas, na ordem padrão.
         let p = Preferences::default();
-        assert_eq!(p.shown_providers(), ["claude", "codex", "grok"]);
+        assert_eq!(p.shown_providers(), ["claude", "codex", "grok", "copilot"]);
         // Ordem salva, IA desligada, repetida, desconhecida e entrada estranha.
         let raw = r#"{"notchProviders":[{"id":"grok","shown":true},{"id":"claude","shown":false},
             {"id":"grok","shown":false},{"id":"gemini","shown":true},42,{"id":"codex"}]}"#;
         let p: Preferences = serde_json::from_str(raw).unwrap();
         assert_eq!(
             notch_providers(p.notch_providers.as_deref()),
-            [("grok", true), ("claude", false), ("codex", true)]
+            [
+                ("grok", true),
+                ("claude", false),
+                ("codex", true),
+                ("copilot", true)
+            ]
         );
-        assert_eq!(p.shown_providers(), ["grok", "codex"]);
+        assert_eq!(p.shown_providers(), ["grok", "codex", "copilot"]);
         // Valor que não é lista vale como ausente; regravar mantém a escolha.
         let p: Preferences = serde_json::from_str(r#"{"notchProviders":"x"}"#).unwrap();
         assert_eq!(p.notch_providers, None);
@@ -706,7 +711,7 @@ mod tests {
             ..Default::default()
         };
         let back: Preferences = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
-        assert_eq!(back.shown_providers(), ["claude", "grok"]);
+        assert_eq!(back.shown_providers(), ["claude", "grok", "copilot"]);
     }
 
     #[test]

@@ -896,10 +896,20 @@ mod tests {
         };
         assert_eq!(
             accept_notch_providers(&[p("grok", true), p("claude", false)]),
-            Some(vec![p("grok", true), p("claude", false), p("codex", true)])
+            Some(vec![
+                p("grok", true),
+                p("claude", false),
+                p("codex", true),
+                p("copilot", true)
+            ])
         );
         assert_eq!(
-            accept_notch_providers(&[p("claude", false), p("codex", false), p("grok", false)]),
+            accept_notch_providers(&[
+                p("claude", false),
+                p("codex", false),
+                p("grok", false),
+                p("copilot", false)
+            ]),
             None
         );
         let view = build_view("0.16.0", true, 1.0, false, &[], None);
@@ -908,7 +918,8 @@ mod tests {
             serde_json::json!([
                 {"id": "claude", "shown": true},
                 {"id": "codex", "shown": true},
-                {"id": "grok", "shown": true}
+                {"id": "grok", "shown": true},
+                {"id": "copilot", "shown": true}
             ])
         );
     }
