@@ -28,11 +28,11 @@
 - [x] T012 PRIVACY.md, aviso do instalador e README com o Grok e o Copilot
 - [x] T013 Versão 0.17.0
 - [x] T014 Revisão do qa-engineer (ajustes aplicados) e `/security-review` (nenhuma vulnerabilidade de alta confiança)
-- [ ] T015 Validação do Rodrigo no Windows (SC-001)
+- [x] T015 Validação do Rodrigo no Windows (SC-001), 01/01/2027
 
 ## Fase 6: Ajustes pedidos pelo Rodrigo (01/01/2027, 19:53)
 
 - [x] T016 FR-011: 4 IAs sem "+N" (`MAX_PARTS` em `src-tauri/src/placement.rs`, `MAX_SHOWN` em `src/notch/parts.ts`, larguras em `src-tauri/src/theme.rs`), com `tests/fixtures/shape-parts-cases.json` e os testes do notch atualizados; conferido em captura das 6 formas
 - [x] T017 FR-012: `DEFAULT_SCALE` 1,15 e migração para a versão 3 em `src-tauri/src/preferences.rs`; passos em centésimos em `placement::step_scale`; "Tamanho padrão" em `settings_window.rs`
 - [x] T018 Revisão do qa-engineer dos ajustes
-- [ ] T019 Validação do Rodrigo no Windows: 4 IAs visíveis e notch 15% maior
+- [x] T019 Validação do Rodrigo no Windows: 4 IAs visíveis e notch 15% maior, 01/01/2027
