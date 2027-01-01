@@ -27,5 +27,5 @@
 
 - [x] T012 PRIVACY.md, aviso do instalador e README com o Grok e o Copilot
 - [x] T013 Versão 0.17.0
-- [ ] T014 Revisão do qa-engineer e `/security-review`
+- [x] T014 Revisão do qa-engineer (ajustes aplicados) e `/security-review` (nenhuma vulnerabilidade de alta confiança)
 - [ ] T015 Validação do Rodrigo no Windows (SC-001)
