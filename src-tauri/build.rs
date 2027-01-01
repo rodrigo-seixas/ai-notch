@@ -19,6 +19,7 @@ fn main() {
             "set_rest_opacity",
             "set_shape",
             "set_week_ring",
+            "set_notch_providers",
             "set_auto_update",
             "set_scale_exact",
             "open_policy_link",

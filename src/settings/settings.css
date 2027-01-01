@@ -1,18 +1,37 @@
-/* Tela de Configurações: segue o tema claro/escuro do Windows. */
+/* Tela de Configurações (spec 015): escura, com cartões e destaque lilás,
+   como a imagem de referência do Rodrigo. */
 :root {
-  color-scheme: light dark;
+  color-scheme: dark;
   font-family: "Segoe UI Variable", "Segoe UI", sans-serif;
   font-size: 14px;
+  --bg: #14151b;
+  --panel: #1b1c24;
+  --card: #1f2029;
+  --card-border: #2c2e3a;
+  --text: #ececf1;
+  --muted: #a1a3b3;
+  --accent: #b4b6ff;
+  --accent-strong: #8f93ff;
+  --accent-text: #191a2e;
+  --control: #262833;
+  --control-active: #34364a;
 }
 
-body {
+/* Vence o html/body transparente do notch.css, que a pré-visualização traz. */
+html,
+body,
+#root {
+  height: 100%;
   margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
 }
 
 .settings {
-  /* Spec 008: menu à esquerda, opções à direita, rodapé com Cancelar e Salvar. */
+  /* Spec 008: menu à esquerda, opções à direita, rodapé fixo. */
   display: grid;
-  grid-template-columns: 200px 1fr;
+  grid-template-columns: 220px 1fr;
   grid-template-rows: 1fr auto;
   height: 100vh;
   box-sizing: border-box;
@@ -20,46 +39,50 @@ body {
 
 .settings__nav {
   grid-row: 1 / 3;
-  padding: 20px 12px;
-  border-right: 1px solid color-mix(in srgb, currentColor 15%, transparent);
-  background: color-mix(in srgb, currentColor 4%, transparent);
+  padding: 24px 14px;
+  border-right: 1px solid var(--card-border);
+  background: var(--panel);
 }
 
 .settings__nav [role="tablist"] {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
 }
 
 .settings__tab {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 9px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 8px;
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
+  /* A regra base dos botões centraliza; o menu fica à esquerda (spec 016). */
+  justify-content: flex-start;
   cursor: pointer;
 }
 
 .settings__tab:hover {
-  background: color-mix(in srgb, currentColor 8%, transparent);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .settings__tab[aria-selected="true"] {
-  background: color-mix(in srgb, currentColor 14%, transparent);
+  background: var(--control-active);
   font-weight: 600;
 }
 
-.settings__tab:focus-visible {
-  outline: 2px solid Highlight;
-  outline-offset: 1px;
+.settings__tab:focus-visible,
+.settings button:focus-visible,
+.settings :not(.shape-card) > input:focus-visible + *,
+.settings input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
-
 .settings__tile {
   /* Ícone da seção num quadrado com degradê, brilho no topo e sombra curta
      (spec 010, research.md R6). O desenho branco tem contraste de pelo
@@ -118,28 +141,73 @@ body {
 }
 
 .settings__body {
-  padding: 20px 24px;
+  padding: 28px 40px 32px;
   overflow-y: auto;
+}
+
+.settings__body > section {
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .settings__footer {
   grid-column: 2;
   display: flex;
+  align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  padding: 12px 24px;
-  border-top: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  gap: 12px;
+  padding: 14px 32px;
+  border-top: 1px solid var(--card-border);
+  background: var(--panel);
 }
 
 .settings__footer button {
   min-width: 96px;
-  padding: 6px 14px;
+  padding: 8px 16px;
 }
 
-.settings__footer .primary:not(:disabled) {
-  background: Highlight;
-  color: HighlightText;
-  border: 1px solid Highlight;
+:where(.settings button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 32px;
+  padding: 5px 10px;
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+:where(.settings button):disabled,
+:where(.settings button)[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+:where(.settings button).ghost {
+  background: transparent;
+  border-color: transparent;
+}
+
+:where(.settings button).ghost:not(:disabled):not([aria-disabled="true"]):hover {
+  background: var(--control);
+}
+
+:where(.settings button).primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+  font-weight: 600;
+}
+
+.settings__save-icon,
+.preview__play,
+.size-buttons__reset {
+  width: 14px;
+  height: 14px;
 }
 
 .settings .link {
@@ -153,13 +221,21 @@ body {
 }
 
 .settings h1 {
-  font-size: 18px;
-  margin: 0 0 16px 10px;
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0 0 22px 10px;
 }
 
 .settings h2 {
-  font-size: 16px;
-  margin: 0 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.section-lead {
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 13px;
 }
 
 .settings .row {
@@ -169,10 +245,6 @@ body {
   margin: 8px 0;
 }
 
-.settings button {
-  min-width: 32px;
-  padding: 4px 10px;
-}
 
 /* Contraste de pelo menos 4,5:1 nos dois esquemas (princípio de acessibilidade). */
 .settings .warnings,
@@ -186,16 +258,16 @@ body {
   padding-left: 20px;
 }
 
-@media (prefers-color-scheme: dark) {
-  .settings .warnings,
-  .settings .warning-text,
-  .settings .error {
-    color: #fdba74;
-  }
+/* Escuro sempre (spec 015). */
+.settings .warnings,
+.settings .warning-text,
+.settings .error {
+  color: #fdba74;
 }
 
+
 .settings .muted {
-  opacity: 0.7;
+  color: var(--muted);
 }
 
 /* Grupo de opções da seção Aparência (spec 004). */
@@ -210,11 +282,22 @@ body {
   margin-bottom: 4px;
 }
 
-/* Salvar sem fechar (spec 011, FR-002): a confirmação fica à esquerda dos botões. */
+/* Salvar sem fechar (spec 011, FR-002): o estado fica à esquerda dos botões,
+   com um ponto âmbar quando há alterações pendentes (spec 015). */
 .settings__saved {
   margin-right: auto;
-  align-self: center;
-  opacity: 0.75;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+}
+
+.settings__saved--pending::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
 }
 
 /* Atalho por seleção (spec 011, research.md R2). */
@@ -275,11 +358,11 @@ body {
   color: #525252;
 }
 
-@media (prefers-color-scheme: dark) {
-  .provider-row__detail {
-    color: #b5b5b5;
-  }
+/* Escuro sempre (spec 015). */
+.provider-row__detail {
+  color: #b5b5b5;
 }
+
 
 .provider-row__state {
   display: inline-flex;
@@ -304,23 +387,354 @@ body {
   color: #737373;
 }
 
-@media (prefers-color-scheme: dark) {
-  .provider-row__state--connected {
-    color: #4ade80;
-  }
-
-  .provider-row__state--disconnected {
-    color: #f87171;
-  }
-
-  .provider-row__state--checking,
-  .provider-row__state--noData {
-    color: #a3a3a3;
-  }
+/* Escuro sempre (spec 015). */
+.provider-row__state--connected {
+  color: #4ade80;
 }
+
+.provider-row__state--disconnected {
+  color: #f87171;
+}
+
+.provider-row__state--checking,
+.provider-row__state--noData {
+  color: #a3a3a3;
+}
+
 
 @media (forced-colors: active) {
   .provider-row__state {
     color: CanvasText;
   }
+}
+
+/* Cartões (spec 015, FR-004 a FR-006). */
+.card {
+  margin: 0 0 20px;
+  padding: 20px 24px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--card);
+  min-width: 0;
+}
+
+fieldset.card,
+fieldset.plain,
+fieldset.setting-row {
+  margin-inline: 0;
+}
+
+fieldset.plain,
+fieldset.setting-row {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.card__title {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin: 0 0 4px;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.card__lead {
+  clear: both;
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Rádio escondido só da vista: o controle continua de teclado e leitor. */
+.shape-card input,
+.segmented input,
+.chip input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+
+.shape-grid {
+  /* As seis formas sempre numa linha, como na referência (spec 017); em
+     janela estreita, o nome quebra em duas linhas. */
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.shape-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 4px 12px;
+  text-align: center;
+  line-height: 1.25;
+  /* "Dividido" e "Líquido" numa janela estreita (720 px) não cabem inteiros. */
+  overflow-wrap: anywhere;
+  min-width: 0;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.shape-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--card-border));
+}
+
+.shape-card:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--control-active);
+}
+
+.shape-card:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.shape-card__icon {
+  width: 48px;
+  max-width: 100%;
+  height: 20px;
+  fill: var(--control-active);
+  stroke: var(--muted);
+  stroke-width: 1.4;
+}
+
+.shape-card:has(input:checked) .shape-card__icon {
+  fill: color-mix(in srgb, var(--accent) 35%, transparent);
+  stroke: var(--accent);
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.setting-row__text {
+  min-width: 0;
+}
+
+.setting-row__text .card__lead,
+.setting-row__text .card__title {
+  margin: 0;
+}
+
+.setting-row--divided {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--card-border);
+}
+
+.segmented {
+  display: inline-flex;
+  flex: none;
+  padding: 3px;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.segmented label {
+  position: relative;
+  padding: 6px 14px;
+  border-radius: 6px;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.segmented label:has(input:checked) {
+  background: var(--control-active);
+  color: var(--accent);
+}
+
+.segmented label:has(input:focus-visible),
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  position: relative;
+  padding: 6px 16px;
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.chip:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--control-active);
+  color: var(--accent);
+}
+
+.slider-row__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.value-chip {
+  min-width: 44px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--accent);
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: center;
+}
+
+.size-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.settings input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent-strong);
+}
+
+/* Pré-visualização ao vivo (spec 015, FR-004). */
+.preview__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.preview__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.preview__screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 18px 12px 14px;
+  border: 1px solid var(--card-border);
+  border-top: 4px solid #2a2c38;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #232532, #1a1b23);
+  overflow: hidden;
+}
+
+.preview__frame {
+  position: relative;
+  width: auto;
+  height: auto;
+  padding: 0;
+}
+
+.preview__stage {
+  position: relative;
+}
+
+/* Cartões das outras seções. */
+.settings section > .row,
+.settings section > .provider-rows {
+  margin-left: 0;
+}
+
+/* Alto contraste do Windows (revisão de QA da spec 015): o fundo e a cor da
+   borda somem, então a opção escolhida ganha um contorno na cor do sistema. */
+@media (forced-colors: active) {
+  .shape-card:has(input:checked),
+  .segmented label:has(input:checked),
+  .chip:has(input:checked) {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  .shape-card:has(input:focus-visible),
+  .segmented label:has(input:focus-visible),
+  .chip:has(input:focus-visible) {
+    outline: 3px dashed CanvasText;
+    outline-offset: 2px;
+  }
+}
+
+/* Provedores em colunas (spec 016): IA, estado, no notch e ordem, numa
+   linha só por IA. */
+.provider-table__head,
+.provider-rows .provider-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 64px 80px 72px;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.provider-table__head {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--card-border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.provider-table__head span:first-child {
+  grid-column: 1 / 3;
+}
+
+.provider-table__head span:not(:first-child),
+.provider-row__state,
+.provider-row__show,
+.provider-row__move {
+  justify-self: center;
+}
+
+.provider-row__show input {
+  /* Alvo de 24 px (WCAG 2.5.8). */
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--accent-strong);
+  cursor: pointer;
+}
+
+.provider-row__show input[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.provider-row__move {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.provider-row__move button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 2px;
+}
+
+.provider-row__move svg {
+  width: 16px;
+  height: 16px;
 }

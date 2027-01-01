@@ -205,7 +205,7 @@ function App() {
   const side = isSideEdge(state.visibility.edge);
   const vertical = side && state.shape !== "card";
 
-  const shown = notchProviders(snapshots);
+  const shown = notchProviders(snapshots, state.providers);
   const cardProvider = hovered && shown.includes(hovered) ? hovered : shown[0];
   const cardSnapshot = cardProvider ? find(snapshots, cardProvider) : null;
 
@@ -434,14 +434,16 @@ function App() {
           parts={
             hasParts(state.shape)
               ? {
-                  width: state.pill.width,
+                  width: vertical ? state.pill.height : state.pill.width,
                   gap: partsGap(state.theme, state.scale, state.shape),
                   scale: state.scale,
+                  vertical,
                 }
               : undefined
           }
           now={now}
           snapshots={snapshots}
+          order={state.providers}
           warningAt={state.theme.usage.warningAt}
           criticalAt={state.theme.usage.criticalAt}
         />

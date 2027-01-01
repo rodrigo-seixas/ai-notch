@@ -1,5 +1,5 @@
 {
-  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece).",
+  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece). Desde a spec 016: chosen (opcional) é a lista de IAs ligadas, na ordem; sem ele, todas na ordem padrão; ids é a ordem esperada no notch.",
   "cases": [
     {
       "name": "nada lido ainda",
@@ -304,6 +304,89 @@
       ],
       "shown": 2,
       "rows": 2
+    },
+    {
+      "name": "spec 016: Codex desligado não conta",
+      "chosen": [
+        "claude",
+        "grok"
+      ],
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "rows": 2,
+      "ids": [
+        "claude",
+        "grok"
+      ],
+      "shown": 2
+    },
+    {
+      "name": "spec 016: ordem escolhida",
+      "chosen": [
+        "grok",
+        "codex",
+        "claude"
+      ],
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "rows": 3,
+      "ids": [
+        "grok",
+        "codex",
+        "claude"
+      ],
+      "shown": 3
+    },
+    {
+      "name": "spec 016: só a IA desligada tem leitura",
+      "chosen": [
+        "codex"
+      ],
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "none",
+          "noneReason": "notInstalled"
+        }
+      ],
+      "rows": 1,
+      "ids": [],
+      "shown": 0
     }
   ]
 }

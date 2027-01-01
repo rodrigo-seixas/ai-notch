@@ -23,6 +23,7 @@ const api: SettingsApi = {
   setRestOpacity: (percent) => invoke<SettingsView>("set_rest_opacity", { percent }),
   setShape: (shape) => invoke<SettingsView>("set_shape", { shape }),
   setWeekRing: (style) => invoke<SettingsView>("set_week_ring", { style }),
+  setNotchProviders: (list) => invoke<SettingsView>("set_notch_providers", { list }),
   setScaleExact: (scale) => invoke<SettingsView>("set_scale_exact", { scale }),
   openPolicyLink: (kind) => invoke<void>("open_policy_link", { kind }),
   closeWindow: () => getCurrentWindow().destroy(),

@@ -84,7 +84,7 @@ describe("card de detalhes", () => {
       "sem dado atual",
     );
     expect(rows[1].querySelector(".usage-card__percent")!.textContent).toBe("12%");
-    expect(el.textContent).toContain("Lido há 2 h. Abra o Claude Code para atualizar.");
+    expect(el.textContent).toContain("Lido há 2 h. Rode claude no terminal para renovar o login; o AI Notch lê de novo sozinho.");
   });
 });
 

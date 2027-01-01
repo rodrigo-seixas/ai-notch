@@ -18,6 +18,7 @@
     "allow-set-rest-opacity",
     "allow-set-shape",
     "allow-set-week-ring",
+    "allow-set-notch-providers",
     "allow-set-auto-update",
     "allow-set-scale-exact",
     "allow-open-policy-link",

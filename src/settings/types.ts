@@ -1,7 +1,7 @@
 // Espelho de `SettingsView` em src-tauri/src/settings_window.rs
 // (specs/002-notch-base/contracts/settings.md).
-import type { ProviderSnapshot } from "../notch/provider";
-import type { Edge, Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
+import type { ProviderId, ProviderSnapshot } from "../notch/provider";
+import type { Edge, Effect, NotchState, Shape, VisibilityMode, WeekRing } from "../notch/types";
 
 export interface UpdateView {
   label: string;
@@ -24,6 +24,8 @@ export interface SettingsView {
   update: UpdateView | null;
   /** Claude, Codex e Grok, nessa ordem (spec 005, FR-016; spec 012). */
   providers: ProviderSnapshot[];
+  /** IAs na ordem do notch e se aparecem (spec 016). */
+  notchProviders: NotchProviderChoice[];
   /** Seção "Aparência" (spec 004, contracts/appearance-ipc.md). */
   appearance: {
     mode: VisibilityMode;
@@ -46,6 +48,14 @@ export interface SettingsView {
     /** Traço do anel da semana (spec 013). */
     weekRing: WeekRing;
   };
+  /** Notch da pré-visualização ao vivo (spec 015); null sem o notch. */
+  preview: NotchState | null;
 }
 
 export const SETTINGS_CHANGED = "settings://changed";
+
+/** Uma IA na lista do notch (spec 016). */
+export interface NotchProviderChoice {
+  id: ProviderId;
+  shown: boolean;
+}

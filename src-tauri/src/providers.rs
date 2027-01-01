@@ -229,8 +229,10 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                         }
                     }
                     if any {
-                        crate::settings_window::notify_changed(&app);
+                        // Linhas primeiro: a pré-visualização das
+                        // Configurações (spec 015) lê o layout já com a IA nova.
                         crate::notch_window::sync_rows(&app);
+                        crate::settings_window::notify_changed(&app);
                     }
                 };
                 run_round(&providers, now_ms, |id| attempt(id, &version), announce).await;

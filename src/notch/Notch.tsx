@@ -10,7 +10,7 @@ import type { PartsShape } from "./parts";
 import { ProviderLogo } from "./ProviderLogo";
 import { Ring } from "./Ring";
 import type { Edge, Shape } from "./types";
-import { cliInNotch, notchText } from "./usageText";
+import { cliInNotch } from "./usageText";
 import "./notch.css";
 
 interface NotchProps {
@@ -23,8 +23,11 @@ interface NotchProps {
   now?: number;
   /** Medidas da Gota, em px lógicos já na escala. */
   drop?: { width: number; height: number; shoulder: number; edge: Edge };
-  /** Formas com partes (spec 010): largura da forma e espaço entre as partes. */
-  parts?: { width: number; gap: number; scale: number };
+  /** Formas com partes (spec 010): largura da forma e espaço entre as partes.
+   *  Em pé na lateral (spec 016), `width` é a altura e as partes empilham. */
+  parts?: { width: number; gap: number; scale: number; vertical?: boolean };
+  /** IAs ligadas, na ordem escolhida (spec 016). Sem ela, a ordem padrão. */
+  order?: ProviderId[];
 }
 
 /// O que a Gota mostra: a mesma regra das outras formas (spec 010, FR-007).
@@ -59,18 +62,33 @@ function Disconnected({ provider }: { provider: ProviderId }) {
   );
 }
 
+/// Rótulo do "!" sem leitura: o que houve, com o nome da IA.
+function statusLabel(s: ProviderSnapshot): string {
+  const name = PROVIDER_NAMES[s.provider];
+  switch (s.status) {
+    case "needsAuth":
+      return alertLabel(s.provider);
+    case "error":
+      return `${name}: Sem dados`;
+    case "backoff":
+      return `${name}: Aguardando`;
+    case "stale":
+      return `${name}: Dado antigo`;
+    case "none":
+      if (s.noneReason === "nothingMeasured") return `${name}: Sem medição`;
+      if (s.noneReason === null) return `${name}: Lendo o consumo`;
+      return `${name}: não conectado`;
+    default:
+      return `${name}: Sem dados`;
+  }
+}
+
 /// Anel (ou texto curto) de um provedor, com o ícone oficial (spec 010).
 export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = false }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   if (isDisconnected(snapshot)) return <Disconnected provider={snapshot.provider} />;
   const alert = snapshot.status === "needsAuth" && (
-    <span
-      className="notch__alert"
-      role="img"
-      aria-label={alertLabel(snapshot.provider)}
-      // Sem anel, o Claude já diz "Login" em texto; os outros só têm o nome.
-      aria-hidden={snapshot.ring || snapshot.provider !== "claude" ? undefined : true}
-    >
+    <span className="notch__alert" role="img" aria-label={alertLabel(snapshot.provider)}>
       !
     </span>
   );
@@ -94,10 +112,32 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
       </>
     );
   }
+  return <NoReading snapshot={snapshot} />;
+}
+
+/// Sem leitura, em todas as formas (spec 017): só o ícone da IA e um sinal.
+/// "!" vermelho quando o consumo não pôde ser lido (login, erro); "—" neutro
+/// quando ainda está lendo, esperando ou a IA não mediu nada (princípio III:
+/// alarme só quando há algo errado). O que houve fica no rótulo e no card
+/// ao passar o mouse.
+export function NoReading({ snapshot }: { snapshot: ProviderSnapshot }) {
+  const failed = snapshot.status === "needsAuth" || snapshot.status === "error";
   return (
-    <span className={`notch__status notch__status--${snapshot.status}`}>
-      {alert}
-      {notchText(snapshot)}
+    <span
+      className={`notch__status notch__part-status notch__status--${snapshot.status}`}
+      role="img"
+      aria-label={statusLabel(snapshot)}
+    >
+      <ProviderLogo provider={snapshot.provider} className="notch__part-logo" />
+      {failed ? (
+        <span className="notch__alert" aria-hidden="true">
+          !
+        </span>
+      ) : (
+        <span className="notch__pending" aria-hidden="true">
+          —
+        </span>
+      )}
     </span>
   );
 }
@@ -106,21 +146,22 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
 // O Claude segue a spec 003; Codex e Grok só aparecem quando têm algo a
 // mostrar (spec 005, FR-014; spec 012). O Copilot (ainda não lido pelo Rust)
 // segue a regra do Claude. Sem nada para mostrar, o nome do app.
+/// Ordem padrão do notch, sem escolha do usuário.
+/// O Copilot ainda não é lido pelo Rust: fica fora, como em `NOTCH_PROVIDERS`.
+export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok"];
+
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
-export function notchProviders(snapshots: ProviderSnapshot[]): ProviderId[] {
+/// `chosen` é a lista de IAs ligadas pelo usuário, na ordem dele (spec 016).
+export function notchProviders(snapshots: ProviderSnapshot[], chosen: ProviderId[] = DEFAULT_NOTCH_ORDER): ProviderId[] {
   // IA sem login há mais que o tempo do tema: o Rust marca `hidden` e ela
   // sai do notch (spec 011, FR-009 a FR-011).
   const visible = snapshots.filter((s) => !s.hidden);
-  const out: ProviderId[] = [];
-  if (find(visible, "claude")) out.push("claude");
-  // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
-  for (const id of ["codex", "grok"] as const) {
+  return chosen.filter((id) => {
     const s = find(visible, id);
-    if (cliInNotch(s) || (s && isDisconnected(s))) out.push(id);
-  }
-  const copilot = find(visible, "copilot");
-  if (copilot && !(copilot.status === "none" && copilot.noneReason === null)) out.push("copilot");
-  return out;
+    if (id === "claude" || id === "copilot") return s !== null;
+    // Sem login, Codex e Grok também aparecem como "!" até sumir (spec 011).
+    return cliInNotch(s) || (s !== null && isDisconnected(s));
+  });
 }
 
 interface ContentProps {
@@ -188,18 +229,22 @@ export function PartsContent({
   const xs = partXs(parts.width, items.length, parts.gap);
   const partWidth = (parts.width - (items.length - 1) * parts.gap) / items.length;
   // Distância até o centro: é para onde a parte vai ao sumir (Líquido).
+  const toCenter = (x: number) => `${parts.width / 2 - (x + partWidth / 2)}px`;
   const place = (x: number): CSSProperties =>
-    ({
-      left: `${x}px`,
-      width: `${partWidth}px`,
-      "--to-center": `${parts.width / 2 - (x + partWidth / 2)}px`,
-    }) as CSSProperties;
+    (parts.vertical
+      ? { top: `${x}px`, height: `${partWidth}px`, left: 0, width: "100%", "--to-center-y": toCenter(x) }
+      : { left: `${x}px`, width: `${partWidth}px`, "--to-center": toCenter(x) }) as unknown as CSSProperties;
   return (
     <main className={`notch notch--parts notch--${shape}`}>
       {shape === "liquid" && (
         <>
           <svg className="notch__goo-defs" width="0" height="0" aria-hidden="true" focusable="false">
-            <filter id={GOO_FILTER_ID} x="-20%" y="-50%" width="140%" height="200%">
+            <filter
+              id={GOO_FILTER_ID}
+              {...(parts.vertical
+                ? { x: "-50%", y: "-20%", width: "200%", height: "140%" }
+                : { x: "-20%", y: "-50%", width: "140%", height: "200%" })}
+            >
               <feGaussianBlur in="SourceGraphic" stdDeviation={6 * parts.scale} result="blur" />
               <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 24 -10" />
             </filter>
@@ -222,14 +267,12 @@ export function PartsContent({
         if (item.id === null) {
           return (
             <span key="app" className="notch__part" style={place(xs[i])}>
-              {/* No Furo não cabe o nome: o ícone do app leva o nome. */}
+              {/* No Furo não cabe o nome: o ícone do app leva o nome. Nas outras
+                  formas, só o nome (spec 015, FR-003). */}
               {shape === "punch" ? (
                 <img className="notch__icon" src={icon} alt="AI Notch" draggable={false} />
               ) : (
-                <>
-                  <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
-                  <span>AI Notch</span>
-                </>
+                <span className="notch__name">AI Notch</span>
               )}
             </span>
           );
@@ -243,19 +286,10 @@ export function PartsContent({
           );
         }
         if (!snapshot.ring) {
-          // Sem anel, o texto de estado não cabe na parte: o ícone da IA e
-          // um sinal curto ("!" para login, "—" para o resto); o texto
-          // inteiro vai no rótulo (princípio III).
+          // Sem anel: o mesmo sinal das outras formas (spec 017).
           return (
             <span key={item.id} className="notch__part notch__provider" data-provider={item.id} style={place(xs[i])}>
-              <span
-                className={`notch__part-status notch__status--${snapshot.status}`}
-                role="img"
-                aria-label={`${PROVIDER_NAMES[item.id]}: ${notchText(snapshot)}`}
-              >
-                <ProviderLogo provider={item.id} className="notch__part-logo" />
-                <span aria-hidden="true">{snapshot.status === "needsAuth" ? "!" : "—"}</span>
-              </span>
+              <NoReading snapshot={snapshot} />
             </span>
           );
         }
@@ -284,8 +318,9 @@ export function Notch({
   now = Date.now(),
   drop,
   parts,
+  order,
 }: NotchProps) {
-  const ids = notchProviders(snapshots);
+  const ids = notchProviders(snapshots, order);
   if (shape === "drop") {
     return <DropContent snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} drop={drop} />;
   }
@@ -304,13 +339,12 @@ export function Notch({
   if (shape === "card") {
     return (
       <main className="notch notch--card">
-        <CardRows snapshots={snapshots} warningAt={warningAt} criticalAt={criticalAt} now={now} />
+        <CardRows snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} now={now} />
       </main>
     );
   }
   return (
     <main className="notch">
-      <img className="notch__icon" src={icon} alt="" aria-hidden="true" draggable={false} />
       {ids.length === 0 && <span className="notch__name">AI Notch</span>}
       <Rings snapshots={snapshots} ids={ids} warningAt={warningAt} criticalAt={criticalAt} />
     </main>

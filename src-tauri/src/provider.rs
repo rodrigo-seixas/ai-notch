@@ -141,10 +141,12 @@ pub struct ProviderSnapshot {
 /// do frontend (`notchProviders`, spec 005): o Claude depois da primeira
 /// tentativa; o Codex só quando tem algo a mostrar. No mínimo 1, para o
 /// aviso "AI Notch"; no máximo 4.
-pub fn notch_rows(snapshots: &[ProviderSnapshot]) -> u8 {
+/// Só contam as IAs ligadas na lista do notch (spec 016).
+pub fn notch_rows(snapshots: &[ProviderSnapshot], chosen: &[&str]) -> u8 {
     let shown = snapshots
         .iter()
         .filter(|s| !s.hidden)
+        .filter(|s| chosen.contains(&s.provider))
         .filter(|s| match s.provider {
             // Sem login, o Codex também aparece como "!" até sumir (spec 011).
             // O Grok segue a mesma regra (spec 012).
@@ -891,8 +893,12 @@ mod tests {
                     hidden: s["hidden"].as_bool().unwrap_or(false),
                 })
                 .collect();
+            let chosen: Vec<&str> = case["chosen"]
+                .as_array()
+                .map(|l| l.iter().filter_map(|v| v.as_str()).collect())
+                .unwrap_or_else(|| crate::preferences::NOTCH_PROVIDERS.to_vec());
             assert_eq!(
-                u64::from(notch_rows(&snapshots)),
+                u64::from(notch_rows(&snapshots, &chosen)),
                 case["rows"].as_u64().unwrap(),
                 "{}",
                 case["name"]

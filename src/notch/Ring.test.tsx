@@ -89,14 +89,34 @@ describe("notch com estados", () => {
       expect(el.querySelector(".ring")).toBeNull();
       expect(el.textContent).not.toContain("0%");
     }
-    expect(notch({ status: "needsAuth", ring: null }).textContent).toContain("Login");
-    expect(notch({ status: "error", ring: null }).textContent).toContain("Sem dados");
+    // Spec 017: sem leitura, só o ícone e o "!"; o estado fica no rótulo.
+    const login = notch({ status: "needsAuth", ring: null }).querySelector(".notch__status")!;
+    expect(login.textContent).toBe("!");
+    expect(login.getAttribute("aria-label")).toBe("Login do Claude expirado");
+    expect(login.querySelector('[data-logo="claude"]')).not.toBeNull();
+    expect(notch({ status: "error", ring: null }).querySelector(".notch__status")!.getAttribute("aria-label")).toBe(
+      "Claude: Sem dados",
+    );
   });
 
   it("backoff sem leitura diz que está aguardando, sem 0%", () => {
+    // Aguardando não é erro: sinal neutro, sem o "!" vermelho (princípio III).
     const el = notch({ status: "backoff", ring: null, windows: [] });
-    expect(el.textContent).toContain("Aguardando");
+    expect(el.textContent).toBe("—");
+    expect(el.querySelector(".notch__alert")).toBeNull();
+    expect(el.querySelector(".notch__status")!.getAttribute("aria-label")).toBe("Claude: Aguardando");
     expect(el.querySelector(".ring")).toBeNull();
+  });
+
+  it.each([
+    [{ status: "none", noneReason: "nothingMeasured" }, "Claude: Sem medição"],
+    [{ status: "stale" }, "Claude: Dado antigo"],
+  ] as const)("sem leitura e sem falha: sinal neutro %#", (patch, label) => {
+    const el = notch({ ...patch, ring: null, windows: [] } as Partial<ProviderSnapshot>);
+    const status = el.querySelector(".notch__status")!;
+    expect(status.textContent).toBe("—");
+    expect(status.getAttribute("aria-label")).toBe(label);
+    expect(el.querySelector(".notch__alert")).toBeNull();
   });
 
   it("stale e backoff com leitura mostram o anel esmaecido", () => {

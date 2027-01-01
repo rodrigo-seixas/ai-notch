@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import { createRoot } from "react-dom/client";
 import { act } from "react";
 import { Settings, type SettingsApi } from "./Settings";
+import { PREVIEW_PAUSE_MS } from "./Preview";
+import { defaultState, okSnapshot } from "../notch/fixtures";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import type { SettingsView } from "./types";
 
 // @ts-expect-error flag do React para act() fora de um runner de testes do React
@@ -20,6 +24,12 @@ const base: SettingsView = {
   warnings: [],
   update: null,
   providers: [],
+  notchProviders: [
+    { id: "claude", shown: true },
+    { id: "codex", shown: true },
+    { id: "grok", shown: true },
+  ],
+  preview: null,
   appearance: {
     mode: "always",
     edge: "free",
@@ -47,6 +57,7 @@ function fakeApi(view: SettingsView = base) {
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
     setScaleExact: vi.fn(async (scale: number) => ({ ...view, scale })),
+    setNotchProviders: vi.fn(async (notchProviders: SettingsView["notchProviders"]) => ({ ...view, notchProviders })),
     openPolicyLink: vi.fn(async () => {}),
     closeWindow: vi.fn(async () => {}),
     onCloseRequested: vi.fn(() => () => {}),
@@ -92,6 +103,9 @@ async function render(api: SettingsApi) {
   return el;
 }
 
+/** Esc: desfaz e fecha, como o Cancelar de antes (spec 015, FR-007). */
+const pressEsc = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+
 const button = (el: HTMLElement, text: string) =>
   [...el.querySelectorAll("button")].find(
     (b) => b.textContent === text || b.getAttribute("aria-label") === text,
@@ -110,10 +124,11 @@ describe("tela de Configurações", () => {
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="visibility-mode"]')];
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual([
       "Sempre visível",
-      "Escondido, aparece ao passar o mouse",
+      "Ao passar o mouse",
     ]);
     expect(radios[0].checked).toBe(true);
-    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Modo");
+    const group = radios[0].closest('[role="radiogroup"]')!;
+    expect(el.querySelector(`#${group.getAttribute("aria-labelledby")}`)!.textContent).toBe("Modo de exibição");
     await act(async () => radios[1].click());
     expect(api.setVisibilityMode).toHaveBeenCalledWith("hover");
     expect(radios[1].checked).toBe(true);
@@ -124,7 +139,7 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')];
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Pílula", "Cartão"]);
-    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Forma:");
+    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Forma do notch");
     expect(radios[0].checked).toBe(true);
     await openTab(el, "Aparência");
     // Grupo de rádio nativo: as setas e o Tab funcionam sem código próprio.
@@ -150,23 +165,7 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     const hint = el.querySelector("#shape-hint")!;
     expect(hint.getAttribute("role")).toBe("status");
-    expect(hint.textContent).toBe("A gota aparece quando o notch encosta no topo ou na base.");
-  });
-
-  it("forma: aviso de Pílula nas laterais (spec 014, FR-003)", async () => {
-    const { api } = fakeApi({
-      ...base,
-      appearance: {
-        ...base.appearance,
-        shape: "liquid",
-        shapes: [...base.appearance.shapes, { id: "liquid", name: "Líquido" }],
-        shapeHint: true,
-      },
-    });
-    const el = await render(api);
-    expect(el.querySelector("#shape-hint")!.textContent).toBe(
-      "Nas laterais da tela, esta forma aparece como pílula por enquanto.",
-    );
+    expect(hint.textContent).toBe("A gota aparece quando o notch encosta numa borda da tela.");
   });
 
   it("efeito: Nenhum, Fade, Deslizar, Zoom, Desfoque ou Dissolver, salvo pelo Rust (FR-013, 004b FR-012, 009 FR-001)", async () => {
@@ -201,7 +200,7 @@ describe("tela de Configurações", () => {
     const range = el.querySelector<HTMLInputElement>("#rest-opacity")!;
     expect([range.min, range.max, range.step]).toEqual(["30", "100", "10"]);
     expect(range.getAttribute("aria-valuetext")).toBe("100%");
-    expect(el.querySelector('label[for="rest-opacity"]')!.textContent).toBe("Opacidade em repouso: 100%");
+    expect(el.querySelector('output[for="rest-opacity"]')!.textContent).toBe("100%");
     // O aviso fica montado e vazio, para o leitor de tela anunciar o texto.
     expect(el.querySelector("#rest-opacity-warning")!.textContent).toBe("");
     expect(range.hasAttribute("aria-describedby")).toBe(false);
@@ -242,7 +241,7 @@ describe("tela de Configurações", () => {
     await act(async () => answers[1]({} as SettingsView));
     await act(async () => answers[0]({} as SettingsView));
     expect(range.value).toBe("80");
-    expect(el.querySelector('label[for="rest-opacity"]')!.textContent).toBe("Opacidade em repouso: 80%");
+    expect(el.querySelector('output[for="rest-opacity"]')!.textContent).toBe("80%");
   });
 
   it("controles da Aparência são nativos e alcançáveis pelo teclado", async () => {
@@ -252,7 +251,7 @@ describe("tela de Configurações", () => {
     const effects = [...el.querySelectorAll<HTMLInputElement>('input[name="reveal-effect"]')];
     expect(effects.every((r) => r.type === "radio" && r.tabIndex !== -1)).toBe(true);
     expect(effects[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe(
-      "Ao aparecer e sumir:",
+      "Ao aparecer e sumir",
     );
     const range = el.querySelector<HTMLInputElement>("#rest-opacity")!;
     expect(range.type).toBe("range");
@@ -270,7 +269,7 @@ describe("tela de Configurações", () => {
   it("mostra versão, tamanho e as opções do estado", async () => {
     const el = await render(fakeApi().api);
     expect(el.textContent).toContain("AI Notch v0.2.0");
-    expect(el.textContent).toContain("Tamanho: 100%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
     expect(el.textContent).toContain("Você está na versão mais recente.");
     expect(button(el, "Tamanho padrão").disabled).toBe(true);
   });
@@ -280,7 +279,7 @@ describe("tela de Configurações", () => {
     const el = await render(api);
     await act(async () => button(el, "Aumentar o notch").click());
     expect(api.changeSize).toHaveBeenCalledWith(1);
-    expect(el.textContent).toContain("Tamanho: 110%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("110%");
     await act(async () => button(el, "Tamanho padrão").click());
     expect(api.changeSize).toHaveBeenCalledWith(0);
   });
@@ -346,7 +345,7 @@ describe("tela de Configurações", () => {
     const autostart = el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1];
     await act(async () => autostart.click());
     expect(el.querySelector("[role=alert]")?.textContent).toContain("Não foi possível aplicar");
-    expect(el.textContent).toContain("Tamanho: 100%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
   });
 
   it("lê o estado de novo quando a tela volta a ter foco", async () => {
@@ -388,19 +387,27 @@ describe("tela de Configurações", () => {
     );
     // Uma linha por IA, Codex abaixo do Claude (spec 005, FR-016), com o
     // ícone oficial, o nome, a última leitura e o estado (spec 011, FR-007).
+    // Toda IA da lista tem linha; sem retrato, "sem dados" (spec 017).
     const rows = [...el.querySelectorAll(".provider-row")];
-    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex"]);
-    expect(rows.map((r) => r.querySelector(".provider-row__name")!.textContent)).toEqual(["Claude", "Codex"]);
-    expect(rows.map((r) => r.querySelector(".provider-row__detail")!.textContent)).toEqual(["login expirado", "não instalado"]);
+    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex", "grok"]);
+    expect(rows.map((r) => r.querySelector(".provider-row__name")!.textContent)).toEqual(["Claude", "Codex", "Grok"]);
+    expect(rows.map((r) => r.querySelector(".provider-row__detail")!.textContent)).toEqual([
+      "login expirado",
+      "não instalado",
+      "sem dados",
+    ]);
     expect(rows[0].querySelector('[data-logo="claude"]')).not.toBeNull();
     expect(rows[1].querySelector('[data-logo="codex"]')).not.toBeNull();
-    expect(rows.map((r) => r.querySelector(".provider-row__state")!.getAttribute("aria-label"))).toEqual([
+    expect(rows.slice(0, 2).map((r) => r.querySelector(".provider-row__state")!.getAttribute("aria-label"))).toEqual([
       "Não conectado",
       "Não conectado",
     ]);
     expect(rows[0].querySelector(".provider-row__state")!.getAttribute("role")).toBe("img");
     const empty = await render(fakeApi().api);
-    expect(empty.textContent).toContain("Claude: sem dados");
+    // Sem nenhum retrato, uma linha por IA com "sem dados", sem aviso repetido.
+    const emptyRows = [...empty.querySelectorAll(".provider-row__detail")].map((d) => d.textContent);
+    expect(emptyRows).toEqual(["sem dados", "sem dados", "sem dados"]);
+    expect(empty.textContent).not.toContain("Claude: sem dados");
   });
 
   it("Grok abaixo do Codex, com o ícone oficial e o estado (spec 012, história 3)", async () => {
@@ -436,7 +443,8 @@ describe("tela de Configurações", () => {
     await openTab(el, "Aparência");
     const radios = [...el.querySelectorAll<HTMLInputElement>('input[name="week-ring"]')];
     expect(radios.map((r) => r.parentElement!.textContent)).toEqual(["Contínuo", "Pontilhado"]);
-    expect(radios[0].closest("fieldset")!.querySelector("legend")!.textContent).toBe("Anel da semana:");
+    const group = radios[0].closest('[role="radiogroup"]')!;
+    expect(el.querySelector(`#${group.getAttribute("aria-labelledby")}`)!.textContent).toBe("Anel da semana");
     expect(radios[0].checked).toBe(true);
     await act(async () => radios[1].click());
     expect(api.setWeekRing).toHaveBeenCalledWith("dotted");
@@ -462,7 +470,7 @@ describe("atalho por seleção (spec 004b, história 2; spec 011, história 2)",
       keySelect(el).value = key;
       keySelect(el).dispatchEvent(new Event("change", { bubbles: true }));
     });
-  const save = (el: HTMLElement) => button(el, "Salvar");
+  const save = (el: HTMLElement) => button(el, "Salvar alterações");
 
   it("caixas Ctrl, Alt, Shift e Win, lista de teclas e prévia; nada de gravar teclas (FR-003, FR-004)", async () => {
     const el = await render(fakeApi().api);
@@ -615,11 +623,12 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     expect(text("general")).toMatch(/Mostrar o notch na tela/);
     expect(text("general")).toMatch(/Iniciar com o Windows/);
     expect(panel(el, "general").querySelector(".shortcut")).not.toBeNull();
-    expect(text("appearance")).toMatch(/Forma:/);
+    expect(text("appearance")).toMatch(/Forma do notch/);
     expect(text("appearance")).toMatch(/Modo/);
-    expect(text("appearance")).toMatch(/Ao aparecer e sumir:/);
+    expect(text("appearance")).toMatch(/Ao aparecer e sumir/);
     expect(text("appearance")).toMatch(/Opacidade em repouso/);
-    expect(text("appearance")).toMatch(/Tamanho: 100%/);
+    expect(text("appearance")).toMatch(/Tamanho/);
+    expect(text("appearance")).toMatch(/100%/);
     expect(text("providers")).toMatch(/Claude/);
     expect(text("about")).toMatch(/AI Notch v0\.2\.0/);
     expect(text("about")).toMatch(/Atualizar para v1\.0\.0/);
@@ -645,24 +654,24 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     api.setEffect = vi.fn(async (effect) => (state = { ...state, appearance: { ...state.appearance, effect } }));
     const el = await render(api);
     const saved = () => el.querySelector(".settings__saved")!;
-    expect(button(el, "Salvar").disabled).toBe(true);
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
     expect(saved().getAttribute("role")).toBe("status");
     expect(saved().textContent).toBe("");
     const shapes = () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]');
     await act(async () => shapes()[1].click());
-    expect(button(el, "Salvar").disabled).toBe(false);
-    await act(async () => button(el, "Salvar").click());
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
+    await act(async () => button(el, "Salvar alterações").click());
     expect(api.closeWindow).not.toHaveBeenCalled();
-    expect(button(el, "Salvar").disabled).toBe(true);
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
     expect(saved().textContent).toBe("Alterações salvas");
     // Outra mudança habilita de novo e tira a confirmação.
     await act(async () => openTab(el, "Aparência"));
     const fade = el.querySelector<HTMLInputElement>('input[name="reveal-effect"][value="slide"]')!;
     await act(async () => fade.click());
-    expect(button(el, "Salvar").disabled).toBe(false);
-    expect(saved().textContent).toBe("");
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
+    expect(saved().textContent).toBe("Alterações pendentes");
     // Cancelar só desfaz o que veio depois do Salvar.
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.setEffect).toHaveBeenLastCalledWith("fade");
     // A forma salva (Cartão) é a referência: nunca volta para a Pílula.
     expect(api.setShape).not.toHaveBeenCalledWith("pill");
@@ -673,7 +682,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const { api } = fakeApi();
     const el = await render(api);
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
-    expect(button(el, "Salvar").disabled).toBe(false);
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
     const ctrl = [...el.querySelectorAll<HTMLLabelElement>(".shortcut__mod")][0].querySelector("input")!;
     const shift = [...el.querySelectorAll<HTMLLabelElement>(".shortcut__mod")][2].querySelector("input")!;
     await act(async () => ctrl.click());
@@ -683,7 +692,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
       select.value = "M";
       select.dispatchEvent(new Event("change", { bubbles: true }));
     });
-    expect(button(el, "Salvar").disabled).toBe(true);
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
   });
 
   it("Cancelar volta o que mudou ao valor da abertura e fecha", async () => {
@@ -691,13 +700,13 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const el = await render(api);
     const card = el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1];
     await act(async () => card.click());
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.setShape).toHaveBeenLastCalledWith("pill");
     expect(api.closeWindow).toHaveBeenCalled();
     // Sem mudança, Cancelar só fecha.
     const fresh = fakeApi();
-    const el2 = await render(fresh.api);
-    await act(async () => button(el2, "Cancelar").click());
+    await render(fresh.api);
+    await act(async () => pressEsc());
     expect(fresh.api.setShape).not.toHaveBeenCalled();
     expect(fresh.api.closeWindow).toHaveBeenCalled();
   });
@@ -721,7 +730,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const el = await render(api);
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
     api.setShape = vi.fn(async () => Promise.reject(new Error("x")));
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.closeWindow).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/Não foi possível/);
   });
@@ -732,8 +741,8 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     await act(async () => push({ ...base, update: { label: "Atualizar para v1.0.0", enabled: true } }));
     // Notch escondido pela bandeja com a tela aberta.
     await act(async () => push({ ...base, visible: false }));
-    expect(button(el, "Salvar").disabled).toBe(true);
-    await act(async () => button(el, "Cancelar").click());
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
+    await act(async () => pressEsc());
     expect(api.setShape).not.toHaveBeenCalled();
     expect(api.setVisible).not.toHaveBeenCalled();
   });
@@ -763,7 +772,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
         },
       }),
     );
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.setVisible).toHaveBeenLastCalledWith(true);
     expect(api.setVisibilityMode).toHaveBeenLastCalledWith("always");
     expect(api.setShape).toHaveBeenLastCalledWith("pill");
@@ -779,9 +788,9 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
   it("atalho de abertura volta pelo setShortcut", async () => {
     const opened = { ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Alt+N" } };
     const { api, push } = fakeApi(opened);
-    const el = await render(api);
+    await render(api);
     await act(async () => push({ ...opened, appearance: { ...opened.appearance, shortcut: null } }));
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Alt+N");
     expect(api.closeWindow).toHaveBeenCalled();
   });
@@ -796,10 +805,10 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     }));
     const el = await render(api);
     await act(async () => push(changed));
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.closeWindow).not.toHaveBeenCalled();
     expect(el.querySelector('[role="alert"]')!.textContent).toMatch(/desfazer todas as mudanças/);
-    expect(button(el, "Salvar").disabled).toBe(false);
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
   });
 
   it("um segundo Cancelar no meio do primeiro é ignorado", async () => {
@@ -814,9 +823,9 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     );
     const el = await render(api);
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
-    await act(async () => button(el, "Cancelar").click());
-    expect(button(el, "Cancelar").disabled).toBe(true);
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
+    await act(async () => pressEsc());
     await act(async () => release());
     expect(api.setShape).toHaveBeenCalledTimes(2);
     expect(api.closeWindow).toHaveBeenCalledTimes(1);
@@ -841,8 +850,8 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
       set.call(slider, "50");
       slider.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(button(el, "Salvar").disabled).toBe(false);
-    await act(async () => button(el, "Cancelar").click());
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
+    await act(async () => pressEsc());
     await act(async () => release());
     expect(api.setRestOpacity).toHaveBeenLastCalledWith(100);
     expect(api.closeWindow).toHaveBeenCalled();
@@ -863,7 +872,7 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     const el = await render(api);
     await openTab(el, "Sobre");
     await act(async () => button(el, "Atualizar para v1.0.0").click());
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.installUpdate).toHaveBeenCalledTimes(1);
     for (const fn of [api.setVisible, api.setShape, api.setAutoUpdate, api.setScaleExact, api.clearShortcut])
       expect(fn).not.toHaveBeenCalled();
@@ -909,8 +918,8 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
     const el = await render(api);
     await act(async () => mod(el, "Shift").click());
     expect(api.setShortcut).toHaveBeenCalledWith("Ctrl+Alt+Shift+N");
-    expect(button(el, "Salvar").disabled).toBe(true);
-    await act(async () => button(el, "Cancelar").click());
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
+    await act(async () => pressEsc());
     expect(api.closeWindow).not.toHaveBeenCalled();
     await act(async () => release());
     expect(api.setShortcut).toHaveBeenLastCalledWith("Ctrl+Alt+N");
@@ -928,7 +937,7 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
     expect(el.textContent).not.toContain("verificando");
     // Os campos voltaram ao que vale: outra mudança pode ser salva.
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
-    expect(button(el, "Salvar").disabled).toBe(false);
+    expect(button(el, "Salvar alterações").disabled).toBe(false);
   });
 
   it("mudanças rápidas: só a resposta do último pedido vale, e a recusa aparece", async () => {
@@ -952,7 +961,7 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
     await act(async () => waiting[1]());
     expect(mod(el, "Shift").checked).toBe(true);
     expect(warning(el)).toBe("Essa combinação está em uso por outro app. O atalho Ctrl + N continua valendo.");
-    expect(button(el, "Salvar").disabled).toBe(true);
+    expect(button(el, "Salvar alterações").disabled).toBe(true);
   });
 
   it("recusa antiga não aparece para uma combinação nova a caminho", async () => {
@@ -973,7 +982,7 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
   });
 
   it("depois de Salvar, Cancelar sem mudança fecha sem chamar nada; Esc e X também", async () => {
-    for (const how of ["cancel", "esc", "x"] as const) {
+    for (const how of ["esc", "x"] as const) {
       const { api } = fakeApi();
       let closeRequested: () => void = () => {};
       api.onCloseRequested = vi.fn((h: () => void) => {
@@ -984,8 +993,7 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
       api.setShape = vi.fn(async (shape) => (state = { ...state, appearance: { ...state.appearance, shape } }));
       const el = await render(api);
       await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
-      await act(async () => button(el, "Salvar").click());
-      if (how === "cancel") await act(async () => button(el, "Cancelar").click());
+      await act(async () => button(el, "Salvar alterações").click());
       if (how === "esc") await act(async () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
       if (how === "x") await act(async () => closeRequested());
       expect(api.setShape).toHaveBeenCalledTimes(1);
@@ -1000,9 +1008,9 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
     api.setShape = vi.fn(async (shape) => (state = { ...state, appearance: { ...state.appearance, shape } }));
     const el = await render(api);
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
-    await act(async () => button(el, "Salvar").click());
+    await act(async () => button(el, "Salvar alterações").click());
     await act(async () => push({ ...state, visible: false }));
-    await act(async () => button(el, "Cancelar").click());
+    await act(async () => pressEsc());
     expect(api.setVisible).not.toHaveBeenCalled();
     expect(api.closeWindow).toHaveBeenCalledTimes(1);
   });
@@ -1035,5 +1043,214 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
       expect(state.getAttribute("aria-label")).toBe(label);
       expect(state.getAttribute("title")).toBe(label);
     }
+  });
+});
+
+describe("nova Aparência (spec 015)", () => {
+  const withPreview: SettingsView = {
+    ...base,
+    providers: [okSnapshot],
+    preview: { ...defaultState, visibility: { ...defaultState.visibility, edge: "top", effect: "fade", effectMs: 200 } },
+  };
+
+  it("pré-visualização ao vivo: o notch com os dados, sem legenda (FR-004; spec 016)", async () => {
+    const el = await render(fakeApi(withPreview).api);
+    await openTab(el, "Aparência");
+    const preview = el.querySelector(".preview")!;
+    expect(preview.querySelector("#preview-title")!.textContent).toBe("Pré-visualização ao vivo");
+    expect(preview.querySelector(".notch .ring")).not.toBeNull();
+    // Spec 016: sem a legenda das escolhas embaixo do notch.
+    expect(preview.querySelector(".preview__caption")).toBeNull();
+  });
+
+  it("sem o notch, a pré-visualização não aparece", async () => {
+    const el = await render(fakeApi().api);
+    expect(el.querySelector(".preview")).toBeNull();
+  });
+
+  it("Testar animação: o notch some com o efeito e volta (FR-004)", async () => {
+    vi.useFakeTimers();
+    try {
+      const el = await render(fakeApi(withPreview).api);
+      const frame = () => el.querySelector(".preview__frame")!;
+      const test = button(el, "Testar animação");
+      await act(async () => test.click());
+      expect(frame().classList.contains("notch-frame--concealed")).toBe(true);
+      expect(test.getAttribute("aria-disabled")).toBe("true");
+      await act(async () => vi.advanceTimersByTime(200 + PREVIEW_PAUSE_MS));
+      expect(frame().classList.contains("notch-frame--concealed")).toBe(false);
+      await act(async () => vi.advanceTimersByTime(200));
+      expect(test.getAttribute("aria-disabled")).toBe("false");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("formas em cartões com desenho; anel e modo em grupos; efeitos em pílulas (FR-005, FR-006, FR-008)", async () => {
+    const el = await render(fakeApi().api);
+    const cards = [...el.querySelectorAll(".shape-card")];
+    expect(cards.map((c) => c.textContent)).toEqual(["Pílula", "Cartão"]);
+    expect(cards.every((c) => c.querySelector("svg.shape-card__icon[aria-hidden='true']"))).toBe(true);
+    expect(el.querySelectorAll('[role="radiogroup"] .segmented input[type="radio"]')).toHaveLength(4);
+    expect(el.querySelectorAll(".chip input[name='reveal-effect']")).toHaveLength(6);
+  });
+
+  it("slider de tamanho de 50% a 200%, pelo Rust (FR-006)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const size = el.querySelector<HTMLInputElement>("#notch-size")!;
+    expect([size.min, size.max, size.step, size.value]).toEqual(["50", "200", "10", "100"]);
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(size, "130");
+      size.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(api.setScaleExact).toHaveBeenCalledWith(1.3);
+    expect(button(el, "Tamanho padrão").textContent).toBe("Padrão");
+  });
+
+  it("Descartar desfaz e a janela continua aberta; mostra Alterações pendentes (FR-007)", async () => {
+    const { api } = fakeApi();
+    let state = base;
+    api.setShape = vi.fn(async (shape) => (state = { ...state, appearance: { ...state.appearance, shape } }));
+    const el = await render(api);
+    const status = () => el.querySelector(".settings__saved")!;
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
+    await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
+    expect(status().textContent).toBe("Alterações pendentes");
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("false");
+    await act(async () => button(el, "Descartar").click());
+    expect(api.setShape).toHaveBeenLastCalledWith("pill");
+    expect(api.closeWindow).not.toHaveBeenCalled();
+    expect(status().textContent).toBe("");
+    expect(button(el, "Descartar").getAttribute("aria-disabled")).toBe("true");
+    // Esc continua desfazendo e fechando.
+    await act(async () => pressEsc());
+    expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("slider: o marcador fica no valor arrastado e o Descartar volta o tamanho (revisão de QA)", async () => {
+    const { api } = fakeApi();
+    let state = base;
+    const pending: Array<() => void> = [];
+    api.setScaleExact = vi.fn(
+      (scale: number) =>
+        new Promise<SettingsView>((done) =>
+          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round(scale * 100), isDefaultSize: scale === 1 }))),
+        ),
+    );
+    const el = await render(api);
+    const size = el.querySelector<HTMLInputElement>("#notch-size")!;
+    const drag = async (v: string) =>
+      act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(size, v);
+        size.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await drag("120");
+    await drag("140");
+    // Antes da resposta, o marcador e o número já mostram o arrastado.
+    expect(size.value).toBe("140");
+    expect(el.querySelector(".size-buttons output")!.textContent).toBe("140%");
+    // A resposta do passo antigo chega por último e não vale.
+    await act(async () => {
+      pending[1]();
+      pending[0]();
+    });
+    expect(el.querySelector(".size-buttons output")!.textContent).toBe("140%");
+    const discard = act(async () => button(el, "Descartar").click());
+    await act(async () => {
+      while (pending.length < 3) await Promise.resolve();
+      pending[2]();
+    });
+    await discard;
+    expect(api.setScaleExact).toHaveBeenLastCalledWith(1);
+    expect(api.closeWindow).not.toHaveBeenCalled();
+  });
+
+  it("alto contraste: a opção escolhida ganha contorno do sistema; Descartar e Testar não perdem o foco", async () => {
+    const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");
+    expect(css).toMatch(/@media \(forced-colors: active\) \{[\s\S]*?\.segmented label:has\(input:checked\)[\s\S]*?Highlight/);
+    const el = await render(fakeApi(withPreview).api);
+    for (const name of ["Descartar", "Testar animação"]) expect(button(el, name).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("tela escura com destaque lilás; vence o fundo transparente do notch (FR-004)", () => {
+    const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");
+    expect(css).toMatch(/color-scheme: dark;/);
+    expect(css).toMatch(/html,\s*body,\s*#root \{[^}]*background: var\(--bg\);/);
+    expect(css).toMatch(/\.shape-card:has\(input:checked\)/);
+  });
+});
+
+describe("spec 016: IAs no notch, menu à esquerda e Aparência reorganizada", () => {
+  const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLLIElement>(".provider-row")];
+
+  it("liga, desliga e muda a ordem das IAs, pelo Rust (FR-001, FR-002)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    await openTab(el, "Provedores");
+    expect(rows(el).map((r) => r.dataset.provider)).toEqual(["claude", "codex", "grok"]);
+    // As opções ficam na mesma linha do estado, sem repetir a lista.
+    expect(el.querySelectorAll(".provider-rows")).toHaveLength(1);
+    expect(rows(el)[1].querySelector(".provider-row__state")).not.toBeNull();
+    expect(rows(el)[1].querySelector("input")!.getAttribute("aria-label")).toBe("Mostrar Codex no notch");
+    await act(async () => rows(el)[1].querySelector("input")!.click());
+    expect(api.setNotchProviders).toHaveBeenLastCalledWith([
+      { id: "claude", shown: true },
+      { id: "codex", shown: false },
+      { id: "grok", shown: true },
+    ]);
+    await act(async () => button(el, "Subir Grok").click());
+    expect(rows(el).map((r) => r.dataset.provider)).toEqual(["claude", "grok", "codex"]);
+    // Nas pontas, a seta não faz nada (e não perde o foco).
+    expect(button(el, "Subir Claude").getAttribute("aria-disabled")).toBe("true");
+    const calls = vi.mocked(api.setNotchProviders).mock.calls.length;
+    await act(async () => button(el, "Subir Claude").click());
+    expect(vi.mocked(api.setNotchProviders).mock.calls.length).toBe(calls);
+  });
+
+  it("a última IA ligada não desliga; Descartar volta a lista (FR-003, FR-007)", async () => {
+    const one: SettingsView = {
+      ...base,
+      notchProviders: [
+        { id: "claude", shown: true },
+        { id: "codex", shown: false },
+        { id: "grok", shown: false },
+      ],
+    };
+    const { api } = fakeApi(one);
+    const el = await render(api);
+    await openTab(el, "Provedores");
+    const first = rows(el)[0].querySelector("input")!;
+    expect(first.getAttribute("aria-disabled")).toBe("true");
+    await act(async () => first.click());
+    expect(api.setNotchProviders).not.toHaveBeenCalled();
+    expect(el.querySelector<HTMLElement>("#notch-providers-last")!.hidden).toBe(false);
+    await act(async () => button(el, "Descer Claude").click());
+    expect(el.querySelector(".settings__saved")!.textContent).toBe("Alterações pendentes");
+    await act(async () => button(el, "Descartar").click());
+    expect(api.setNotchProviders).toHaveBeenLastCalledWith(one.notchProviders);
+    // Esc (e o X, que usa o mesmo caminho) também volta a lista e fecha.
+    await act(async () => button(el, "Descer Claude").click());
+    vi.mocked(api.setNotchProviders).mockClear();
+    await act(async () => pressEsc());
+    expect(api.setNotchProviders).toHaveBeenCalledWith(one.notchProviders);
+    expect(api.closeWindow).toHaveBeenCalledTimes(1);
+  }, 15_000);
+
+  it("menu lateral à esquerda e Aparência na ordem da imagem, sem legenda (FR-004, FR-005)", async () => {
+    const css = readFileSync(resolve(__dirname, "settings.css"), "utf8");
+    expect(css).toMatch(/\.settings__tab \{[^}]*justify-content: flex-start;/);
+    const el = await render(fakeApi().api);
+    const cards = [...el.querySelectorAll("#panel-appearance > .card")];
+    const titles = cards.map((c) => [...c.querySelectorAll(".card__title")].map((t) => t.textContent));
+    expect(titles).toEqual([
+      ["Forma do notch", "Ao aparecer e sumir"],
+      ["Anel da semana", "Modo de exibição"],
+      [],
+    ]);
+    expect(cards[2].querySelector("#rest-opacity")).not.toBeNull();
+    expect(cards[2].querySelector("#notch-size")).not.toBeNull();
+    expect(el.querySelector(".preview__caption")).toBeNull();
   });
 });

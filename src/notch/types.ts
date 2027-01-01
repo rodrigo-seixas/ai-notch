@@ -1,4 +1,5 @@
 // Formato que o Rust entrega em `get_notch_state` (specs/002-notch-base/contracts/ipc.md).
+import type { ProviderId } from "./provider";
 
 export interface Theme {
   formatVersion: number;
@@ -84,6 +85,8 @@ export interface NotchState {
   rows: number;
   /** Traço do anel da semana (spec 013). */
   weekRing: WeekRing;
+  /** IAs ligadas no notch, na ordem escolhida (spec 016). */
+  providers: ProviderId[];
   card: CardRect | null;
   visibility: VisibilityState;
   /** Região aberta (notch inteiro); sempre `true` fora do modo escondido. */

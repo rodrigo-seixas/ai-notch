@@ -52,6 +52,10 @@ pub struct SettingsView {
     pub providers: Vec<ProviderSnapshot>,
     /// Seção "Aparência" (spec 004, contracts/appearance-ipc.md).
     pub appearance: AppearanceView,
+    /// Notch da pré-visualização ao vivo (spec 015); `None` sem o notch.
+    pub preview: Option<notch_window::NotchState>,
+    /// IAs na ordem do notch e se aparecem (spec 016).
+    pub notch_providers: Vec<preferences::NotchProvider>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -215,6 +219,8 @@ pub fn build_view(
             enabled: u.enabled,
         }),
         providers: Vec::new(),
+        preview: None,
+        notch_providers: notch_provider_list(None),
         appearance: AppearanceView::default(),
     }
 }
@@ -247,6 +253,8 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = shape_hint(chosen, v.edge);
+        view.preview = Some(rt.preview_state());
+        view.notch_providers = notch_provider_list(rt.prefs.notch_providers.as_deref());
     }
     if let Some(st) = app.try_state::<ShortcutRuntime>() {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
@@ -281,19 +289,52 @@ pub fn open<R: Runtime>(app: &AppHandle<R>) {
     tauri::async_runtime::spawn(async move { create(&app) });
 }
 
-/// Tamanho fixo da tela (spec 008, FR-001); a janela não redimensiona.
-pub const WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
+/// Tamanho de abertura da tela (spec 015, substitui o FR-001 da spec 008):
+/// maior por causa da pré-visualização e redimensionável.
+pub const WINDOW_SIZE: (f64, f64) = (900.0, 700.0);
+/// Menor tamanho ao redimensionar: o da tela de antes (spec 008).
+pub const MIN_WINDOW_SIZE: (f64, f64) = (720.0, 520.0);
+/// Folga em volta da janela dentro da área de trabalho.
+const WORK_MARGIN: f64 = 24.0;
+
+/// Tamanho de abertura que cabe na área de trabalho (em px lógicos), para o
+/// rodapé com Salvar e Descartar nunca ficar atrás da barra de tarefas.
+/// Retorna também o mínimo, que encolhe junto quando a tela é menor que ele.
+pub fn fit_window(work: Option<(f64, f64)>) -> ((f64, f64), (f64, f64)) {
+    let Some((w, h)) = work.filter(|(w, h)| *w > 0.0 && *h > 0.0) else {
+        return (WINDOW_SIZE, MIN_WINDOW_SIZE);
+    };
+    let (max_w, max_h) = ((w - WORK_MARGIN).max(1.0), (h - WORK_MARGIN).max(1.0));
+    let size = (WINDOW_SIZE.0.min(max_w), WINDOW_SIZE.1.min(max_h));
+    let min = (MIN_WINDOW_SIZE.0.min(size.0), MIN_WINDOW_SIZE.1.min(size.1));
+    (size, min)
+}
 
 fn create<R: Runtime>(app: &AppHandle<R>) {
     // Dois cliques rápidos podem chegar aqui juntos.
     if app.get_webview_window(SETTINGS_LABEL).is_some() {
         return;
     }
+    // A tela abre no monitor do cursor (o `.center()` usa o principal se não
+    // achar); a medida vem da área de trabalho, sem a barra de tarefas.
+    let work = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .map(|m| {
+            let area = m.work_area().size.to_logical::<f64>(m.scale_factor());
+            (area.width, area.height)
+        });
+    let (size, min) = fit_window(work);
     let built =
         WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("settings.html".into()))
             .title("Configurações do AI Notch")
-            .inner_size(WINDOW_SIZE.0, WINDOW_SIZE.1)
-            .resizable(false)
+            .inner_size(size.0, size.1)
+            // Spec 015: maior por causa da pré-visualização; redimensionável
+            // para caber em telas pequenas, com o conteúdo rolando.
+            .min_inner_size(min.0, min.1)
+            .resizable(true)
             .maximizable(false)
             .minimizable(false)
             .center()
@@ -409,6 +450,60 @@ pub fn set_shape<R: Runtime>(app: AppHandle<R>, shape: Shape) -> SettingsView {
         prefs.shape = Some(shape);
         rt.update_prefs(prefs);
     });
+    current_view(&app)
+}
+
+/// Lista completa das IAs do notch, na ordem, para a tela (spec 016).
+fn notch_provider_list(
+    saved: Option<&[preferences::NotchProvider]>,
+) -> Vec<preferences::NotchProvider> {
+    preferences::notch_providers(saved)
+        .into_iter()
+        .map(|(id, shown)| preferences::NotchProvider {
+            id: id.to_string(),
+            shown,
+        })
+        .collect()
+}
+
+/// Lista recebida da tela, completada e sem repetição. Sem nenhuma IA
+/// ligada, a escolha é recusada (`None`): o notch mostra ao menos uma.
+pub fn accept_notch_providers(
+    list: &[preferences::NotchProvider],
+) -> Option<Vec<preferences::NotchProvider>> {
+    let full = notch_provider_list(Some(list));
+    full.iter().any(|p| p.shown).then_some(full)
+}
+
+/// Quais IAs aparecem e em que ordem (spec 016): vale na hora; as linhas
+/// do notch são refeitas.
+#[tauri::command]
+pub fn set_notch_providers<R: Runtime>(
+    app: AppHandle<R>,
+    list: Vec<preferences::NotchProvider>,
+) -> SettingsView {
+    if let Some(full) = accept_notch_providers(&list) {
+        // Linhas contadas com a lista nova antes do ajuste, e as duas
+        // gravadas juntas: um ajuste só, sem estado intermediário (revisão
+        // de QA da spec 016).
+        let shown: Vec<&str> = full
+            .iter()
+            .filter(|p| p.shown)
+            .map(|p| p.id.as_str())
+            .collect();
+        let rows = app
+            .try_state::<providers::Providers>()
+            .map(|p| {
+                crate::provider::notch_rows(&p.snapshots(crate::claude::client::now_ms()), &shown)
+            })
+            .unwrap_or(1);
+        notch_window::refit(&app, |rt| {
+            let mut prefs = rt.prefs.clone();
+            prefs.notch_providers = Some(full);
+            rt.update_prefs(prefs);
+            rt.rows = rows;
+        });
+    }
     current_view(&app)
 }
 
@@ -626,7 +721,24 @@ mod tests {
         assert_eq!(exact_scale(9.0), MAX_SCALE);
         assert_eq!(exact_scale(0.1), MIN_SCALE);
         assert_eq!(exact_scale(f64::NAN), 1.0);
-        assert_eq!(WINDOW_SIZE, (720.0, 520.0));
+        assert_eq!(WINDOW_SIZE, (900.0, 700.0));
+        assert_eq!(MIN_WINDOW_SIZE, (720.0, 520.0));
+        // Tela grande: o tamanho de abertura. Sem monitor: também.
+        assert_eq!(
+            fit_window(Some((1920.0, 1040.0))),
+            (WINDOW_SIZE, MIN_WINDOW_SIZE)
+        );
+        assert_eq!(fit_window(None), (WINDOW_SIZE, MIN_WINDOW_SIZE));
+        // 1366×768 em 125%: área de cerca de 1093×580 lógicos.
+        assert_eq!(
+            fit_window(Some((1093.0, 580.0))),
+            ((900.0, 556.0), (720.0, 520.0))
+        );
+        // Área menor que o mínimo: o mínimo encolhe junto.
+        assert_eq!(
+            fit_window(Some((700.0, 500.0))),
+            ((676.0, 476.0), (676.0, 476.0))
+        );
         assert_eq!(
             policy_url("privacy"),
             Some("https://github.com/rodrigo-seixas/ai-notch/blob/main/PRIVACY.md")
@@ -776,11 +888,38 @@ mod tests {
     }
 
     #[test]
+    fn notch_provider_choice_is_completed_and_needs_one_shown() {
+        use preferences::NotchProvider as P;
+        let p = |id: &str, shown| P {
+            id: id.into(),
+            shown,
+        };
+        assert_eq!(
+            accept_notch_providers(&[p("grok", true), p("claude", false)]),
+            Some(vec![p("grok", true), p("claude", false), p("codex", true)])
+        );
+        assert_eq!(
+            accept_notch_providers(&[p("claude", false), p("codex", false), p("grok", false)]),
+            None
+        );
+        let view = build_view("0.16.0", true, 1.0, false, &[], None);
+        assert_eq!(
+            serde_json::to_value(&view.notch_providers).unwrap(),
+            serde_json::json!([
+                {"id": "claude", "shown": true},
+                {"id": "codex", "shown": true},
+                {"id": "grok", "shown": true}
+            ])
+        );
+    }
+
+    #[test]
     fn shape_hint_warns_about_shapes_drawn_as_a_pill() {
         assert!(shape_hint(Shape::Drop, Edge::Free));
         assert!(!shape_hint(Shape::Drop, Edge::Top));
         for shape in [Shape::Drop, Shape::Punch, Shape::Split, Shape::Liquid] {
-            assert!(shape_hint(shape, Edge::Left) && shape_hint(shape, Edge::Right));
+            // Spec 016: na lateral, todas as formas valem.
+            assert!(!shape_hint(shape, Edge::Left) && !shape_hint(shape, Edge::Right));
             assert!(!shape_hint(shape, Edge::Bottom));
         }
         assert!(!shape_hint(Shape::Card, Edge::Left));

@@ -46,6 +46,7 @@ export function themeToCss(
   const sideStrip = stripBox(pill.y, pill.height, visibility.stripLength);
   const stripMax = STRIP_REGION_PX / (devicePixelRatio > 0 ? devicePixelRatio : 1);
   const usage = theme.usage;
+  const ringSize = Math.round(theme.size.height * scale * 0.6);
   const shadow = theme.shadow
     ? `${px(theme.shadow.x)} ${px(theme.shadow.y)} ${px(theme.shadow.blur)} ${theme.shadow.color}`
     : "none";
@@ -77,13 +78,10 @@ export function themeToCss(
     "--ring-track": usage.colors.track,
     "--ring-stale-opacity": String(usage.staleOpacity),
     "--ring-width": px(usage.ringWidth * scale),
-    // No Cartão, o anel segue a linha, não a forma inteira (spec 006). Em pé
-    // numa lateral, segue a largura, o lado curto (spec 014).
-    "--ring-size": px(
-      Math.round(
-        state.shape === "card" ? theme.shapes.card.rowHeight * scale * 0.75 : Math.min(pill.width, pill.height) * 0.6,
-      ),
-    ),
+    // Anel e ícone iguais em todas as formas (spec 015, FR-002): vêm da
+    // altura do tema, não da forma. O ícone é metade do anel (13 px em 100%).
+    "--ring-size": px(ringSize),
+    "--notch-logo-size": px(Math.round(ringSize / 2)),
     // Cartão (specs/006-formas-notch/contracts/theme-shapes.md).
     "--notch-card-row-height": px(Math.round(theme.shapes.card.rowHeight * scale)),
     "--notch-card-padding": px(Math.round(theme.shapes.card.padding * scale)),

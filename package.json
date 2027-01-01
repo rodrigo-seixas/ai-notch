@@ -1,14 +1,14 @@
 {
   "name": "ai-notch",
   "private": true,
-  "version": "0.14.0",
+  "version": "0.16.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
-    "test:node": "node --test scripts/check-version.test.mjs scripts/release-notes.test.mjs .claude/hooks/block-credentials.test.mjs",
+    "test:node": "node --test scripts/commands.test.mjs scripts/check-version.test.mjs scripts/release-notes.test.mjs .claude/hooks/block-credentials.test.mjs",
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {

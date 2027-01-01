@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, Settings as SettingsIcon } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, ChevronDown, ChevronUp, Settings as SettingsIcon } from "lucide-react";
+import { Preview } from "./Preview";
+import { ShapeIcon } from "./ShapeIcon";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
 import { ShortcutField, type ShortcutApi } from "./ShortcutField";
-import type { SettingsView } from "./types";
+import type { NotchProviderChoice, SettingsView } from "./types";
 import type { Effect, Shape, VisibilityMode, WeekRing } from "../notch/types";
 import { ProviderLogo } from "../notch/ProviderLogo";
 import { PROVIDER_NAMES, isStarting, type ProviderSnapshot } from "../notch/provider";
@@ -25,6 +27,8 @@ export interface SettingsApi extends ShortcutApi {
   setRestOpacity(percent: number): Promise<SettingsView>;
   setShape(shape: Shape): Promise<SettingsView>;
   setWeekRing(style: WeekRing): Promise<SettingsView>;
+  /** Quais IAs aparecem no notch e em que ordem (spec 016). */
+  setNotchProviders(list: NotchProviderChoice[]): Promise<SettingsView>;
   /** Tamanho exato, usado pelo Cancelar (spec 008). */
   setScaleExact(scale: number): Promise<SettingsView>;
   openPolicyLink(kind: "privacy" | "signing"): Promise<void>;
@@ -40,8 +44,17 @@ type Tab = "general" | "appearance" | "providers" | "about";
 // Textos de contracts/appearance-ipc.md (spec 004).
 const MODES: [VisibilityMode, string][] = [
   ["always", "Sempre visível"],
-  ["hover", "Escondido, aparece ao passar o mouse"],
+  ["hover", "Ao passar o mouse"],
 ];
+
+const WEEK_RINGS: [WeekRing, string][] = [
+  ["solid", "Contínuo"],
+  ["dotted", "Pontilhado"],
+];
+
+/** Limites do slider de tamanho, em % (os mesmos do Rust: 50% a 200%). */
+const MIN_SIZE = 50;
+const MAX_SIZE = 200;
 
 const EFFECTS: [Effect, string][] = [
   ["none", "Nenhum"],
@@ -70,18 +83,116 @@ const CONNECTION = {
   noData: { Icon: CircleHelp, label: "Sem dados" },
 } as const;
 
-/// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena e
-/// o estado à direita (spec 011, FR-007).
-function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: number }) {
-  const name = PROVIDER_NAMES[snapshot.provider];
-  const state = connection(snapshot);
+/// Provedores (spec 011; spec 016): uma linha por IA, na ordem do notch,
+/// com o estado e, em colunas na mesma linha, se aparece no notch e as setas
+/// da ordem. Quantas aparecem: as ligadas. Pelo menos uma fica ligada.
+function ProviderTable({
+  list,
+  snapshots,
+  now,
+  onChange,
+}: {
+  list: NotchProviderChoice[];
+  snapshots: ProviderSnapshot[];
+  now: number;
+  onChange: (list: NotchProviderChoice[]) => void;
+}) {
+  const shownCount = list.filter((p) => p.shown).length;
+  const toggle = (i: number) => onChange(list.map((p, j) => (j === i ? { ...p, shown: !p.shown } : p)));
+  const move = (i: number, delta: number) => {
+    const next = [...list];
+    [next[i], next[i + delta]] = [next[i + delta], next[i]];
+    onChange(next);
+  };
+  return (
+    <div className="card">
+      <div className="provider-table__head" aria-hidden="true">
+        <span>IA</span>
+        <span>Estado</span>
+        <span>No notch</span>
+        <span>Ordem</span>
+      </div>
+      <ol className="provider-rows" aria-label="IAs">
+        {list.map((p, i) => {
+          const name = PROVIDER_NAMES[p.id];
+          const snapshot = snapshots.find((s) => s.provider === p.id);
+          // Toda IA da lista tem linha, mesmo sem retrato ("verificando"):
+          // pular uma linha desalinharia as setas de ordem (revisão de QA).
+          const last = p.shown && shownCount === 1;
+          return (
+            <ProviderRow key={p.id} id={p.id} snapshot={snapshot} now={now}>
+              <span className="provider-row__show">
+                <input
+                  type="checkbox"
+                  checked={p.shown}
+                  aria-label={`Mostrar ${name} no notch`}
+                  aria-disabled={last}
+                  aria-describedby={last ? "notch-providers-last" : undefined}
+                  title={last ? "Pelo menos uma IA fica no notch." : undefined}
+                  onChange={() => {
+                    if (!last) toggle(i);
+                  }}
+                />
+              </span>
+              <span className="provider-row__move">
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={`Subir ${name}`}
+                  aria-disabled={i === 0}
+                  onClick={() => {
+                    if (i > 0) move(i, -1);
+                  }}
+                >
+                  <ChevronUp aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="ghost"
+                  aria-label={`Descer ${name}`}
+                  aria-disabled={i === list.length - 1}
+                  onClick={() => {
+                    if (i < list.length - 1) move(i, 1);
+                  }}
+                >
+                  <ChevronDown aria-hidden="true" />
+                </button>
+              </span>
+            </ProviderRow>
+          );
+        })}
+      </ol>
+      <p id="notch-providers-last" className="card__lead" hidden={shownCount !== 1}>
+        Pelo menos uma IA fica no notch.
+      </p>
+    </div>
+  );
+}
+
+/// Linha de uma IA: ícone oficial, nome, última leitura em letra pequena,
+/// o estado e as colunas do notch (spec 011, FR-007; spec 016).
+function ProviderRow({
+  id,
+  snapshot,
+  now,
+  children,
+}: {
+  id: ProviderSnapshot["provider"];
+  snapshot: ProviderSnapshot | undefined;
+  now: number;
+  children?: ReactNode;
+}) {
+  const name = PROVIDER_NAMES[id];
+  const state = snapshot ? connection(snapshot) : "checking";
   const { Icon, label } = CONNECTION[state];
   // A linha de estado da spec 003, sem o nome (que já está ao lado).
-  // O "conectado" já está no ícone à direita: fica só a leitura.
-  const detail = settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "");
+  // O "conectado" já está no ícone: fica só a leitura.
+  const detail = snapshot
+    ? settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "")
+    : "sem dados";
   return (
-    <li className="provider-row" data-provider={snapshot.provider}>
-      <ProviderLogo provider={snapshot.provider} className="provider-row__logo" />
+    <li className="provider-row" data-provider={id}>
+      <ProviderLogo provider={id} className="provider-row__logo" />
       <span className="provider-row__text">
         <span className="provider-row__name">{name}</span>
         <span className="provider-row__detail" role="status">
@@ -91,15 +202,15 @@ function ProviderRow({ snapshot, now }: { snapshot: ProviderSnapshot; now: numbe
       <span className={`provider-row__state provider-row__state--${state}`} role="img" aria-label={label} title={label}>
         <Icon aria-hidden="true" focusable="false" />
       </span>
+      {children}
     </li>
   );
 }
 
 /// Aviso de forma desenhada como Pílula (spec 006; spec 014, FR-003).
-function shapeHintText(shape: string): string {
-  return shape === "drop"
-    ? "A gota aparece quando o notch encosta no topo ou na base."
-    : "Nas laterais da tela, esta forma aparece como pílula por enquanto.";
+/// Só a Gota solta na tela vira pílula (spec 016: nas laterais, todas valem).
+function shapeHintText(): string {
+  return "A gota aparece quando o notch encosta numa borda da tela.";
 }
 
 export function Settings({ api }: { api: SettingsApi }) {
@@ -198,6 +309,29 @@ export function Settings({ api }: { api: SettingsApi }) {
     );
   };
 
+  // Tamanho arrastado no slider (spec 015): mesma regra da opacidade, para o
+  // marcador não voltar ao valor antigo e uma resposta atrasada não valer.
+  const [scaleDraft, setScaleDraft] = useState<number | null>(null);
+  const scaleSeq = useRef(0);
+  const changeScale = (percent: number) => {
+    setScaleDraft(percent);
+    const seq = ++scaleSeq.current;
+    track(api.setScaleExact(percent / 100)).then(
+      (next) => {
+        if (seq !== scaleSeq.current) return;
+        revision.current += 1;
+        show(next);
+        setScaleDraft(null);
+        setActionError(false);
+      },
+      () => {
+        if (seq !== scaleSeq.current) return;
+        setScaleDraft(null);
+        setActionError(true);
+      },
+    );
+  };
+
   // Cancelar e X: volta cada preferência mudada ao valor da abertura e fecha.
   // Se algum passo falhar, a tela fica aberta com o aviso (FR-009).
   const undo = (step: UndoStep): Promise<SettingsView> => {
@@ -222,6 +356,8 @@ export function Settings({ api }: { api: SettingsApi }) {
         return api.setAutoUpdate(step.value);
       case "shortcut":
         return step.value === null ? api.clearShortcut() : api.setShortcut(step.value);
+      case "notchProviders":
+        return api.setNotchProviders(step.value);
     }
   };
   // Salvar (spec 011, FR-001 e FR-002): as mudanças já valem; o estado
@@ -246,7 +382,9 @@ export function Settings({ api }: { api: SettingsApi }) {
       setActionError(true);
     }
   };
-  const cancel = async () => {
+  // Descartar (spec 015, FR-007): desfaz e a tela continua aberta. Esc e o X
+  // desfazem e fecham, como o Cancelar de antes.
+  const cancel = async (closeAfter = true) => {
     if (closing.current) return;
     closing.current = true;
     setCancelling(true);
@@ -271,7 +409,11 @@ export function Settings({ api }: { api: SettingsApi }) {
       setCancelling(false);
       return;
     }
-    await close();
+    if (closeAfter) await close();
+    else {
+      touched.current.clear();
+      setUndoError(false);
+    }
     closing.current = false;
     setCancelling(false);
   };
@@ -368,7 +510,7 @@ export function Settings({ api }: { api: SettingsApi }) {
       <div className="settings__body">
         {undoError && (
           <p role="alert" className="error">
-            Não foi possível desfazer todas as mudanças. Tente Cancelar de novo ou clique em Salvar para manter
+            Não foi possível desfazer todas as mudanças. Tente Descartar de novo ou clique em Salvar alterações para manter
             como está.
           </p>
         )}
@@ -380,158 +522,213 @@ export function Settings({ api }: { api: SettingsApi }) {
 
         <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" hidden={tab !== "general"}>
           <h2>Geral</h2>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.visible}
-              onChange={(e) => {
-                touch("visible", e.target.checked);
-                run(api.setVisible(e.target.checked));
+          <p className="section-lead">Como o notch aparece e o atalho para chamá-lo.</p>
+          <div className="card">
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.visible}
+                onChange={(e) => {
+                  touch("visible", e.target.checked);
+                  run(api.setVisible(e.target.checked));
+                }}
+              />
+              Mostrar o notch na tela
+            </label>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.autostart}
+                onChange={(e) => {
+                  touch("autostart", e.target.checked);
+                  run(api.setAutostart(e.target.checked));
+                }}
+              />
+              Iniciar com o Windows
+            </label>
+            <ShortcutField
+              view={view}
+              api={api}
+              onView={(next) => {
+                revision.current += 1;
+                show(next);
+                setActionError(false);
               }}
+              onError={() => setActionError(true)}
+              onBlocked={setShortcutBlocked}
+              request={track}
             />
-            Mostrar o notch na tela
-          </label>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.autostart}
-              onChange={(e) => {
-                touch("autostart", e.target.checked);
-                run(api.setAutostart(e.target.checked));
-              }}
-            />
-            Iniciar com o Windows
-          </label>
-          <ShortcutField
-            view={view}
-            api={api}
-            onView={(next) => {
-              revision.current += 1;
-              show(next);
-              setActionError(false);
-            }}
-            onError={() => setActionError(true)}
-            onBlocked={setShortcutBlocked}
-            request={track}
-          />
+          </div>
         </section>
 
         <section role="tabpanel" id="panel-appearance" aria-labelledby="tab-appearance" hidden={tab !== "appearance"}>
           <h2>Aparência</h2>
-          <fieldset className="choices">
-            <legend>Forma:</legend>
-            {view.appearance.shapes.map(({ id, name }) => (
-              <label key={id} className="row">
-                <input
-                  type="radio"
-                  name="notch-shape"
-                  value={id}
-                  checked={view.appearance.shape === id}
-                  onChange={() => run(api.setShape(id))}
-                />
-                {name}
-              </label>
-            ))}
-            <p id="shape-hint" className="warning-text" role="status">
-              {view.appearance.shapeHint ? shapeHintText(view.appearance.shape) : ""}
-            </p>
-          </fieldset>
-          <fieldset className="choices">
-            <legend>Anel da semana:</legend>
-            {(
-              [
-                ["solid", "Contínuo"],
-                ["dotted", "Pontilhado"],
-              ] as const
-            ).map(([id, name]) => (
-              <label key={id} className="row">
-                <input
-                  type="radio"
-                  name="week-ring"
-                  value={id}
-                  checked={view.appearance.weekRing === id}
-                  onChange={() => run(api.setWeekRing(id))}
-                />
-                {name}
-              </label>
-            ))}
-            <p className="muted">Fica em volta do anel da sessão, no Claude e no Codex pago.</p>
-          </fieldset>
-          <fieldset className="choices">
-            <legend>Modo</legend>
-            {MODES.map(([mode, text]) => (
-              <label key={mode} className="row">
-                <input
-                  type="radio"
-                  name="visibility-mode"
-                  value={mode}
-                  checked={view.appearance.mode === mode}
-                  onChange={() => run(api.setVisibilityMode(mode))}
-                />
-                {text}
-              </label>
-            ))}
-          </fieldset>
-          <fieldset className="choices">
-            <legend>Ao aparecer e sumir:</legend>
-            {EFFECTS.map(([effect, text]) => (
-              <label key={effect} className="row">
-                <input
-                  type="radio"
-                  name="reveal-effect"
-                  value={effect}
-                  checked={view.appearance.effect === effect}
-                  onChange={() => run(api.setEffect(effect))}
-                />
-                {text}
-              </label>
-            ))}
-          </fieldset>
-          <label className="row" htmlFor="rest-opacity">
-            Opacidade em repouso: {opacityDraft ?? view.appearance.restOpacityPercent}%
-          </label>
-          <input
-            id="rest-opacity"
-            type="range"
-            min={30}
-            max={100}
-            step={10}
-            value={opacityDraft ?? view.appearance.restOpacityPercent}
-            aria-valuetext={`${opacityDraft ?? view.appearance.restOpacityPercent}%`}
-            aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
-            onChange={(e) => changeOpacity(Number(e.target.value))}
-          />
-          {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
-          <p id="rest-opacity-warning" className="warning-text" role="status">
-            {view.appearance.lowContrast
-              ? "Com essa opacidade, o consumo pode ficar difícil de ler."
-              : ""}
-          </p>
-          <div className="row" role="group" aria-labelledby="size-label">
-            <span id="size-label" aria-live="polite">Tamanho: {view.scalePercent}%</span>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(-1))}
-              disabled={!view.canShrink}
-              aria-label="Diminuir o notch"
-            >
-              −
-            </button>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(1))}
-              disabled={!view.canGrow}
-              aria-label="Aumentar o notch"
-            >
-              +
-            </button>
-            <button
-              type="button"
-              onClick={() => run(api.changeSize(0))}
-              disabled={view.isDefaultSize}
-            >
-              Tamanho padrão
-            </button>
+          <p className="section-lead">Personalize o formato, o comportamento e a animação do AI Notch na sua tela.</p>
+          {view.preview && (
+            <Preview state={view.preview} snapshots={view.providers} now={now} />
+          )}
+          <div className="card">
+            <fieldset className="plain">
+              <legend className="card__title">Forma do notch</legend>
+              <p className="card__lead">Escolha como o indicador se integra à borda do monitor.</p>
+              <div className="shape-grid">
+                {view.appearance.shapes.map(({ id, name }) => (
+                  <label key={id} className="shape-card">
+                    <input
+                      type="radio"
+                      name="notch-shape"
+                      value={id}
+                      checked={view.appearance.shape === id}
+                      onChange={() => run(api.setShape(id))}
+                    />
+                    <ShapeIcon shape={id} />
+                    {name}
+                  </label>
+                ))}
+              </div>
+              <p id="shape-hint" className="warning-text" role="status">
+                {view.appearance.shapeHint ? shapeHintText() : ""}
+              </p>
+            </fieldset>
+            <div className="setting-row--divided">
+              <fieldset className="plain">
+                <legend className="card__title">Ao aparecer e sumir</legend>
+                <p className="card__lead">Transição usada quando o notch entra ou sai da tela.</p>
+                <div className="chips">
+                  {EFFECTS.map(([effect, text]) => (
+                    <label key={effect} className="chip">
+                      <input
+                        type="radio"
+                        name="reveal-effect"
+                        value={effect}
+                        checked={view.appearance.effect === effect}
+                        onChange={() => run(api.setEffect(effect))}
+                      />
+                      {text}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+          </div>
+          <div className="card">
+            <div className="setting-row" role="radiogroup" aria-labelledby="week-ring-title">
+              <div className="setting-row__text">
+                <h3 id="week-ring-title" className="card__title">
+                  Anel da semana
+                </h3>
+                <p className="card__lead">Fica em volta do anel da sessão, no Claude e no Codex pago.</p>
+              </div>
+              <div className="segmented">
+                {WEEK_RINGS.map(([id, name]) => (
+                  <label key={id}>
+                    <input
+                      type="radio"
+                      name="week-ring"
+                      value={id}
+                      checked={view.appearance.weekRing === id}
+                      onChange={() => run(api.setWeekRing(id))}
+                    />
+                    {name}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="setting-row setting-row--divided" role="radiogroup" aria-labelledby="mode-title">
+              <div className="setting-row__text">
+                <h3 id="mode-title" className="card__title">
+                  Modo de exibição
+                </h3>
+                <p className="card__lead">Defina se o notch fica fixo ou escondido até passar o mouse.</p>
+              </div>
+              <div className="segmented">
+                {MODES.map(([mode, text]) => (
+                  <label key={mode}>
+                    <input
+                      type="radio"
+                      name="visibility-mode"
+                      value={mode}
+                      checked={view.appearance.mode === mode}
+                      onChange={() => run(api.setVisibilityMode(mode))}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="card">
+            <div className="slider-row">
+              <div className="slider-row__head">
+                <label htmlFor="rest-opacity">Opacidade em repouso</label>
+                <output className="value-chip" htmlFor="rest-opacity">
+                  {opacityDraft ?? view.appearance.restOpacityPercent}%
+                </output>
+              </div>
+              <input
+                id="rest-opacity"
+                type="range"
+                min={30}
+                max={100}
+                step={10}
+                value={opacityDraft ?? view.appearance.restOpacityPercent}
+                aria-valuetext={`${opacityDraft ?? view.appearance.restOpacityPercent}%`}
+                aria-describedby={view.appearance.lowContrast ? "rest-opacity-warning" : undefined}
+                onChange={(e) => changeOpacity(Number(e.target.value))}
+              />
+              {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
+              <p id="rest-opacity-warning" className="warning-text" role="status">
+                {view.appearance.lowContrast ? "Com essa opacidade, o consumo pode ficar difícil de ler." : ""}
+              </p>
+            </div>
+            <div className="slider-row setting-row--divided" role="group" aria-labelledby="size-label">
+              <div className="slider-row__head">
+                <label id="size-label" htmlFor="notch-size">
+                  Tamanho
+                </label>
+                <div className="size-buttons">
+                  <button
+                    type="button"
+                    onClick={() => run(api.changeSize(-1))}
+                    disabled={!view.canShrink}
+                    aria-label="Diminuir o notch"
+                  >
+                    −
+                  </button>
+                  <output className="value-chip" htmlFor="notch-size" aria-live="polite">
+                    {scaleDraft ?? view.scalePercent}%
+                  </output>
+                  <button
+                    type="button"
+                    onClick={() => run(api.changeSize(1))}
+                    disabled={!view.canGrow}
+                    aria-label="Aumentar o notch"
+                  >
+                    +
+                  </button>
+                  <button
+                    type="button"
+                    className="ghost"
+                    onClick={() => run(api.changeSize(0))}
+                    disabled={view.isDefaultSize}
+                    aria-label="Tamanho padrão"
+                  >
+                    <RotateCcw aria-hidden="true" className="size-buttons__reset" />
+                    Padrão
+                  </button>
+                </div>
+              </div>
+              <input
+                id="notch-size"
+                type="range"
+                min={MIN_SIZE}
+                max={MAX_SIZE}
+                step={10}
+                value={scaleDraft ?? view.scalePercent}
+                aria-valuetext={`${scaleDraft ?? view.scalePercent}%`}
+                onChange={(e) => changeScale(Number(e.target.value))}
+              />
+            </div>
           </div>
           {view.warnings.length > 0 && (
             <ul className="warnings" role="status" aria-label="Avisos do tema">
@@ -544,70 +741,83 @@ export function Settings({ api }: { api: SettingsApi }) {
 
         <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" tabIndex={0} hidden={tab !== "providers"}>
           <h2>Provedores</h2>
-          {view.providers.length === 0 && (
-            <p className="row" role="status">
-              Claude: sem dados
-            </p>
-          )}
-          <ul className="provider-rows" aria-label="IAs">
-            {view.providers.map((s) => (
-              <ProviderRow key={s.provider} snapshot={s} now={now} />
-            ))}
-          </ul>
+          <p className="section-lead">
+            As IAs que o AI Notch acompanha, o estado de cada uma e quais aparecem no notch, na ordem da lista. Uma IA
+            ligada só aparece no notch quando tem algo a mostrar: sem login, ela mostra o "!" por alguns minutos e some.
+          </p>
+          <ProviderTable
+            list={view.notchProviders}
+            snapshots={view.providers}
+            now={now}
+            onChange={(list) => run(api.setNotchProviders(list))}
+          />
         </section>
 
         <section role="tabpanel" id="panel-about" aria-labelledby="tab-about" hidden={tab !== "about"}>
           <h2>Sobre</h2>
-          <p className="row">AI Notch v{view.version}</p>
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={view.autoUpdate}
-              aria-describedby="auto-update-help"
-              onChange={(e) => run(api.setAutoUpdate(e.target.checked))}
-            />
-            Procurar atualizações automaticamente
-          </label>
-          <p id="auto-update-help" className="muted">
-            Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases.
-          </p>
-          {view.update ? (
-            <button
-              type="button"
-              onClick={() => run(api.installUpdate())}
-              disabled={!view.update.enabled}
-            >
-              {view.update.label}
-            </button>
-          ) : (
-            <p className="muted">Você está na versão mais recente.</p>
-          )}
-          <p className="row">
-            <button type="button" className="link" onClick={() => api.openPolicyLink("privacy").catch(() => setActionError(true))}>
-              Política de privacidade
-            </button>
-            <button type="button" className="link" onClick={() => api.openPolicyLink("signing").catch(() => setActionError(true))}>
-              Política de assinatura de código
-            </button>
-          </p>
+          <p className="section-lead">Versão, atualizações e políticas.</p>
+          <div className="card">
+            <p className="row">AI Notch v{view.version}</p>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={view.autoUpdate}
+                aria-describedby="auto-update-help"
+                onChange={(e) => run(api.setAutoUpdate(e.target.checked))}
+              />
+              Procurar atualizações automaticamente
+            </label>
+            <p id="auto-update-help" className="muted">
+              Desligada, o AI Notch não consulta o GitHub. Para atualizar, baixe a versão nova pela página de releases.
+            </p>
+            {view.update ? (
+              <button
+                type="button"
+                onClick={() => run(api.installUpdate())}
+                disabled={!view.update.enabled}
+              >
+                {view.update.label}
+              </button>
+            ) : (
+              <p className="muted">Você está na versão mais recente.</p>
+            )}
+            <p className="row">
+              <button type="button" className="link" onClick={() => api.openPolicyLink("privacy").catch(() => setActionError(true))}>
+                Política de privacidade
+              </button>
+              <button type="button" className="link" onClick={() => api.openPolicyLink("signing").catch(() => setActionError(true))}>
+                Política de assinatura de código
+              </button>
+            </p>
+          </div>
         </section>
       </div>
 
       <footer className="settings__footer">
-        <button type="button" disabled={cancelling} onClick={() => void cancel()}>
-          Cancelar
-        </button>
         {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
-        <span className="settings__saved" role="status">
-          {saved && !dirty ? "Alterações salvas" : ""}
+        <span className={`settings__saved${dirty ? " settings__saved--pending" : ""}`} role="status">
+          {dirty ? "Alterações pendentes" : saved ? "Alterações salvas" : ""}
         </span>
+        <button
+          type="button"
+          className="ghost"
+          // aria-disabled (não disabled): o foco fica no botão quando o
+          // Descartar termina (spec 015, FR-008).
+          aria-disabled={!dirty || cancelling}
+          onClick={() => {
+            if (dirty && !cancelling) void cancel(false);
+          }}
+        >
+          Descartar
+        </button>
         <button
           type="button"
           className="primary"
           disabled={!dirty || cancelling || shortcutBlocked}
           onClick={() => void save()}
         >
-          Salvar
+          <Check aria-hidden="true" className="settings__save-icon" />
+          Salvar alterações
         </button>
       </footer>
     </main>
