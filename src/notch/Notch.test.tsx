@@ -310,7 +310,7 @@ describe("formas com partes: estados sem anel e atribuição (revisão de QA da 
     nextAttemptAt: null,
     ring: null,
   };
-  it.each(["punch", "split", "liquid"] as const)("%s: sem anel, ícone e sinal curto, texto inteiro no rótulo", async (shape) => {
+  it.each(["punch", "split", "liquid"] as const)("%s: sem anel, ícone e sinal, estado no rótulo (spec 017)", async (shape) => {
     const snaps = [
       { ...base, provider: "claude", status: "error", noneReason: null },
       { ...base, provider: "codex", status: "needsAuth", noneReason: null },
@@ -321,9 +321,9 @@ describe("formas com partes: estados sem anel e atribuição (revisão de QA da 
     const status = [...el.querySelectorAll(".notch__part-status")];
     expect(status).toHaveLength(2);
     expect(status[0].getAttribute("role")).toBe("img");
-    expect(status[0].getAttribute("aria-label")).toMatch(/^Claude: .+/);
-    expect(status[0].textContent).toBe("—");
-    expect(status[1].getAttribute("aria-label")).toMatch(/^Codex: .+/);
+    expect(status[0].getAttribute("aria-label")).toBe("Claude: Sem dados");
+    expect(status[0].textContent).toBe("!");
+    expect(status[1].getAttribute("aria-label")).toBe("Login do Codex necessário");
     expect(status[1].textContent).toBe("!");
     expect(status[1].querySelector('[data-logo="codex"]')).not.toBeNull();
     r.unmount();

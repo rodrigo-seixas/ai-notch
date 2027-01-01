@@ -116,9 +116,8 @@ function ProviderTable({
         {list.map((p, i) => {
           const name = PROVIDER_NAMES[p.id];
           const snapshot = snapshots.find((s) => s.provider === p.id);
-          // O Rust manda o retrato de toda IA da lista; sem ele, a linha
-          // não aparece (não há estado para mostrar).
-          if (!snapshot && snapshots.length > 0) return null;
+          // Toda IA da lista tem linha, mesmo sem retrato ("verificando"):
+          // pular uma linha desalinharia as setas de ordem (revisão de QA).
           const last = p.shown && shownCount === 1;
           return (
             <ProviderRow key={p.id} id={p.id} snapshot={snapshot} now={now}>
@@ -743,13 +742,9 @@ export function Settings({ api }: { api: SettingsApi }) {
         <section role="tabpanel" id="panel-providers" aria-labelledby="tab-providers" tabIndex={0} hidden={tab !== "providers"}>
           <h2>Provedores</h2>
           <p className="section-lead">
-            As IAs que o AI Notch acompanha, o estado de cada uma e quais aparecem no notch, na ordem da lista.
+            As IAs que o AI Notch acompanha, o estado de cada uma e quais aparecem no notch, na ordem da lista. Uma IA
+            ligada só aparece no notch quando tem algo a mostrar: sem login, ela mostra o "!" por alguns minutos e some.
           </p>
-          {view.providers.length === 0 && (
-            <p className="row" role="status">
-              Claude: sem dados
-            </p>
-          )}
           <ProviderTable
             list={view.notchProviders}
             snapshots={view.providers}

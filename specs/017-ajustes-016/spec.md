@@ -20,7 +20,7 @@
 
 - **FR-001**: Todo comando que uma tela chama DEVE estar registrado, no manifesto e na permissão da janela, com um teste que acusa a falta.
 - **FR-002**: A seção Provedores DEVE ter uma linha por IA, na ordem do notch, com o estado e, na mesma linha, as colunas "No notch" e "Ordem".
-- **FR-003**: Sem leitura (login, erro, aguardando), toda forma DEVE mostrar só o ícone da IA e o "!"; o estado vai no rótulo e no card ao passar o mouse.
+- **FR-003**: Sem leitura, toda forma DEVE mostrar só o ícone da IA e um sinal, sem texto: "!" vermelho quando a leitura falhou (login, erro) e "—" neutro quando não há falha (aguardando, dado antigo, sem medição). O estado vai no rótulo e no card ao passar o mouse, que diz o que fazer.
 - **FR-004**: As seis formas DEVEM ficar numa linha na Aparência, em qualquer largura da janela.
 
 ## Critérios de Sucesso *(obrigatório)*

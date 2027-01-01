@@ -10,7 +10,7 @@ import type { PartsShape } from "./parts";
 import { ProviderLogo } from "./ProviderLogo";
 import { Ring } from "./Ring";
 import type { Edge, Shape } from "./types";
-import { cliInNotch, notchText } from "./usageText";
+import { cliInNotch } from "./usageText";
 import "./notch.css";
 
 interface NotchProps {
@@ -64,9 +64,23 @@ function Disconnected({ provider }: { provider: ProviderId }) {
 
 /// Rótulo do "!" sem leitura: o que houve, com o nome da IA.
 function statusLabel(s: ProviderSnapshot): string {
-  if (s.status === "needsAuth") return alertLabel(s.provider);
-  const text = notchText(s);
-  return text.startsWith(PROVIDER_NAMES[s.provider]) ? text : `${PROVIDER_NAMES[s.provider]}: ${text}`;
+  const name = PROVIDER_NAMES[s.provider];
+  switch (s.status) {
+    case "needsAuth":
+      return alertLabel(s.provider);
+    case "error":
+      return `${name}: Sem dados`;
+    case "backoff":
+      return `${name}: Aguardando`;
+    case "stale":
+      return `${name}: Dado antigo`;
+    case "none":
+      if (s.noneReason === "nothingMeasured") return `${name}: Sem medição`;
+      if (s.noneReason === null) return `${name}: Lendo o consumo`;
+      return `${name}: não conectado`;
+    default:
+      return `${name}: Sem dados`;
+  }
 }
 
 /// Anel (ou texto curto) de um provedor, com o ícone oficial (spec 010).
@@ -98,19 +112,32 @@ export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = f
       </>
     );
   }
-  // Sem leitura (login, erro, aguardando): só o ícone da IA e o "!" em
-  // todas as formas; o que houve e o que fazer ficam no card ao passar o
-  // mouse e no rótulo (pedido do Rodrigo em 01/01/2027, spec 017).
+  return <NoReading snapshot={snapshot} />;
+}
+
+/// Sem leitura, em todas as formas (spec 017): só o ícone da IA e um sinal.
+/// "!" vermelho quando o consumo não pôde ser lido (login, erro); "—" neutro
+/// quando ainda está lendo, esperando ou a IA não mediu nada (princípio III:
+/// alarme só quando há algo errado). O que houve fica no rótulo e no card
+/// ao passar o mouse.
+export function NoReading({ snapshot }: { snapshot: ProviderSnapshot }) {
+  const failed = snapshot.status === "needsAuth" || snapshot.status === "error";
   return (
     <span
-      className={`notch__status notch__status--${snapshot.status}`}
+      className={`notch__status notch__part-status notch__status--${snapshot.status}`}
       role="img"
       aria-label={statusLabel(snapshot)}
     >
       <ProviderLogo provider={snapshot.provider} className="notch__part-logo" />
-      <span className="notch__alert" aria-hidden="true">
-        !
-      </span>
+      {failed ? (
+        <span className="notch__alert" aria-hidden="true">
+          !
+        </span>
+      ) : (
+        <span className="notch__pending" aria-hidden="true">
+          —
+        </span>
+      )}
     </span>
   );
 }
@@ -259,19 +286,10 @@ export function PartsContent({
           );
         }
         if (!snapshot.ring) {
-          // Sem anel, o texto de estado não cabe na parte: o ícone da IA e
-          // um sinal curto ("!" para login, "—" para o resto); o texto
-          // inteiro vai no rótulo (princípio III).
+          // Sem anel: o mesmo sinal das outras formas (spec 017).
           return (
             <span key={item.id} className="notch__part notch__provider" data-provider={item.id} style={place(xs[i])}>
-              <span
-                className={`notch__part-status notch__status--${snapshot.status}`}
-                role="img"
-                aria-label={`${PROVIDER_NAMES[item.id]}: ${notchText(snapshot)}`}
-              >
-                <ProviderLogo provider={item.id} className="notch__part-logo" />
-                <span aria-hidden="true">{snapshot.status === "needsAuth" ? "!" : "—"}</span>
-              </span>
+              <NoReading snapshot={snapshot} />
             </span>
           );
         }

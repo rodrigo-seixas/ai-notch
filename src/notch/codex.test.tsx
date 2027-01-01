@@ -99,7 +99,7 @@ describe("segundo anel (história 1)", () => {
       <Notch snapshots={[okSnapshot, codex({ status: "needsAuth", ring: null, windows: [] })]} />,
     );
     // Spec 017: sem leitura, só o ícone e o "!"; o rótulo diz o estado.
-    const status = without.querySelector('[data-provider="codex"] .notch__status, .notch__status')!;
+    const status = without.querySelector('[data-provider="codex"] .notch__status')!;
     expect(status.textContent).toBe("!");
     expect(status.getAttribute("aria-label")).toBe("Login do Codex necessário");
     expect(without.textContent).not.toContain("0%");

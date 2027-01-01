@@ -108,9 +108,11 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
       ? "Entre no Codex para ver seu consumo aqui."
       : `Lido há ${age(s.fetchedAt, now)}. Entre no Codex para atualizar.`;
   }
+  // O AI Notch lê o login que o Claude Code guarda neste computador; conversar
+  // no app ou no site do Claude não o renova (spec 017).
   return s.fetchedAt === null
-    ? "Login do Claude expirado. Abra o Claude Code para entrar de novo."
-    : `Lido há ${age(s.fetchedAt, now)}. Abra o Claude Code para atualizar.`;
+    ? "O login do Claude Code neste computador venceu. Rode claude no terminal para renová-lo; o AI Notch lê de novo sozinho."
+    : `Lido há ${age(s.fetchedAt, now)}. Rode claude no terminal para renovar o login; o AI Notch lê de novo sozinho.`;
 }
 
 function noneText(s: ProviderSnapshot): string {

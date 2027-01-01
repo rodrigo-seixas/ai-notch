@@ -64,13 +64,13 @@ describe("textos de consumo", () => {
     const auth = s({ status: "needsAuth", ring: null, windows: [], fetchedAt: null });
     expect(notchText(auth)).toBe("Login");
     expect(footerText(auth, NOW)).toBe(
-      "Login do Claude expirado. Abra o Claude Code para entrar de novo.",
+      "O login do Claude Code neste computador venceu. Rode claude no terminal para renová-lo; o AI Notch lê de novo sozinho.",
     );
     expect(settingsLine(auth, NOW)).toBe("Claude: login expirado");
 
     // Com a última leitura (v0.3.1): idade do dado e o que fazer.
     const authOld = s({ status: "needsAuth", fetchedAt: NOW - 3 * 60 * MIN });
-    expect(footerText(authOld, NOW)).toBe("Lido há 3 h. Abra o Claude Code para atualizar.");
+    expect(footerText(authOld, NOW)).toBe("Lido há 3 h. Rode claude no terminal para renovar o login; o AI Notch lê de novo sozinho.");
     expect(settingsLine(authOld, NOW)).toBe("Claude: login expirado (dado de 3 h)");
 
     const backoff = s({ status: "backoff", retryAt: NOW + 20 * MIN });

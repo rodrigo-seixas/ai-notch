@@ -387,19 +387,27 @@ describe("tela de Configurações", () => {
     );
     // Uma linha por IA, Codex abaixo do Claude (spec 005, FR-016), com o
     // ícone oficial, o nome, a última leitura e o estado (spec 011, FR-007).
+    // Toda IA da lista tem linha; sem retrato, "sem dados" (spec 017).
     const rows = [...el.querySelectorAll(".provider-row")];
-    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex"]);
-    expect(rows.map((r) => r.querySelector(".provider-row__name")!.textContent)).toEqual(["Claude", "Codex"]);
-    expect(rows.map((r) => r.querySelector(".provider-row__detail")!.textContent)).toEqual(["login expirado", "não instalado"]);
+    expect(rows.map((r) => r.getAttribute("data-provider"))).toEqual(["claude", "codex", "grok"]);
+    expect(rows.map((r) => r.querySelector(".provider-row__name")!.textContent)).toEqual(["Claude", "Codex", "Grok"]);
+    expect(rows.map((r) => r.querySelector(".provider-row__detail")!.textContent)).toEqual([
+      "login expirado",
+      "não instalado",
+      "sem dados",
+    ]);
     expect(rows[0].querySelector('[data-logo="claude"]')).not.toBeNull();
     expect(rows[1].querySelector('[data-logo="codex"]')).not.toBeNull();
-    expect(rows.map((r) => r.querySelector(".provider-row__state")!.getAttribute("aria-label"))).toEqual([
+    expect(rows.slice(0, 2).map((r) => r.querySelector(".provider-row__state")!.getAttribute("aria-label"))).toEqual([
       "Não conectado",
       "Não conectado",
     ]);
     expect(rows[0].querySelector(".provider-row__state")!.getAttribute("role")).toBe("img");
     const empty = await render(fakeApi().api);
-    expect(empty.textContent).toContain("Claude: sem dados");
+    // Sem nenhum retrato, uma linha por IA com "sem dados", sem aviso repetido.
+    const emptyRows = [...empty.querySelectorAll(".provider-row__detail")].map((d) => d.textContent);
+    expect(emptyRows).toEqual(["sem dados", "sem dados", "sem dados"]);
+    expect(empty.textContent).not.toContain("Claude: sem dados");
   });
 
   it("Grok abaixo do Codex, com o ícone oficial e o estado (spec 012, história 3)", async () => {
