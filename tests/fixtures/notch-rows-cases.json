@@ -1,5 +1,5 @@
 {
-  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece). Desde a spec 016: chosen (opcional) é a lista de IAs ligadas, na ordem; sem ele, todas na ordem padrão; ids é a ordem esperada no notch. Desde a spec 018: o Copilot segue a regra do Codex e do Grok.",
+  "_comment": "Quantas IAs o notch mostra (spec 006, research.md R4). Conferida pelo Rust (provider::notch_rows) e pelo frontend (notchProviders). rows é no mínimo 1. Desde a spec 011: o Codex sem login aparece (como !) até sumir, e quem tem hidden=true não conta. Desde a spec 012: o Grok segue a regra do Codex (não instalado ou erro sem leitura não aparece). Desde a spec 016: chosen (opcional) é a lista de IAs ligadas, na ordem; sem ele, todas na ordem padrão; ids é a ordem esperada no notch. Desde a spec 018: o Copilot segue a regra do Codex e do Grok. Desde a spec 019: o Gemini segue a mesma regra, e todas as IAs aparecem, sem \"+N\" (rows vai até 5).",
   "cases": [
     {
       "name": "nada lido ainda",
@@ -471,6 +471,86 @@
       "rows": 1,
       "ids": [
         "claude"
+      ]
+    },
+    {
+      "name": "Cinco IAs conectadas: todas, sem +N",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "codex",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "grok",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "copilot",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "gemini",
+          "status": "ok",
+          "noneReason": null
+        }
+      ],
+      "shown": 5,
+      "rows": 5,
+      "ids": [
+        "claude",
+        "codex",
+        "grok",
+        "copilot",
+        "gemini"
+      ]
+    },
+    {
+      "name": "Gemini não instalado não aparece",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "gemini",
+          "status": "none",
+          "noneReason": "notInstalled"
+        }
+      ],
+      "shown": 1,
+      "rows": 1,
+      "ids": [
+        "claude"
+      ]
+    },
+    {
+      "name": "Gemini sem login aparece como ! até sumir",
+      "snapshots": [
+        {
+          "provider": "claude",
+          "status": "ok",
+          "noneReason": null
+        },
+        {
+          "provider": "gemini",
+          "status": "none",
+          "noneReason": "notConnected"
+        }
+      ],
+      "shown": 2,
+      "rows": 2,
+      "ids": [
+        "claude",
+        "gemini"
       ]
     }
   ]

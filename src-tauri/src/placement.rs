@@ -70,7 +70,7 @@ pub struct Layout {
 
 /// Partes que as formas com partes mostram no máximo: todas as IAs do app,
 /// sem "+N" (pedido do Rodrigo em 01/01/2027; antes, 3 e "+N").
-pub const MAX_PARTS: u8 = 4;
+pub const MAX_PARTS: u8 = MAX_ROWS;
 
 /// Formas com uma parte por IA (spec 010).
 pub fn has_parts(shape: Shape) -> bool {
@@ -120,7 +120,7 @@ pub const CARD_RESERVE: f64 = 320.0;
 /// fechada nunca é mais estreita que isso mais as margens (spec 006, R8).
 pub const CARD_MIN_WIDTH: f64 = 200.0;
 /// IAs que o notch mostra no máximo (spec 006, FR-004).
-pub const MAX_ROWS: u8 = 4;
+pub const MAX_ROWS: u8 = crate::preferences::NOTCH_PROVIDERS.len() as u8;
 
 /// Forma escolhida e quantas IAs o notch mostra (spec 006, data-model.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1429,9 +1429,10 @@ mod tests {
         let card = |rows| shape_layout(&theme, 1.0, Shape::Card, rows).pill.height;
         assert_eq!(card(1), 50.0);
         assert_eq!(card(4), 152.0);
-        // Fora de 1 a 4, ajustado.
+        // Com o Gemini (spec 019), até 5 linhas; fora de 1 a 5, ajustado.
+        assert_eq!(card(5), 186.0);
         assert_eq!(card(0), card(1));
-        assert_eq!(card(9), card(4));
+        assert_eq!(card(9), card(5));
         let drop = |rows| shape_layout(&theme, 1.0, Shape::Drop, rows).pill.width;
         assert_eq!(drop(1), 116.0);
         assert_eq!(drop(2), 172.0);
@@ -1742,7 +1743,10 @@ mod tests {
         assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 4).pill.width, 362.0);
         // Com 4 IAs, a Pílula cresce mais 80 (v0.17.0).
         assert_eq!(shape_layout(&theme, 1.0, Shape::Pill, 4).pill.width, 400.0);
-        // Com 5 ou mais, nada passa do tamanho de 4.
+        // Com 5 IAs, a Pílula cresce mais 80 (spec 019, sem "+N").
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Pill, 5).pill.width, 480.0);
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 5).pill.width, 458.0);
+        // Acima do número de IAs do app, nada cresce mais.
         for shape in [
             Shape::Pill,
             Shape::Drop,
@@ -1751,8 +1755,8 @@ mod tests {
             Shape::Liquid,
         ] {
             assert_eq!(
+                shape_layout(&theme, 1.0, shape, 9),
                 shape_layout(&theme, 1.0, shape, 5),
-                shape_layout(&theme, 1.0, shape, 4),
                 "{shape:?}"
             );
         }

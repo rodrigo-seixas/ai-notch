@@ -103,11 +103,6 @@ body,
   z-index: -1;
 }
 
-.notch__more {
-  color: var(--notch-fg);
-  white-space: nowrap;
-}
-
 .notch__row {
   display: flex;
   align-items: center;

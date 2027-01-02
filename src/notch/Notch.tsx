@@ -5,7 +5,7 @@ import { PROVIDER_NAMES, find } from "./provider";
 import type { ProviderId, ProviderSnapshot } from "./provider";
 import { CardRows } from "./CardRows";
 import { DropShape } from "./DropShape";
-import { hasParts, partXs, shownProviders } from "./parts";
+import { hasParts, partXs } from "./parts";
 import type { PartsShape } from "./parts";
 import { ProviderLogo } from "./ProviderLogo";
 import { Ring } from "./Ring";
@@ -30,8 +30,6 @@ interface NotchProps {
   order?: ProviderId[];
 }
 
-/// O que a Gota mostra: a mesma regra das outras formas (spec 010, FR-007).
-export const dropContent = shownProviders;
 
 // Login vencido também esmaece: é a última leitura, não a atual (v0.3.1).
 const isDimmed = (s: ProviderSnapshot) =>
@@ -143,11 +141,11 @@ export function NoReading({ snapshot }: { snapshot: ProviderSnapshot }) {
 }
 
 // Arrastar e redimensionar ficam no App, que conhece a margem (pointer.ts).
-// O Claude segue a spec 003; Codex, Grok e Copilot só aparecem quando têm
-// algo a mostrar (spec 005, FR-014; spec 012; spec 018). Sem nada para
+// O Claude segue a spec 003; Codex, Grok, Copilot e Gemini só aparecem quando
+// têm algo a mostrar (spec 005, FR-014; specs 012, 018 e 019). Sem nada para
 // mostrar, o nome do app.
 /// Ordem padrão do notch, sem escolha do usuário (igual a `NOTCH_PROVIDERS`).
-export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot"];
+export const DEFAULT_NOTCH_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot", "gemini"];
 
 /// Provedores que aparecem no notch, na ordem (cada um abre o próprio card).
 /// `chosen` é a lista de IAs ligadas pelo usuário, na ordem dele (spec 016).
@@ -158,7 +156,7 @@ export function notchProviders(snapshots: ProviderSnapshot[], chosen: ProviderId
   return chosen.filter((id) => {
     const s = find(visible, id);
     if (id === "claude") return s !== null;
-    // Sem login, Codex, Grok e Copilot também aparecem como "!" até sumir (spec 011).
+    // Sem login, as IAs de CLI também aparecem como "!" até sumir (spec 011).
     return cliInNotch(s) || (s !== null && isDisconnected(s));
   });
 }
@@ -171,28 +169,17 @@ interface ContentProps {
   criticalAt: number;
 }
 
-/// "+N" das IAs que não cabem (role="img": um nome num <span> genérico é
-/// ignorado pelo leitor de tela).
-function More({ more }: { more: number }) {
-  return (
-    <span className="notch__more" role="img" aria-label={`e mais ${more} IAs no card`}>
-      +{more}
-    </span>
-  );
-}
-
-/// Anéis da Pílula e da Gota, lado a lado (até 3; spec 010, FR-007).
+/// Anéis da Pílula e da Gota, lado a lado: todas as IAs do notch, sem "+N"
+/// (escolha do Rodrigo, spec 019, FR-010).
 function Rings({ snapshots, ids, warningAt, criticalAt }: ContentProps) {
-  const { shown, more } = shownProviders(snapshots, ids);
   const both = ids.length > 1;
   return (
     <>
-      {shown.map((id) => (
+      {ids.map((id) => (
         <span key={id} className="notch__provider" data-provider={id}>
           <ProviderPart snapshot={find(snapshots, id)!} warningAt={warningAt} criticalAt={criticalAt} both={both} />
         </span>
       ))}
-      {more > 0 && <More more={more} />}
     </>
   );
 }
@@ -219,11 +206,9 @@ export function PartsContent({
   parts,
   ...props
 }: ContentProps & { shape: PartsShape; parts: NonNullable<NotchProps["parts"]> }) {
-  const { shown, more } = shownProviders(props.snapshots, props.ids);
   const both = props.ids.length > 1;
   type Item = { key: string; id: ProviderId | null };
-  const items: Item[] = shown.map((id) => ({ key: id, id }));
-  if (more > 0) items.push({ key: "more", id: null });
+  const items: Item[] = props.ids.map((id) => ({ key: id, id }));
   if (items.length === 0) items.push({ key: "app", id: null });
   const xs = partXs(parts.width, items.length, parts.gap);
   const partWidth = (parts.width - (items.length - 1) * parts.gap) / items.length;
@@ -256,13 +241,6 @@ export function PartsContent({
         </>
       )}
       {items.map((item, i) => {
-        if (item.key === "more") {
-          return (
-            <span key="more" className="notch__part" style={place(xs[i])}>
-              <More more={more} />
-            </span>
-          );
-        }
         if (item.id === null) {
           return (
             <span key="app" className="notch__part" style={place(xs[i])}>

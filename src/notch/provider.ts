@@ -4,9 +4,9 @@
 // Nunca tem token, e-mail ou identificador de conta.
 export type ProviderStatus = "ok" | "stale" | "needsAuth" | "backoff" | "error" | "none";
 
-// O Copilot é lido desde a spec 018; as formas aceitam até 4 IAs
-// (spec 010, FR-007). O Grok é lido desde a spec 012.
-export type ProviderId = "claude" | "codex" | "copilot" | "grok";
+// O Grok é lido desde a spec 012, o Copilot desde a 018 e o Gemini desde a
+// 019. As formas mostram todas, sem "+N" (spec 019, FR-010).
+export type ProviderId = "claude" | "codex" | "copilot" | "grok" | "gemini";
 
 export interface UsageWindow {
   id: string;
@@ -39,12 +39,12 @@ export interface ProviderSnapshot {
 export const PROVIDER_CHANGED = "provider://changed";
 
 /** Ordem dos anéis, do card e das Configurações (spec 005, FR-014; spec 012). */
-export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot"];
+export const PROVIDER_ORDER: ProviderId[] = ["claude", "codex", "grok", "copilot", "gemini"];
 
-/** IAs lidas por um CLI oficial (Codex, spec 005; Grok, spec 012; Copilot, spec 018): só
- * aparecem no notch quando têm algo a mostrar. */
+/** IAs lidas por um CLI oficial (Codex, spec 005; Grok, spec 012; Copilot,
+ * spec 018; Gemini, spec 019): só aparecem no notch quando têm algo a mostrar. */
 export function isCliProvider(id: ProviderId): boolean {
-  return id === "codex" || id === "grok" || id === "copilot";
+  return id !== "claude";
 }
 
 export const PROVIDER_NAMES: Record<ProviderId, string> = {
@@ -52,6 +52,7 @@ export const PROVIDER_NAMES: Record<ProviderId, string> = {
   codex: "Codex",
   copilot: "Copilot",
   grok: "Grok",
+  gemini: "Gemini",
 };
 
 /** Ainda não houve a primeira tentativa de leitura. */

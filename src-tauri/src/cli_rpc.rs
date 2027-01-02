@@ -54,21 +54,9 @@ where
     F: FnOnce(ChildStdin, BufReader<ChildStdout>) -> Fut,
     Fut: Future<Output = T>,
 {
-    let mut command = Command::new(&launch.program);
-    command
-        .args(&launch.args)
-        .envs(launch.env.iter().map(|(k, v)| (k, v)))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        // Pode ter dados da conta, e um pipe que ninguém lê trava o processo.
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        // CREATE_NO_WINDOW: nenhuma janela de console pisca.
-        command.creation_flags(0x0800_0000);
-    }
-    let Ok(mut child) = command.spawn() else {
+    // A saída de erro pode ter dados da conta, e um pipe que ninguém lê
+    // trava o processo.
+    let Ok(mut child) = command(launch, Stdio::null()).spawn() else {
         return fail(FailReason::Spawn);
     };
     #[cfg(windows)]
@@ -82,6 +70,77 @@ where
     let outcome = match tokio::time::timeout(timeout, talk(stdin, BufReader::new(stdout))).await {
         Ok(outcome) => outcome,
         Err(_) => fail(FailReason::Timeout),
+    };
+    finish(child).await;
+    outcome
+}
+
+/// Comando escondido, com os argumentos e o ambiente de `launch`.
+fn command(launch: &Launch, stderr: Stdio) -> Command {
+    let mut command = Command::new(&launch.program);
+    command
+        .args(&launch.args)
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(stderr)
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        // CREATE_NO_WINDOW: nenhuma janela de console pisca.
+        command.creation_flags(0x0800_0000);
+    }
+    command
+}
+
+/// O que um CLI de um comando só escreveu (spec 019). Fica só na memória:
+/// quem chama classifica e nunca manda o texto para o log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Finished {
+    pub stdout: String,
+    pub stderr: String,
+    pub success: bool,
+}
+
+/// Roda um comando que responde e sai sozinho (`agy usage --json`), sem
+/// entrada, escondido e preso ao Job Object como os outros. Cada saída é
+/// limitada a `MAX_LINE`; passou disso, `Unreadable`.
+pub async fn run_to_end(launch: &Launch, timeout: Duration) -> Result<Finished, FailReason> {
+    use tokio::io::AsyncReadExt;
+    let Ok(mut child) = command(launch, Stdio::piped()).spawn() else {
+        return Err(FailReason::Spawn);
+    };
+    #[cfg(windows)]
+    let _job = job::Job::new().filter(|j| j.assign(&child));
+    drop(child.stdin.take());
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        finish(child).await;
+        return Err(FailReason::Spawn);
+    };
+    async fn capped<R: tokio::io::AsyncRead + Unpin>(r: R) -> Result<String, FailReason> {
+        let mut buf = Vec::new();
+        // Um byte a mais que o limite mostra que passou dele.
+        r.take(MAX_LINE as u64 + 1)
+            .read_to_end(&mut buf)
+            .await
+            .map_err(|_| FailReason::Exited)?;
+        if buf.len() > MAX_LINE {
+            return Err(FailReason::Unreadable);
+        }
+        Ok(String::from_utf8_lossy(&buf).into_owned())
+    }
+    let talk = async {
+        let (out, err) = tokio::join!(capped(stdout), capped(stderr));
+        let status = child.wait().await.map_err(|_| FailReason::Exited)?;
+        Ok::<_, FailReason>(Finished {
+            stdout: out?,
+            stderr: err?,
+            success: status.success(),
+        })
+    };
+    let outcome = match tokio::time::timeout(timeout, talk).await {
+        Ok(outcome) => outcome,
+        Err(_) => Err(FailReason::Timeout),
     };
     finish(child).await;
     outcome

@@ -130,3 +130,18 @@ export const copilotSnapshot: ProviderSnapshot = {
   retryAt: null,
   nextAttemptAt: NOW + 4 * MIN,
 };
+
+/** Gemini Free pelo Antigravity (spec 019): só a semana, sem anel de fora.
+ * Valores sintéticos. */
+export const geminiSnapshot: ProviderSnapshot = {
+  provider: "gemini",
+  status: "ok",
+  noneReason: null,
+  ring: { label: "Semana", percent: 4, expired: false },
+  outerRing: null,
+  windows: [{ id: "seven_day", label: "Semana", percent: 4, resetsAt: NOW + 6 * 24 * 60 * MIN, expired: false }],
+  plan: null,
+  fetchedAt: NOW - MIN,
+  retryAt: null,
+  nextAttemptAt: NOW + 4 * MIN,
+};

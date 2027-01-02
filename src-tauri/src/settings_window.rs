@@ -901,7 +901,8 @@ mod tests {
                 p("grok", true),
                 p("claude", false),
                 p("codex", true),
-                p("copilot", true)
+                p("copilot", true),
+                p("gemini", true)
             ])
         );
         assert_eq!(
@@ -909,7 +910,8 @@ mod tests {
                 p("claude", false),
                 p("codex", false),
                 p("grok", false),
-                p("copilot", false)
+                p("copilot", false),
+                p("gemini", false)
             ]),
             None
         );
@@ -920,7 +922,8 @@ mod tests {
                 {"id": "claude", "shown": true},
                 {"id": "codex", "shown": true},
                 {"id": "grok", "shown": true},
-                {"id": "copilot", "shown": true}
+                {"id": "copilot", "shown": true},
+                {"id": "gemini", "shown": true}
             ])
         );
     }

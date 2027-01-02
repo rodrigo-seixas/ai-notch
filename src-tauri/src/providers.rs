@@ -17,15 +17,16 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use crate::claude::client::now_ms;
 use crate::provider::{self, Outcome, ProviderMachine, ProviderSnapshot, ProviderStatus};
 use crate::settings_window::SETTINGS_LABEL;
-use crate::{claude, codex, copilot, grok};
+use crate::{claude, codex, copilot, gemini, grok};
 
 pub const CHANGED_EVENT: &str = "provider://changed";
 /// Ordem dos anéis, do card e das Configurações (FR-014, FR-016).
-pub const ORDER: [&str; 4] = [
+pub const ORDER: [&str; 5] = [
     claude::PROVIDER_ID,
     codex::PROVIDER_ID,
     grok::PROVIDER_ID,
     copilot::PROVIDER_ID,
+    gemini::PROVIDER_ID,
 ];
 /// O laço acorda a cada 30 s para perceber a volta da suspensão.
 const TICK: Duration = Duration::from_secs(30);
@@ -192,6 +193,7 @@ async fn attempt(id: &'static str, version: &str) -> (Outcome, String) {
         codex::PROVIDER_ID => codex::attempt(version).await,
         grok::PROVIDER_ID => grok::attempt().await,
         copilot::PROVIDER_ID => copilot::attempt().await,
+        gemini::PROVIDER_ID => gemini::attempt().await,
         _ => claude::attempt(version).await,
     }
 }
@@ -360,7 +362,7 @@ mod tests {
         let providers = Providers::in_dir(None);
         let snaps = providers.snapshots(clock());
         let ids: Vec<&str> = snaps.iter().map(|s| s.provider).collect();
-        assert_eq!(ids, ["claude", "codex", "grok", "copilot"]);
+        assert_eq!(ids, ["claude", "codex", "grok", "copilot", "gemini"]);
         // Antes da primeira tentativa: `none` sem motivo, nunca erro.
         assert!(
             snaps
@@ -389,15 +391,15 @@ mod tests {
         run_round(&providers, clock, attempt, || ()).await;
         assert_eq!(
             *calls.lock().unwrap(),
-            ["claude", "codex", "grok", "copilot"]
+            ["claude", "codex", "grok", "copilot", "gemini"]
         );
         // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
         CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 4);
+        assert_eq!(calls.lock().unwrap().len(), 5);
         CLOCK.fetch_add(1, Ordering::SeqCst);
         run_round(&providers, clock, attempt, || ()).await;
-        assert_eq!(calls.lock().unwrap().len(), 8);
+        assert_eq!(calls.lock().unwrap().len(), 10);
         assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
     }
 
@@ -443,7 +445,9 @@ mod tests {
                 "tenta grok",
                 "avisa claude+codex+grok",
                 "tenta copilot",
-                "avisa claude+codex+grok+copilot"
+                "avisa claude+codex+grok+copilot",
+                "tenta gemini",
+                "avisa claude+codex+grok+copilot+gemini"
             ]
         );
     }
@@ -660,6 +664,105 @@ mod tests {
                 "Bad credentials",
                 "Not authenticated",
                 "rate limit",
+            ] {
+                assert!(!text.contains(sentinel), "vazou {sentinel}: {text}");
+            }
+        }
+        for d in [dir, dir2, dir3] {
+            std::fs::remove_dir_all(d).unwrap();
+        }
+    }
+
+    /// Spec 019, SC-002 e FR-006: as respostas sintéticas do Gemini passam
+    /// pela máquina até o estado do notch, e nada da conta nem mensagem do
+    /// CLI vai para o arquivo de estado, o log ou o retrato.
+    #[tokio::test]
+    async fn gemini_fixtures_reach_every_state_without_leaking_account_data() {
+        use crate::gemini::run::tests::{fake, fixture};
+        use crate::provider::{DEFAULT_HIDE_AFTER_MS, STALE_AFTER_MS};
+        let long = Duration::from_secs(20);
+        let dir = temp("gemini");
+        let mut payloads = Vec::new();
+        let mut rt = ProviderRuntime::new("gemini", Some(dir.clone()));
+        let t = now_ms();
+        let (o, d) = gemini::attempt_with(&fixture("usage-conta-sentinela.json"), long).await;
+        rt.record(t, o, &d);
+        let s = rt.snapshot(t);
+        assert_eq!(s.status, ProviderStatus::Ok);
+        assert_eq!(s.ring.as_ref().unwrap().percent, 25.0);
+        assert_eq!(s.ring.as_ref().unwrap().label, "Semana");
+        assert!(s.outer_ring.is_none(), "Free: sem anel de fora");
+        payloads.push(serde_json::to_string(&s).unwrap());
+        // Planos pagos: 5 horas no anel e a semana fora, como o Claude.
+        let (o, d) = gemini::attempt_with(&fixture("usage-pro.json"), long).await;
+        let at = t + MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.ring.as_ref().unwrap().label, "5 h");
+        assert_eq!(s.outer_ring.as_ref().unwrap().label, "Semana");
+        // Uma falha depois de 15 min: o dado antigo fica, esmaecido.
+        let later = at + STALE_AFTER_MS + 1;
+        let (o, d) = gemini::attempt_with(&fixture("erro-generico.txt"), long).await;
+        rt.record(later, o, &d);
+        assert_eq!(rt.snapshot(later).status, ProviderStatus::Stale);
+        let (o, d) = gemini::attempt_with(&fixture("erro-limite.txt"), long).await;
+        let at = later + MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        assert_eq!(rt.snapshot(at).status, ProviderStatus::Backoff);
+        let (o, d) = gemini::attempt_with(&fixture("erro-login-vencido.txt"), long).await;
+        let at = later + 100 * MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        let s = rt.snapshot(at);
+        assert_eq!(s.status, ProviderStatus::NeedsAuth);
+        payloads.push(serde_json::to_string(&s).unwrap());
+        let (o, d) = gemini::attempt_with(&fake("silent"), Duration::from_secs(2)).await;
+        let at = at + 100 * MIN_INTERVAL_MS;
+        rt.record(at, o, &d);
+        payloads.push(serde_json::to_string(&rt.snapshot(at)).unwrap());
+
+        // Nunca entrou: "!" que some depois do tempo do tema (spec 011).
+        let dir2 = temp("gemini-sem-login");
+        let mut off = ProviderRuntime::new("gemini", Some(dir2.clone()));
+        let (o, d) = gemini::attempt_with(&fixture("erro-nao-logado.txt"), long).await;
+        off.record(t, o, &d);
+        let s = off.snapshot(t);
+        assert_eq!(
+            (s.status, s.none_reason, s.hidden),
+            (ProviderStatus::None, Some(NoneReason::NotConnected), false)
+        );
+        assert!(off.snapshot(t + DEFAULT_HIDE_AFTER_MS + 1).hidden);
+        payloads.push(serde_json::to_string(&s).unwrap());
+        // Só modelos de terceiros: sem medição, nunca 0%.
+        let dir3 = temp("gemini-terceiros");
+        let mut third = ProviderRuntime::new("gemini", Some(dir3.clone()));
+        let (o, d) = gemini::attempt_with(&fixture("usage-so-terceiros.json"), long).await;
+        third.record(t, o, &d);
+        let s = third.snapshot(t);
+        assert_eq!(
+            (s.status, s.none_reason, s.ring.is_none()),
+            (
+                ProviderStatus::None,
+                Some(NoneReason::NothingMeasured),
+                true
+            )
+        );
+
+        let log = std::fs::read_to_string(dir.join("gemini-tentativas.log")).unwrap();
+        assert!(log.contains("motivo=tempo"), "{log}");
+        let mut texts = payloads;
+        for d in [&dir, &dir2] {
+            texts.push(std::fs::read_to_string(d.join("gemini.json")).unwrap());
+            texts.push(std::fs::read_to_string(d.join("gemini-tentativas.log")).unwrap());
+        }
+        for text in &texts {
+            for sentinel in [
+                "sentinela",
+                "SENTINELA",
+                "example.invalid",
+                "Please sign in",
+                "Unauthorized",
+                "RESOURCE_EXHAUSTED",
+                "network unreachable",
             ] {
                 assert!(!text.contains(sentinel), "vazou {sentinel}: {text}");
             }

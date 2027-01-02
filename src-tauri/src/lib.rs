@@ -7,6 +7,7 @@ mod claude;
 mod cli_rpc;
 mod codex;
 mod copilot;
+mod gemini;
 mod grok;
 mod notch_window;
 mod placement;

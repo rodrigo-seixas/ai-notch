@@ -20,7 +20,7 @@ const copilot = (patch: Partial<ProviderSnapshot>): ProviderSnapshot => ({ ...co
 
 describe("anel do Copilot (história 1)", () => {
   it("entra no notch por padrão, depois das outras IAs, com o ícone oficial", () => {
-    expect(DEFAULT_NOTCH_ORDER).toEqual(["claude", "codex", "grok", "copilot"]);
+    expect(DEFAULT_NOTCH_ORDER).toEqual(["claude", "codex", "grok", "copilot", "gemini"]);
     const merged = mergeSnapshot([copilotSnapshot], okSnapshot);
     expect(merged.map((s) => s.provider)).toEqual(["claude", "copilot"]);
     expect(notchProviders(merged)).toEqual(["claude", "copilot"]);

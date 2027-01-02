@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it } from "vitest";
-import { DropContent, Notch, PartsContent, dropContent, notchProviders } from "./Notch";
-import { partsGeometry } from "./parts";
+import { DropContent, Notch, PartsContent, notchProviders } from "./Notch";
+import { MAX_SHOWN, partsGeometry } from "./parts";
 import { codexSnapshot, defaultState, grokSnapshot, okSnapshot } from "./fixtures";
 import type { ProviderId, ProviderSnapshot } from "./provider";
 
@@ -65,7 +65,7 @@ describe("IAs no notch", () => {
     const ids = notchProviders(full, chosen);
     expect(ids).toHaveLength(shown);
     if (expected) expect(ids).toEqual(expected);
-    expect(Math.min(4, Math.max(1, ids.length))).toBe(rows);
+    expect(Math.min(MAX_SHOWN, Math.max(1, ids.length))).toBe(rows);
   });
 });
 
@@ -94,26 +94,6 @@ describe("conteúdo da Gota", () => {
       retryAt: null,
       nextAttemptAt: null,
     }) as unknown as ProviderSnapshot;
-
-  it("até 2 IAs: mostra todas", () => {
-    const s = [snap("claude", 40), snap("codex", 80)];
-    expect(dropContent(s, ["claude", "codex"])).toEqual({ shown: ["claude", "codex"], more: 0 });
-    expect(dropContent(s, ["codex"])).toEqual({ shown: ["codex"], more: 0 });
-    expect(dropContent([], [])).toEqual({ shown: [], more: 0 });
-  });
-
-  it("até 4: mostra todas; 5 ou mais: as 3 de maior uso entre as que têm anel, na ordem do notch, e +N", () => {
-    const s = [snap("claude", 40), snap("codex", null), snap("copilot", 85), snap("grok", 60)];
-    const three = ["claude", "codex", "copilot"] as ProviderId[];
-    expect(dropContent(s, three)).toEqual({ shown: three, more: 0 });
-    const ids = ["claude", "codex", "copilot", "grok"] as ProviderId[];
-    // v0.17.0: com as 4 IAs do app, todas aparecem, sem "+N".
-    expect(dropContent(s, ids)).toEqual({ shown: ids, more: 0 });
-    // Uma quinta IA (futura): as 3 de maior uso e "+N" (cabem 4 partes).
-    const five = [...s, snap("gemini", 95)];
-    const fiveIds = [...ids, "gemini"] as ProviderId[];
-    expect(dropContent(five, fiveIds)).toEqual({ shown: ["copilot", "grok", "gemini"], more: 2 });
-  });
 
   it("desenha o fundo, os anéis e, sem IA, o nome do app", async () => {
     const el = document.createElement("div");
@@ -169,11 +149,6 @@ describe("Gota com 3 e 4 IAs", () => {
     expect(el.querySelectorAll(".ring")).toHaveLength(4);
     expect(el.querySelector(".notch__more")).toBeNull();
     r.unmount();
-  });
-
-  it("o +N usa a cor do texto do tema, que já tem o contraste conferido", () => {
-    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
-    expect(css).toMatch(/\.notch__more \{[^}]*color: var\(--notch-fg\);/);
   });
 
   it("o desenho da Gota fica atrás do conteúdo (as partes das IAs não geram caixa)", () => {
