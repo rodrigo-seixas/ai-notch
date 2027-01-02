@@ -487,7 +487,8 @@ label.setting-row {
 }
 
 .provider-row__state--checking,
-.provider-row__state--noData {
+.provider-row__state--noData,
+.provider-row__state--off {
   color: #737373;
 }
 
@@ -501,7 +502,8 @@ label.setting-row {
 }
 
 .provider-row__state--checking,
-.provider-row__state--noData {
+.provider-row__state--noData,
+.provider-row__state--off {
   color: #a3a3a3;
 }
 

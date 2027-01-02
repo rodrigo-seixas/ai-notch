@@ -15,7 +15,7 @@ use tauri::{
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::placement::{self, CardRect, Layout, MonitorInfo, Pill, WindowSize};
+use crate::placement::{self, CardRect, Layout, LayoutSpec, MonitorInfo, Pill, WindowSize};
 use crate::preferences::MonitorRect;
 use crate::preferences::{self, Edge, Mode, Preferences};
 use crate::theme::{self, Effect, LoadedTheme, Shape, Theme, ThemeWarning};
@@ -49,6 +49,11 @@ pub struct NotchRuntime {
     pub revealed: bool,
     /// IAs que o notch mostra, de 1 a 4 (spec 006, research.md R4).
     pub rows: u8,
+    /// Área útil do monitor do notch, em px lógicos (spec 021): a forma nunca
+    /// passa dela. `None` até a janela saber em que monitor está.
+    pub work: Option<(f64, f64)>,
+    /// Escondido por causa de um app em tela cheia (spec 022). Não é salvo.
+    pub fullscreen: bool,
 }
 
 /// Janela ampliada para o card, com o canto de antes para voltar exatamente.
@@ -77,18 +82,35 @@ impl NotchRuntime {
         list
     }
 
-    pub fn scale(&self) -> f64 {
+    /// Escala escolhida pelo usuário (ou a do arraste em andamento).
+    pub fn chosen_scale(&self) -> f64 {
         self.live_scale
             .unwrap_or_else(|| self.prefs.clamped_scale())
     }
 
-    pub fn layout(&self) -> Layout {
-        self.layout_at(self.scale(), self.visibility().edge)
+    /// Escala desenhada: a escolhida, reduzida se não couber na tela (spec 021).
+    pub fn scale(&self) -> f64 {
+        placement::fit_scale(
+            &self.loaded.theme,
+            self.chosen_scale(),
+            self.visibility().edge,
+            self.form(),
+            self.work,
+        )
     }
 
-    /// Layout numa escala e borda dadas (a base tem a reserva para o card).
-    pub fn layout_at(&self, scale: f64, edge: Edge) -> Layout {
-        placement::layout_for(&self.loaded.theme, scale, edge, self.form())
+    /// Tudo o que o layout precisa, menos a borda.
+    pub fn layout_spec(&self) -> LayoutSpec {
+        LayoutSpec {
+            theme: self.loaded.theme.clone(),
+            scale: self.chosen_scale(),
+            form: self.form(),
+            work: self.work,
+        }
+    }
+
+    pub fn layout(&self) -> Layout {
+        self.layout_spec().at(self.visibility().edge)
     }
 
     /// Forma escolhida (a do usuário vale sobre a do tema) e as linhas.
@@ -97,6 +119,11 @@ impl NotchRuntime {
             chosen: self.prefs.shape.unwrap_or(self.loaded.theme.shape),
             rows: self.rows,
         }
+    }
+
+    /// O notch deve estar na tela: ligado e sem app em tela cheia (spec 022).
+    pub fn on_screen(&self) -> bool {
+        self.prefs.visible && !self.fullscreen
     }
 
     pub fn hover_mode(&self) -> bool {
@@ -164,7 +191,8 @@ impl NotchRuntime {
     /// agora, sempre no topo, visível e sem o card, com a forma escolhida.
     pub fn preview_state(&self) -> NotchState {
         let mut state = self.state();
-        let layout = self.layout_at(self.scale(), Edge::Top);
+        // A prévia usa a mesma escala do notch: a reduzida, se for o caso.
+        let layout = placement::layout_for(&self.loaded.theme, state.scale, Edge::Top, self.form());
         state.window_size = layout.window_size;
         state.pill = layout.pill;
         state.margin = layout.margin;
@@ -272,6 +300,8 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         card: None,
         revealed: false,
         rows: 1,
+        work: None,
+        fullscreen: false,
     }
 }
 
@@ -356,6 +386,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             prefs.visibility.edge = edge;
             rt.update_prefs(prefs);
         }
+        rt.work = work_of(saved.as_ref(), &list, primary);
         rt.layout()
     };
     if layout != layout_before {
@@ -390,6 +421,97 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Há um app em tela cheia sobre o notch? Pergunta ao Windows na hora: o laço
+/// passa uma vez por segundo, e não passa com o notch desligado (spec 022).
+fn is_covered<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return false;
+    };
+    let (known, enabled) = {
+        let rt = runtime.lock().unwrap();
+        (rt.fullscreen, rt.prefs.hide_in_fullscreen_enabled())
+    };
+    known || (enabled && crate::fullscreen::is_covering_now(app))
+}
+
+/// Volta o notch ao lugar e ao tamanho salvos: um jogo pode ter trocado a
+/// resolução, e o Windows move as janelas junto (spec 022, FR-008).
+fn restore_place<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let (list, primary) = monitors(&window);
+    let (layout, saved, edge) = {
+        let mut rt = runtime.lock().unwrap();
+        let saved = rt.prefs.position.clone();
+        rt.work = work_of(saved.as_ref(), &list, primary).or(rt.work);
+        (rt.layout(), saved, rt.visibility().edge)
+    };
+    // Sem posição salva, ou com o monitor dela desligado, fica onde está.
+    if !saved
+        .as_ref()
+        .is_some_and(|p| placement::find_saved_monitor(p, &list).is_some())
+    {
+        return;
+    }
+    let Some(origin) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) else {
+        return;
+    };
+    let (x, y) = placement::place_at_edge(origin, &layout, &list, edge);
+    let _ = window.set_size(LogicalSize::new(
+        layout.window_size.width,
+        layout.window_size.height,
+    ));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Área útil do monitor salvo ou, sem ele, do principal.
+fn work_of(
+    saved: Option<&preferences::Position>,
+    list: &[MonitorInfo],
+    primary: usize,
+) -> Option<(f64, f64)> {
+    let index = saved
+        .and_then(|p| placement::find_saved_monitor(p, list))
+        .unwrap_or(primary);
+    list.get(index).map(placement::logical_work)
+}
+
+/// Um app entrou ou saiu da tela cheia no monitor do notch (spec 022). A
+/// preferência "Mostrar o notch na tela" não muda.
+pub fn set_fullscreen<R: Runtime>(app: &AppHandle<R>, fullscreen: bool) {
+    let change = {
+        let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+            return;
+        };
+        let mut rt = runtime.lock().unwrap();
+        let before = rt.on_screen();
+        rt.fullscreen = fullscreen;
+        (rt.on_screen() != before).then(|| rt.on_screen())
+    };
+    if let Some(visible) = change {
+        if visible {
+            restore_place(app);
+        }
+        apply_visibility(app, visible);
+    }
+    if !fullscreen {
+        // Linhas que mudaram com o app em tela cheia (RowsAction::Defer).
+        sync_rows(app);
+    }
+}
+
+/// Põe o notch na tela ou o tira dela, conforme o estado atual.
+fn sync_visibility<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
+        let visible = runtime.lock().unwrap().on_screen();
+        apply_visibility(app, visible);
+    }
+}
+
 fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
     let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
         return;
@@ -420,6 +542,8 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
             let state = runtime.lock().unwrap().state();
             let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
         }
+        // E as leituras das IAs, pelo mesmo motivo.
+        crate::providers::resend(app);
     } else {
         close_card(app);
         let _ = window.hide();
@@ -429,7 +553,7 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 
 /// Caixa "Mostrar o notch na tela" das Configurações: alterna e salva (FR-004).
 pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
-    let visible = {
+    {
         let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
             return;
         };
@@ -439,9 +563,8 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
             ..runtime.prefs.clone()
         };
         runtime.update_prefs(prefs);
-        runtime.prefs.visible
-    };
-    apply_visibility(app, visible);
+    }
+    sync_visibility(app);
     tray::refresh(app);
 }
 
@@ -482,7 +605,8 @@ pub fn on_shortcut<R: Runtime>(app: &AppHandle<R>) {
     else {
         return;
     };
-    match shortcut::shortcut_action(&prefs, shortcut::mouse_button_down()) {
+    let action = shortcut::shortcut_action(&prefs, shortcut::mouse_button_down(), is_covered(app));
+    match action {
         shortcut::Action::Ignore => {}
         shortcut::Action::ToggleVisible => {
             toggle_visibility(app);
@@ -506,7 +630,7 @@ pub fn on_second_instance<R: Runtime>(app: &AppHandle<R>) {
         let prefs = preferences::on_second_instance(runtime.prefs.clone());
         runtime.update_prefs(prefs);
     }
-    apply_visibility(app, true);
+    sync_visibility(app);
     tray::refresh(app);
 }
 
@@ -571,37 +695,45 @@ fn schedule_settle<R: Runtime>(app: &AppHandle<R>) {
 /// Fim do arraste (ou mudança de escala do monitor): ajusta a pílula para
 /// dentro do monitor mais próximo e salva a posição (FR-007, FR-008, FR-017).
 fn settle<R: Runtime>(app: &AppHandle<R>) {
+    // O jogo trocou a resolução e o Windows moveu a janela: essa não é a
+    // posição que o usuário escolheu (spec 022, FR-008).
+    if is_covered(app) {
+        return;
+    }
     let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
         return;
     };
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let (layout, scale, hover, edge, snap, theme, form) = {
-        let runtime = runtime.lock().unwrap();
+    let Ok(origin) = window.outer_position() else {
+        return;
+    };
+    let (list, _) = monitors(&window);
+    let (layout, hover, edge, snap, spec) = {
+        let mut runtime = runtime.lock().unwrap();
         // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
         // card aberto, a janela ampliada não é a posição do notch.
         if runtime.live_scale.is_some() || runtime.card.is_some() {
             return;
         }
+        let layout = runtime.layout();
+        // Solto em outro monitor: o tamanho que cabe é o do novo (spec 021).
+        runtime.work = placement::monitor_of_window((origin.x, origin.y), &layout, &list)
+            .map(|i| placement::logical_work(&list[i]))
+            .or(runtime.work);
         (
-            runtime.layout(),
-            runtime.scale(),
+            layout,
             runtime.hover_mode(),
             runtime.visibility().edge,
             runtime.loaded.theme.visibility.snap_distance,
-            runtime.loaded.theme.clone(),
-            runtime.form(),
+            runtime.layout_spec(),
         )
     };
-    let Ok(origin) = window.outer_position() else {
-        return;
-    };
-    let (list, _) = monitors(&window);
     let Some(settled) = placement::settle_with_edge(
         (origin.x, origin.y),
         &layout,
-        |e| placement::layout_for(&theme, scale, e, form),
+        |e| spec.at(e),
         &list,
         snap,
         hover,
@@ -615,9 +747,9 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
         prefs.visibility.edge = settled.edge;
         runtime.update_prefs(prefs);
     }
-    let edge_changed = placement::layout_for(&theme, scale, settled.edge, form) != layout;
+    let next = spec.at(settled.edge);
+    let edge_changed = next != layout;
     if edge_changed {
-        let next = placement::layout_for(&theme, scale, settled.edge, form);
         let _ = window.set_size(LogicalSize::new(
             next.window_size.width,
             next.window_size.height,
@@ -630,6 +762,10 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     if edge_changed || settled.edge != edge {
         let state = runtime.lock().unwrap().state();
         let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
+    }
+    if edge_changed {
+        // O tamanho que coube na tela pode ser outro (spec 021, FR-003).
+        settings_window::notify_changed(app);
     }
     // Linhas que mudaram durante o arraste (RowsAction::Defer).
     sync_rows(app);
@@ -667,12 +803,13 @@ pub fn rows_action(rt: &NotchRuntime, rows: u8, button_down: bool) -> RowsAction
     if rt.rows == rows {
         return RowsAction::Same;
     }
-    if rt.live_scale.is_some() || rt.card.is_some() || button_down {
+    // Em tela cheia, a tela pode estar na resolução do jogo (spec 022, FR-008).
+    if rt.live_scale.is_some() || rt.card.is_some() || rt.fullscreen || button_down {
         return RowsAction::Defer;
     }
-    let next = placement::Form { rows, ..rt.form() };
-    let edge = rt.visibility().edge;
-    if placement::layout_for(&rt.loaded.theme, rt.scale(), edge, next) == rt.layout() {
+    let mut next = rt.layout_spec();
+    next.form.rows = rows;
+    if next.at(rt.visibility().edge) == rt.layout() {
         RowsAction::Store
     } else {
         RowsAction::Refit
@@ -758,46 +895,43 @@ fn relayout<R: Runtime>(
         change(&mut runtime.lock().unwrap());
         return scale;
     };
+    let origin = window
+        .outer_position()
+        .map(|p| (p.x, p.y))
+        .unwrap_or_default();
+    let (list, _) = monitors(&window);
     let (old_layout, state) = {
         let mut runtime = runtime.lock().unwrap();
         let old = runtime.layout();
+        runtime.work = placement::monitor_of_window(origin, &old, &list)
+            .map(|i| placement::logical_work(&list[i]))
+            .or(runtime.work);
         change(&mut runtime);
         runtime.live_scale = Some(scale);
         (old, runtime.state())
     };
-    let (edge, hover, snap, form) = {
+    let (edge, hover, snap, spec) = {
         let rt = runtime.lock().unwrap();
         (
             rt.visibility().edge,
             rt.hover_mode(),
             rt.loaded.theme.visibility.snap_distance,
-            rt.form(),
+            rt.layout_spec(),
         )
     };
-    let mut new_layout = placement::layout_for(&state.theme, scale, edge, form);
+    let mut new_layout = spec.at(edge);
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
-    let origin = window
-        .outer_position()
-        .map(|p| (p.x, p.y))
-        .unwrap_or_default();
     // O centro da pílula fica no lugar (research.md R2).
     let mut target = placement::keep_pill_center(origin, &old_layout, &new_layout, monitor_scale);
     let mut position = None;
     let mut new_edge = edge;
     if commit {
-        let (list, _) = monitors(&window);
         let rounded = (target.0.round() as i32, target.1.round() as i32);
-        let theme = state.theme.clone();
-        if let Some(settled) = placement::settle_with_edge(
-            rounded,
-            &new_layout,
-            |e| placement::layout_for(&theme, scale, e, form),
-            &list,
-            snap,
-            hover,
-        ) {
+        if let Some(settled) =
+            placement::settle_with_edge(rounded, &new_layout, |e| spec.at(e), &list, snap, hover)
+        {
             target = (settled.origin.0 as f64, settled.origin.1 as f64);
-            new_layout = placement::layout_for(&theme, scale, settled.edge, form);
+            new_layout = spec.at(settled.edge);
             new_edge = settled.edge;
             position = Some(settled.position);
         }
@@ -1154,6 +1288,8 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
+            fullscreen: false,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -1182,6 +1318,8 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
+            fullscreen: false,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
@@ -1258,6 +1396,9 @@ mod tests {
         rt.live_scale = Some(1.2);
         assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
         rt.live_scale = None;
+        rt.fullscreen = true;
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
+        rt.fullscreen = false;
         let work = MonitorRect {
             x: 0,
             y: 0,
@@ -1294,6 +1435,8 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
+            fullscreen: false,
         }
     }
 
@@ -1319,7 +1462,10 @@ mod tests {
         assert!(p.revealed);
         assert_eq!(p.shape, Shape::Liquid);
         assert_eq!(p.card, None);
-        assert_eq!(p.pill, rt.layout_at(rt.scale(), Edge::Top).pill);
+        assert_eq!(
+            p.pill,
+            placement::layout_for(&rt.loaded.theme, rt.scale(), Edge::Top, rt.form()).pill
+        );
     }
 
     #[test]
@@ -1404,5 +1550,18 @@ mod tests {
         assert_eq!(json["visibility"]["mode"], "hover");
         assert_eq!(json["visibility"]["restOpacity"], 1.0);
         assert_eq!(json["revealed"], true);
+    }
+
+    #[test]
+    fn fullscreen_hides_without_touching_the_saved_choice() {
+        // Spec 022, FR-001 e FR-004.
+        let mut rt = runtime_with(Preferences::default(), 1.0);
+        assert!(rt.on_screen());
+        rt.fullscreen = true;
+        assert!(!rt.on_screen() && rt.prefs.visible);
+        // Escondido pelo usuário: sair da tela cheia não o traz de volta.
+        rt.prefs.visible = false;
+        rt.fullscreen = false;
+        assert!(!rt.on_screen());
     }
 }

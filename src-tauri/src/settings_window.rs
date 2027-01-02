@@ -44,9 +44,13 @@ pub struct SettingsView {
     pub can_grow: bool,
     pub can_shrink: bool,
     pub is_default_size: bool,
+    /// Tamanho mostrado quando o escolhido não cabe na tela, em % (spec 021).
+    pub fitted_percent: Option<u32>,
     pub autostart: bool,
     /// Busca automática de atualizações (spec 007, contracts/preferencia-atualizacao.md).
     pub auto_update: bool,
+    /// Esconder com um app em tela cheia (spec 022).
+    pub hide_in_fullscreen: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
     /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
@@ -214,8 +218,10 @@ pub fn build_view(
         can_grow: placement::scale_percent(scale) < placement::MAX_PERCENT,
         can_shrink: placement::scale_percent(scale) > placement::MIN_PERCENT,
         is_default_size: (scale - crate::preferences::DEFAULT_SCALE).abs() < 1e-9,
+        fitted_percent: None,
         autostart,
         auto_update: true,
+        hide_in_fullscreen: true,
         warnings: warning_texts(warnings),
         update: update.map(|u| UpdateView {
             label: u.label,
@@ -252,10 +258,12 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
         view.appearance.shortcut = rt.prefs.shortcut.clone();
         view.auto_update = rt.prefs.auto_update_enabled();
+        view.hide_in_fullscreen = rt.prefs.hide_in_fullscreen_enabled();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = shape_hint(chosen, v.edge);
+        view.fitted_percent = fitted_percent(rt.chosen_scale(), rt.scale());
         view.preview = Some(rt.preview_state());
         view.notch_providers = notch_provider_list(rt.prefs.notch_providers.as_deref());
     }
@@ -263,6 +271,12 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
     }
     view
+}
+
+/// Percentual que está na tela quando ele é menor que o escolhido (spec 021).
+fn fitted_percent(chosen: f64, drawn: f64) -> Option<u32> {
+    let percent = placement::scale_percent(drawn);
+    (percent < placement::scale_percent(chosen)).then_some(percent)
 }
 
 /// Aviso de forma desenhada de outro jeito: a Gota solta e, nas laterais,
@@ -430,6 +444,19 @@ pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsVi
     current_view(&app)
 }
 
+/// Esconder com um app em tela cheia (spec 022): a próxima volta de
+/// `fullscreen` aplica a escolha.
+#[tauri::command]
+pub fn set_hide_in_fullscreen<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsView {
+    if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
+        let mut rt = runtime.lock().unwrap();
+        let mut prefs = rt.prefs.clone();
+        prefs.hide_in_fullscreen = Some(enabled);
+        rt.update_prefs(prefs);
+    }
+    current_view(&app)
+}
+
 /// Modo "Sempre visível" ou "Escondido, aparece ao passar o mouse" (FR-001).
 #[tauri::command]
 pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> SettingsView {
@@ -506,6 +533,10 @@ pub fn set_notch_providers<R: Runtime>(
             rt.update_prefs(prefs);
             rt.rows = rows;
         });
+        // Uma IA religada é lida já, sem esperar a volta do laço (spec 023).
+        if let Some(p) = app.try_state::<providers::Providers>() {
+            p.wake();
+        }
     }
     current_view(&app)
 }
@@ -947,5 +978,14 @@ mod tests {
         }
         assert!(!shape_hint(Shape::Card, Edge::Left));
         assert!(!shape_hint(Shape::Pill, Edge::Right));
+    }
+
+    #[test]
+    fn the_screen_says_when_the_notch_was_reduced_to_fit() {
+        // Spec 021, FR-003.
+        assert_eq!(fitted_percent(1.15, 1.15), None);
+        assert_eq!(fitted_percent(2.01, 1.495), Some(130));
+        // Diferença que não muda o número mostrado não vira aviso.
+        assert_eq!(fitted_percent(1.15, 1.149), None);
     }
 }

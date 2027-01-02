@@ -19,9 +19,13 @@ export interface SettingsView {
   canGrow: boolean;
   canShrink: boolean;
   isDefaultSize: boolean;
+  /** Tamanho na tela quando o escolhido não cabe nela, em % (spec 021). */
+  fittedPercent?: number | null;
   autostart: boolean;
   /** Busca automática de atualizações (spec 007). */
   autoUpdate: boolean;
+  /** Esconder com um app em tela cheia (spec 022). */
+  hideInFullscreen: boolean;
   warnings: string[];
   update: UpdateView | null;
   /** Claude, Codex e Grok, nessa ordem (spec 005, FR-016; spec 012). */

@@ -287,8 +287,10 @@ pub enum Action {
     Reveal,
 }
 
-pub fn shortcut_action(prefs: &Preferences, dragging: bool) -> Action {
-    if dragging {
+/// `covered`: um app está em tela cheia no monitor do notch. O atalho mudaria
+/// uma preferência sem o usuário ver o resultado (spec 022, FR-005).
+pub fn shortcut_action(prefs: &Preferences, dragging: bool, covered: bool) -> Action {
+    if dragging || covered {
         Action::Ignore
     } else if !prefs.visible {
         match prefs.visibility.mode {
@@ -596,24 +598,42 @@ mod tests {
     #[test]
     fn action_depends_on_mode_visibility_and_drag() {
         assert_eq!(
-            shortcut_action(&prefs(true, Mode::Hover), true),
+            shortcut_action(&prefs(true, Mode::Hover), true, false),
             Action::Ignore
         );
         assert_eq!(
-            shortcut_action(&prefs(true, Mode::Hover), false),
+            shortcut_action(&prefs(true, Mode::Hover), false, false),
             Action::Reveal
         );
         assert_eq!(
-            shortcut_action(&prefs(false, Mode::Hover), false),
+            shortcut_action(&prefs(false, Mode::Hover), false, false),
             Action::ShowAndReveal
         );
         assert_eq!(
-            shortcut_action(&prefs(true, Mode::Always), false),
+            shortcut_action(&prefs(true, Mode::Always), false, false),
             Action::ToggleVisible
         );
         assert_eq!(
-            shortcut_action(&prefs(false, Mode::Always), false),
+            shortcut_action(&prefs(false, Mode::Always), false, false),
             Action::ToggleVisible
         );
+    }
+
+    #[test]
+    fn with_an_app_in_fullscreen_the_shortcut_changes_nothing() {
+        // Spec 022, FR-005: também com o notch desligado pelo usuário.
+        for visible in [true, false] {
+            for mode in [Mode::Always, Mode::Hover] {
+                let prefs = Preferences {
+                    visible,
+                    visibility: crate::preferences::Visibility {
+                        mode,
+                        ..Default::default()
+                    },
+                    ..Preferences::default()
+                };
+                assert_eq!(shortcut_action(&prefs, false, true), Action::Ignore);
+            }
+        }
     }
 }

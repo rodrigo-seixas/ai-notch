@@ -7,6 +7,7 @@ mod claude;
 mod cli_rpc;
 mod codex;
 mod copilot;
+mod fullscreen;
 mod gemini;
 mod grok;
 mod notch_window;
@@ -51,6 +52,7 @@ pub fn run() {
             settings_window::set_week_ring,
             settings_window::set_notch_providers,
             settings_window::set_auto_update,
+            settings_window::set_hide_in_fullscreen,
             settings_window::set_scale_exact,
             settings_window::open_policy_link,
             settings_window::set_shortcut,
@@ -79,6 +81,7 @@ pub fn run() {
             notch_window::start_shortcut(app.handle());
             update::spawn_loop(app.handle().clone());
             providers::spawn_loop(app.handle().clone());
+            fullscreen::spawn_loop(app.handle().clone());
             Ok(())
         })
         .run(tauri::generate_context!())

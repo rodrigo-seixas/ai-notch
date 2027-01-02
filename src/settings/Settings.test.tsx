@@ -22,6 +22,7 @@ const base: SettingsView = {
   isDefaultSize: true,
   autostart: true,
   autoUpdate: true,
+  hideInFullscreen: true,
   warnings: [],
   update: null,
   providers: [],
@@ -57,6 +58,7 @@ function fakeApi(view: SettingsView = base) {
     changeSize: vi.fn(async () => ({ ...view, scalePercent: 125, isDefaultSize: false })),
     setAutostart: vi.fn(async (autostart: boolean) => ({ ...view, autostart })),
     setAutoUpdate: vi.fn(async (autoUpdate: boolean) => ({ ...view, autoUpdate })),
+    setHideInFullscreen: vi.fn(async (hideInFullscreen: boolean) => ({ ...view, hideInFullscreen })),
     setScaleExact: vi.fn(async (scale: number) => ({ ...view, scale })),
     setNotchProviders: vi.fn(async (notchProviders: SettingsView["notchProviders"]) => ({ ...view, notchProviders })),
     openPolicyLink: vi.fn(async () => {}),
@@ -294,7 +296,8 @@ describe("tela de Configurações", () => {
   it("caixas de visível e iniciar com o Windows mandam o novo valor", async () => {
     const { api } = fakeApi();
     const el = await render(api);
-    const [visible, autostart] = [...el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    const visible = el.querySelector<HTMLInputElement>(`input[aria-describedby="visible-lead"]`)!;
+    const autostart = el.querySelector<HTMLInputElement>(`input[aria-describedby="autostart-lead"]`)!;
     await act(async () => visible.click());
     expect(api.setVisible).toHaveBeenCalledWith(false);
     await act(async () => autostart.click());
@@ -343,7 +346,7 @@ describe("tela de Configurações", () => {
     const { api } = fakeApi();
     api.setAutostart = vi.fn(async () => Promise.reject(new Error("x")));
     const el = await render(api);
-    const autostart = el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1];
+    const autostart = el.querySelector<HTMLInputElement>('input[aria-describedby="autostart-lead"]')!;
     await act(async () => autostart.click());
     expect(el.querySelector("[role=alert]")?.textContent).toContain("Não foi possível aplicar");
     expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
@@ -470,6 +473,58 @@ describe("tela de Configurações", () => {
       { id: "copilot", shown: true },
       { id: "grok", shown: true },
     ]);
+  });
+
+  it("Gemini na quinta linha, com nome, ícone, estado e as colunas No notch e Ordem (spec 021, issue 42)", async () => {
+    const gemini = { ...okSnapshot, provider: "gemini" as const, fetchedAt: Date.now() - 2 * 60_000 };
+    const notchProviders = (["claude", "codex", "grok", "copilot", "gemini"] as const).map((id) => ({ id, shown: true }));
+    const { api } = fakeApi({ ...base, providers: [gemini], notchProviders });
+    const el = await render(api);
+    const rows = [...el.querySelectorAll("li.provider-row")];
+    expect(rows).toHaveLength(5);
+    const row = rows[4];
+    expect(row.getAttribute("data-provider")).toBe("gemini");
+    expect(row.querySelector(".provider-row__name")!.textContent).toBe("Gemini");
+    expect(row.querySelector("svg.provider-row__logo")).not.toBeNull();
+    expect(row.querySelector(".provider-row__state")!.getAttribute("aria-label")).toBe("Conectado");
+    expect(row.querySelector(".provider-row__detail")!.textContent).toBe("lido há 2 min");
+    const show = row.querySelector<HTMLInputElement>('input[aria-label="Mostrar Gemini no notch"]')!;
+    expect(show.checked).toBe(true);
+    // Última da lista: só sobe.
+    expect(button(el, "Descer Gemini").getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button(el, "Subir Gemini").click());
+    expect(vi.mocked(api.setNotchProviders).mock.calls[0][0].map((p) => p.id)).toEqual([
+      "claude",
+      "codex",
+      "grok",
+      "gemini",
+      "copilot",
+    ]);
+    await act(async () => show.click());
+    expect(vi.mocked(api.setNotchProviders).mock.lastCall![0].find((p) => p.id === "gemini")!.shown).toBe(false);
+  });
+
+  it("IA desmarcada: a linha diz que a leitura está desligada, sem a leitura antiga (spec 023, FR-004)", async () => {
+    const codex = { ...okSnapshot, provider: "codex" as const, fetchedAt: Date.now() };
+    const { api } = fakeApi({ ...base, providers: [codex] });
+    const el = await render(api);
+    const row = () => el.querySelector('li[data-provider="codex"]')!;
+    const state = () => row().querySelector(".provider-row__state")!.getAttribute("aria-label");
+    expect(state()).toBe("Conectado");
+    await act(async () => row().querySelector("input")!.click());
+    expect(state()).toBe("Leitura desligada");
+    expect(row().querySelector(".provider-row__detail")!.textContent).toBe("desligada, sem leitura");
+    expect(el.querySelector("#panel-providers")!.textContent).toMatch(/o app para de ler o consumo dela/);
+  });
+
+  it("tamanho reduzido para caber na tela: a Aparência diz quanto (spec 021, FR-003)", async () => {
+    const { api, push } = fakeApi();
+    const el = await render(api);
+    const note = el.querySelector("#size-fitted")!;
+    expect(note.textContent).toBe("");
+    await act(async () => push({ ...base, scalePercent: 175, fittedPercent: 130 }));
+    expect(note.textContent).toBe("O notch está em 130% para caber inteiro nesta tela.");
+    expect(el.querySelector("#notch-size")!.getAttribute("aria-describedby")).toBe("size-fitted");
   });
 
   it("anel da semana: contínuo ou pontilhado, salvo pelo Rust (spec 013)", async () => {
@@ -600,9 +655,10 @@ describe("atalho por seleção (spec 004b, história 2; spec 011, história 2)",
     const { api } = fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Shift+N" } });
     const el = await render(api);
     const switches = [...el.querySelectorAll<HTMLInputElement>('#panel-general input[role="switch"]')];
-    expect(switches).toHaveLength(2);
+    expect(switches).toHaveLength(3);
     expect(el.querySelector(`#${switches[0].getAttribute("aria-describedby")}`)!.textContent).toMatch(/indicador flutuante/);
-    expect(el.querySelector(`#${switches[1].getAttribute("aria-describedby")}`)!.textContent).toMatch(/segundo plano/);
+    expect(el.querySelector(`#${switches[1].getAttribute("aria-describedby")}`)!.textContent).toMatch(/tela cheia/);
+    expect(el.querySelector(`#${switches[2].getAttribute("aria-describedby")}`)!.textContent).toMatch(/segundo plano/);
     expect([...el.querySelectorAll("#shortcut-current kbd")].map((k) => k.textContent)).toEqual(["Ctrl", "Shift", "N"]);
     const editor = el.querySelector<HTMLElement>("#shortcut-editor")!;
     expect(editor.hidden).toBe(true);
@@ -672,6 +728,21 @@ describe("menu lateral, Cancelar e Salvar (spec 008)", () => {
     expect(tabs(el)[3].getAttribute("aria-selected")).toBe("true");
     await key(tabs(el)[3], "Home");
     expect(tabs(el)[0].getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("esconder com um app em tela cheia: chave na Geral, ligada por padrão, e o Cancelar volta (spec 022)", async () => {
+    const { api } = fakeApi();
+    const el = await render(api);
+    const input = [...panel(el, "general").querySelectorAll("label")]
+      .find((l) => l.textContent!.includes("Esconder com um app em tela cheia"))!
+      .querySelector("input")!;
+    expect(input.checked).toBe(true);
+    expect(el.querySelector(`#${input.getAttribute("aria-describedby")}`)!.textContent).toMatch(/Jogos, vídeos/);
+    await act(async () => input.click());
+    expect(api.setHideInFullscreen).toHaveBeenCalledWith(false);
+    expect(input.checked).toBe(false);
+    await act(async () => pressEsc());
+    expect(api.setHideInFullscreen).toHaveBeenLastCalledWith(true);
   });
 
   it("cada opção fica na seção combinada (FR-003)", async () => {

@@ -20,6 +20,7 @@
     "allow-set-week-ring",
     "allow-set-notch-providers",
     "allow-set-auto-update",
+    "allow-set-hide-in-fullscreen",
     "allow-set-scale-exact",
     "allow-open-policy-link",
     "core:window:allow-destroy",

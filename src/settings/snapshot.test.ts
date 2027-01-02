@@ -12,6 +12,7 @@ const start: Snapshot = {
   scale: 1,
   autostart: true,
   autoUpdate: true,
+  hideInFullscreen: true,
   shortcut: null,
   notchProviders: [
     { id: "claude", shown: true },
@@ -35,12 +36,13 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
     ["scale", { scale: 1.37 }, { kind: "scale", value: 1 }],
     ["autostart", { autostart: false }, { kind: "autostart", value: true }],
     ["autoUpdate", { autoUpdate: false }, { kind: "autoUpdate", value: true }],
+    ["hideInFullscreen", { hideInFullscreen: false }, { kind: "hideInFullscreen", value: true }],
     ["shortcut", { shortcut: "Ctrl+Alt+N" }, { kind: "shortcut", value: null }],
   ] as const)("%s sozinho", (_, change, step) => {
     expect(undoSteps(start, { ...start, ...change })).toEqual([step]);
   });
 
-  it("todas juntas, na ordem: visível, modo, forma, anel da semana, efeito, opacidade, tamanho, Windows, atualização, atalho", () => {
+  it("todas juntas, na ordem: visível, modo, forma, anel da semana, efeito, opacidade, tamanho, Windows, atualização, tela cheia, atalho", () => {
     const changed: Snapshot = {
       visible: false,
       mode: "hover",
@@ -51,6 +53,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       scale: 0.5,
       autostart: false,
       autoUpdate: false,
+      hideInFullscreen: false,
       shortcut: "Ctrl+Alt+K",
       notchProviders: [{ id: "grok", shown: true }],
     };
@@ -64,6 +67,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       "scale",
       "autostart",
       "autoUpdate",
+      "hideInFullscreen",
       "shortcut",
       "notchProviders",
     ]);
@@ -82,6 +86,7 @@ describe("retrato e Cancelar (spec 008, research.md R1)", () => {
       isDefaultSize: true,
       autostart: true,
       autoUpdate: true,
+      hideInFullscreen: true,
       warnings: [],
       update: null,
       providers: [],

@@ -182,6 +182,71 @@ pub fn layout_for(theme: &Theme, scale: f64, edge: Edge, form: Form) -> Layout {
     l
 }
 
+/// Maior escala, até a escolhida, em que a forma cabe inteira na área útil do
+/// monitor (spec 021): com 5 IAs, a Pílula em pé passava da altura de uma tela
+/// baixa. `work`: largura e altura úteis em px lógicos; sem monitor conhecido,
+/// vale a escala escolhida. A preferência do usuário não muda.
+pub fn fit_scale(
+    theme: &Theme,
+    scale: f64,
+    edge: Edge,
+    form: Form,
+    work: Option<(f64, f64)>,
+) -> f64 {
+    let Some((w, h)) = work.filter(|(w, h)| *w > 0.0 && *h > 0.0) else {
+        return scale;
+    };
+    let mut fitted = scale;
+    // A forma cresce em proporção à escala, a menos do arredondamento de cada
+    // parte: poucas voltas bastam; o passo mínimo garante que a conta termina.
+    for _ in 0..50 {
+        let pill = layout_for(theme, fitted, edge, form).pill;
+        let ratio = (w / pill.width).min(h / pill.height);
+        if ratio >= 1.0 {
+            break;
+        }
+        fitted = (fitted * ratio).min(fitted - 0.005).max(0.1);
+    }
+    fitted
+}
+
+/// O que decide o layout numa borda qualquer: tema, escala escolhida, forma e
+/// a área útil do monitor (spec 021).
+#[derive(Debug, Clone)]
+pub struct LayoutSpec {
+    pub theme: Theme,
+    pub scale: f64,
+    pub form: Form,
+    pub work: Option<(f64, f64)>,
+}
+
+impl LayoutSpec {
+    /// Layout na borda, já reduzido para caber na tela.
+    pub fn at(&self, edge: Edge) -> Layout {
+        let scale = fit_scale(&self.theme, self.scale, edge, self.form, self.work);
+        layout_for(&self.theme, scale, edge, self.form)
+    }
+}
+
+/// Área útil de um monitor em px lógicos.
+pub fn logical_work(m: &MonitorInfo) -> (f64, f64) {
+    (
+        f64::from(m.work.width) / m.scale,
+        f64::from(m.work.height) / m.scale,
+    )
+}
+
+/// Monitor onde está o centro da forma, com a janela em `origin`.
+pub fn monitor_of_window(
+    origin: (i32, i32),
+    layout: &Layout,
+    monitors: &[MonitorInfo],
+) -> Option<usize> {
+    let first = monitor_for_point(origin.0 as f64, origin.1 as f64, monitors)?;
+    let (cx, cy) = pill_center(layout, monitors[first].scale);
+    monitor_for_point(origin.0 as f64 + cx, origin.1 as f64 + cy, monitors)
+}
+
 /// Layout nas laterais (spec 014, research.md R2): a Pílula fica em pé
 /// (largura e altura trocadas), e a janela reserva, do lado de dentro da
 /// tela, a largura do card e o espaço até ele; a altura cabe o card mais alto,
@@ -573,6 +638,12 @@ pub fn settle_with_edge(
                 w.y as f64,
                 w.height as f64,
             );
+        } else {
+            // Mesma orientação e outro tamanho (outro monitor, spec 021): a
+            // forma que cresceu não passa da tela.
+            let w = &m.work;
+            pill_left = clamp_axis(pill_left, nw, w.x as f64, w.width as f64);
+            pill_top = clamp_axis(pill_top, nh, w.y as f64, w.height as f64);
         }
     }
     let origin = origin_at_edge(pill_left, pill_top, &next, m, edge);
@@ -2889,5 +2960,108 @@ mod tests {
         assert_eq!(r.width as f64, right.pill.width + 2.0 * right.margin);
         // A reserva do card fica fora da região (FR-010).
         assert!(r.x as f64 >= right.reserve_side);
+    }
+
+    /// Spec 021, SC-001: as seis formas com 1 a 5 IAs cabem numa tela de
+    /// 1366×768 com a barra de tarefas, nas quatro bordas e solta, em toda a
+    /// faixa de tamanho e nas escalas de exibição comuns.
+    #[test]
+    fn every_shape_fits_a_low_screen_at_every_size() {
+        let theme = test_theme();
+        for display in [1.0, 1.25, 1.5] {
+            let m = MonitorInfo {
+                name: None,
+                rect: rect(0, 0, 1366, 768),
+                work: rect(0, 0, 1366, 728),
+                scale: display,
+            };
+            let (w, h) = logical_work(&m);
+            for shape in [
+                Shape::Pill,
+                Shape::Card,
+                Shape::Drop,
+                Shape::Punch,
+                Shape::Split,
+                Shape::Liquid,
+            ] {
+                for rows in 1..=MAX_ROWS {
+                    for edge in [Edge::Top, Edge::Bottom, Edge::Left, Edge::Right, Edge::Free] {
+                        for percent in [50.0, 100.0, 130.0, 175.0] {
+                            let spec = LayoutSpec {
+                                theme: theme.clone(),
+                                scale: scale_from_percent(percent),
+                                form: form(shape, rows),
+                                work: Some((w, h)),
+                            };
+                            let p = spec.at(edge).pill;
+                            assert!(
+                                p.width <= w && p.height <= h,
+                                "{shape:?} {rows} IAs {edge:?} {percent}% em {display}: {}x{}",
+                                p.width,
+                                p.height
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_size_that_fits_is_never_changed_and_a_reduced_one_uses_the_screen() {
+        let theme = test_theme();
+        let five = form(Shape::Pill, 5);
+        let low = Some((1366.0, 728.0));
+        // Cabe: fica exatamente a escolhida. Sem monitor: também.
+        assert_eq!(fit_scale(&theme, 1.15, Edge::Left, five, low), 1.15);
+        assert_eq!(
+            fit_scale(&theme, MAX_SCALE, Edge::Left, five, None),
+            MAX_SCALE
+        );
+        // Deitada no topo, a mesma Pílula cabe na largura.
+        assert_eq!(
+            fit_scale(&theme, MAX_SCALE, Edge::Top, five, low),
+            MAX_SCALE
+        );
+        // Em pé não cabe (o defeito da issue 41): reduz só o necessário.
+        let tall = layout_for(&theme, MAX_SCALE, Edge::Left, five).pill.height;
+        assert!(tall > 728.0);
+        let fitted = fit_scale(&theme, MAX_SCALE, Edge::Left, five, low);
+        let height = layout_for(&theme, fitted, Edge::Left, five).pill.height;
+        assert!(fitted < MAX_SCALE && height <= 728.0 && height > 700.0);
+    }
+
+    #[test]
+    fn a_notch_dropped_on_a_bigger_monitor_grows_back_inside_it() {
+        let theme = test_theme();
+        let low = MonitorInfo {
+            name: Some("baixa".into()),
+            rect: rect(0, 0, 1366, 768),
+            work: rect(0, 0, 1366, 728),
+            scale: 1.0,
+        };
+        let big = MonitorInfo {
+            name: Some("grande".into()),
+            rect: rect(1366, 0, 2560, 1440),
+            work: rect(1366, 0, 2560, 1400),
+            scale: 1.0,
+        };
+        let spec = |m: &MonitorInfo| LayoutSpec {
+            theme: theme.clone(),
+            scale: MAX_SCALE,
+            form: form(Shape::Pill, 5),
+            work: Some(logical_work(m)),
+        };
+        let old = spec(&low).at(Edge::Left);
+        let list = [low, big.clone()];
+        // Solto perto da direita do monitor grande, abaixo do meio.
+        let origin = (3800, 500);
+        assert_eq!(monitor_of_window(origin, &old, &list), Some(1));
+        let next = spec(&big);
+        let settled = settle_with_edge(origin, &old, |e| next.at(e), &list, 24.0, true).unwrap();
+        let l = next.at(settled.edge);
+        assert!(l.pill.height > old.pill.height);
+        let top = f64::from(settled.origin.1) + l.pill.y;
+        assert!(top >= 0.0 && top + l.pill.height <= 1400.0);
     }
 }
