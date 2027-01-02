@@ -15,6 +15,10 @@ _01/01/2027. Pedido do Rodrigo: Gemini e Muse na próxima versão (depois da 0.1
   - Planos: Free e Google AI Plus têm limite semanal; Pro e Ultra, janela de 5 horas mais limite semanal. Encaixa nos dois anéis (sessão e semana), como o Claude.
 - **Gemini CLI:** só mostra a cota na tela interativa (`/stats model`); não há comando de leitura. Limite diário de pedidos (1.000 a 2.000 conforme o plano). Proposta: fica fora até alguém pedir.
 
+### Instalação no Windows do Rodrigo (01/01/2027)
+
+- `winget install Google.AntigravityCLI` instalou a 1.6.7 e criou o atalho `agy` (o winget põe os atalhos em `%LOCALAPPDATA%\Microsoft\WinGet\Links`). O app precisa procurar o `agy.exe` ali também, além do PATH e de `%LOCALAPPDATA%\agy\bin`.
+
 ## Muse Code (Meta)
 
 - CLI `muse`, binário nativo, com instalador para Windows (`irm https://dev.meta.ai/install.ps1 | iex`).
