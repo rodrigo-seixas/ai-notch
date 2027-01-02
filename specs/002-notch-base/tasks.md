@@ -168,7 +168,7 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 
 ## Fase 8: Acabamento
 
-- [ ] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI)
+- [x] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI) _(02/01/2027, 1.0.1 com as 5 IAs, medido pelo Rodrigo: 8 a 13 MB em repouso; 42 a 56 MB durante as leituras; 55 MB logo depois de ligar a 5ª IA; cerca de 30 MB com o card aberto e depois de fechar. Em repouso, dentro do limite de 50 MB do SC-001.)_
 - [x] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 - [x] T042 Versão `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles (feito no PR final); publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 - [x] T043 _(dispensada pelo Rodrigo em 26/12/2026; ver SC-007)_ Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue

@@ -122,7 +122,7 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 - [x] T026 Card abre sem quadro fantasma: janela só cresce para baixo e card limitado à largura da janela fechada em `src-tauri/src/placement.rs`, `src-tauri/src/notch_window.rs` e `src/notch/themeToCss.ts` (research.md R11)
 - [x] T027 Nível de memória do WebView2 renovado ao fechar o card em `src-tauri/src/notch_window.rs` (research.md R11)
 - [x] T028 Rodrigo: Cenário C do `quickstart.md` (dado antigo, sem rede por mais de 15 min), pendente para 27/12 _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
-- [ ] T029 Rodrigo: medir a memória com o card fechado, aberto e 30 s depois de fechar
+- [x] T029 Rodrigo: medir a memória com o card fechado, aberto e 30 s depois de fechar _(02/01/2027, 1.0.1 com as 5 IAs, medido pelo Rodrigo: 8 a 13 MB em repouso; 42 a 56 MB durante as leituras; 55 MB logo depois de ligar a 5ª IA; cerca de 30 MB com o card aberto e depois de fechar. Em repouso, dentro do limite de 50 MB do SC-001.)_
 
 ## v0.3.1: login vencido mostra o último dado (27/12/2026)
 
