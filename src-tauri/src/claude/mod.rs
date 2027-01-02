@@ -9,6 +9,7 @@ pub mod client;
 pub mod credentials;
 pub mod renew;
 pub mod response;
+pub mod wsl;
 
 use std::future::Future;
 use std::path::Path;
@@ -44,12 +45,35 @@ pub async fn attempt(version: &str) -> (Outcome, String) {
     let Some(path) = credentials::default_path() else {
         return (Outcome::NoLogin, http_detail(None));
     };
-    attempt_with(
-        &path,
-        |login| async move { client::fetch(&login, version).await },
-        renew::run,
-    )
-    .await
+    let fetch = |login| async move { client::fetch(&login, version).await };
+    let result = attempt_with(&path, fetch, renew::run).await;
+    let custom_dir = std::env::var_os("CLAUDE_CONFIG_DIR").is_some_and(|d| !d.is_empty());
+    if !should_look_in_wsl(&result.0, custom_dir) {
+        return result;
+    }
+    match wsl::find().await {
+        wsl::Found::Login(place) => {
+            let renew = || async { wsl::renew(&place.distro).await };
+            let (outcome, detail) = attempt_with(&place.file, fetch, renew).await;
+            (outcome, format!("{detail} wsl=sim"))
+        }
+        found => without_wsl_login(&found, result),
+    }
+}
+
+/// O WSL só entra sem login no Windows, e nunca quando o usuário disse onde
+/// o login está (spec 024, FR-001).
+fn should_look_in_wsl(windows: &Outcome, custom_dir: bool) -> bool {
+    *windows == Outcome::NoLogin && !custom_dir
+}
+
+/// Com a distribuição parada, a última leitura continua no notch, como antiga
+/// (princípio III); sem login no WSL, vale o resultado do Windows.
+fn without_wsl_login(found: &wsl::Found, windows: (Outcome, String)) -> (Outcome, String) {
+    match found {
+        wsl::Found::Stopped => (Outcome::Failed, "http=- wsl=parado".to_string()),
+        _ => windows,
+    }
 }
 
 /// Lê o login e, se ele for válido, consulta o consumo. Um login vencido ou
@@ -114,6 +138,32 @@ mod tests {
         assert_eq!(
             outcome_for_login_error(&LoginError::Unreadable),
             Outcome::Failed
+        );
+    }
+
+    #[test]
+    fn wsl_is_only_used_without_a_windows_login_or_a_chosen_folder() {
+        assert!(should_look_in_wsl(&Outcome::NoLogin, false));
+        assert!(!should_look_in_wsl(&Outcome::NoLogin, true));
+        for outcome in [
+            Outcome::AuthFailed,
+            Outcome::Failed,
+            Outcome::NothingMeasured,
+        ] {
+            assert!(!should_look_in_wsl(&outcome, false), "{outcome:?}");
+        }
+    }
+
+    #[test]
+    fn a_stopped_wsl_keeps_the_last_reading_as_old() {
+        let windows = (Outcome::NoLogin, "http=-".to_string());
+        assert_eq!(
+            without_wsl_login(&wsl::Found::Stopped, windows.clone()),
+            (Outcome::Failed, "http=- wsl=parado".to_string())
+        );
+        assert_eq!(
+            without_wsl_login(&wsl::Found::Nothing, windows.clone()),
+            windows
         );
     }
 

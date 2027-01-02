@@ -73,6 +73,13 @@ pub struct Preferences {
         skip_serializing_if = "Option::is_none"
     )]
     pub notch_providers: Option<Vec<NotchProvider>>,
+    /// Esconder o notch com um app em tela cheia (spec 022). Ausente ou
+    /// inválido: ligado.
+    #[serde(
+        deserialize_with = "lenient_bool",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub hide_in_fullscreen: Option<bool>,
     /// Campos desconhecidos, preservados ao regravar (versões futuras).
     #[serde(flatten)]
     pub extra: serde_json::Map<String, serde_json::Value>,
@@ -256,6 +263,7 @@ impl Default for Preferences {
             auto_update: None,
             week_ring: None,
             notch_providers: None,
+            hide_in_fullscreen: None,
             extra: serde_json::Map::new(),
         }
     }
@@ -265,6 +273,11 @@ impl Preferences {
     /// Busca de atualizações ligada (spec 007, FR-005): o padrão é ligada.
     pub fn auto_update_enabled(&self) -> bool {
         self.auto_update.unwrap_or(true)
+    }
+
+    /// Esconder com um app em tela cheia (spec 022): o padrão é ligado.
+    pub fn hide_in_fullscreen_enabled(&self) -> bool {
+        self.hide_in_fullscreen.unwrap_or(true)
     }
 
     /// IAs ligadas no notch, na ordem escolhida (spec 016).
@@ -516,6 +529,21 @@ mod tests {
             let back = serde_json::to_value(&prefs).unwrap();
             assert_eq!(back["visibility"]["edge"], text);
         }
+    }
+
+    #[test]
+    fn hiding_in_fullscreen_defaults_on_and_is_read_leniently() {
+        // Spec 022, FR-003: quem atualiza da 1.0.1 não tem o campo.
+        let old: Preferences = serde_json::from_str(r#"{ "scale": 1.5 }"#).unwrap();
+        assert!(old.hide_in_fullscreen_enabled());
+        let odd: Preferences =
+            serde_json::from_str(r#"{ "scale": 1.5, "hideInFullscreen": "sim" }"#).unwrap();
+        assert_eq!((odd.hide_in_fullscreen, odd.scale), (None, 1.5));
+        let off: Preferences = serde_json::from_str(r#"{ "hideInFullscreen": false }"#).unwrap();
+        assert!(!off.hide_in_fullscreen_enabled());
+        let again: Preferences =
+            serde_json::from_str(&serde_json::to_string(&off).unwrap()).unwrap();
+        assert!(!again.hide_in_fullscreen_enabled());
     }
 
     #[test]

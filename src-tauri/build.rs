@@ -21,6 +21,7 @@ fn main() {
             "set_week_ring",
             "set_notch_providers",
             "set_auto_update",
+            "set_hide_in_fullscreen",
             "set_scale_exact",
             "open_policy_link",
             "set_shortcut",

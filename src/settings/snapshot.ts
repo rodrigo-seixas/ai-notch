@@ -14,6 +14,7 @@ export interface Snapshot {
   scale: number;
   autostart: boolean;
   autoUpdate: boolean;
+  hideInFullscreen: boolean;
   shortcut: string | null;
   /** IAs do notch e a ordem (spec 016). */
   notchProviders: NotchProviderChoice[];
@@ -29,6 +30,7 @@ export type UndoStep =
   | { kind: "scale"; value: number }
   | { kind: "autostart"; value: boolean }
   | { kind: "autoUpdate"; value: boolean }
+  | { kind: "hideInFullscreen"; value: boolean }
   | { kind: "shortcut"; value: string | null }
   | { kind: "notchProviders"; value: NotchProviderChoice[] };
 
@@ -43,6 +45,7 @@ export function takeSnapshot(view: SettingsView): Snapshot {
     scale: view.scale,
     autostart: view.autostart,
     autoUpdate: view.autoUpdate,
+    hideInFullscreen: view.hideInFullscreen,
     shortcut: view.appearance.shortcut,
     notchProviders: view.notchProviders ?? [],
   };
@@ -67,6 +70,8 @@ export function undoSteps(snapshot: Snapshot, current: Snapshot): UndoStep[] {
   if (current.autostart !== snapshot.autostart) steps.push({ kind: "autostart", value: snapshot.autostart });
   if (current.autoUpdate !== snapshot.autoUpdate)
     steps.push({ kind: "autoUpdate", value: snapshot.autoUpdate });
+  if (current.hideInFullscreen !== snapshot.hideInFullscreen)
+    steps.push({ kind: "hideInFullscreen", value: snapshot.hideInFullscreen });
   if (current.shortcut !== snapshot.shortcut) steps.push({ kind: "shortcut", value: snapshot.shortcut });
   if (JSON.stringify(current.notchProviders) !== JSON.stringify(snapshot.notchProviders))
     steps.push({ kind: "notchProviders", value: snapshot.notchProviders });

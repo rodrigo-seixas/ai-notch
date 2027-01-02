@@ -13,6 +13,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager, Runtime, State};
+use tokio::sync::Notify;
 
 use crate::claude::client::now_ms;
 use crate::provider::{self, Outcome, ProviderMachine, ProviderSnapshot, ProviderStatus};
@@ -119,8 +120,9 @@ impl ProviderRuntime {
     }
 }
 
-/// Todos os provedores, na ordem de `ORDER`.
-pub struct Providers(pub Vec<Mutex<ProviderRuntime>>);
+/// Todos os provedores, na ordem de `ORDER`, e o aviso que acorda o laço
+/// quando o usuário liga uma IA (spec 023, FR-003).
+pub struct Providers(pub Vec<Mutex<ProviderRuntime>>, Notify);
 
 impl Providers {
     pub fn load<R: Runtime>(app: &AppHandle<R>) -> Self {
@@ -134,7 +136,14 @@ impl Providers {
                 .iter()
                 .map(|id| Mutex::new(ProviderRuntime::new(id, dir.clone())))
                 .collect(),
+            Notify::new(),
         )
+    }
+
+    /// Acorda o laço: uma IA religada é lida sem esperar a próxima volta. O
+    /// intervalo mínimo de 5 minutos continua valendo.
+    pub fn wake(&self) {
+        self.1.notify_one();
     }
 
     /// Passa o tempo do "!" do tema a cada provedor (spec 011).
@@ -166,11 +175,19 @@ pub fn describe(outcome: &Outcome, detail: &str) -> String {
     format!("{kind} {detail}")
 }
 
-/// Uma volta do laço: cada provedor que estiver na hora, um de cada vez.
+/// Uma volta do laço: cada provedor ligado que estiver na hora, um de cada
+/// vez. Uma IA desligada em Provedores não é lida nem tem o CLI aberto (spec
+/// 023); `enabled` é consultado de novo antes de cada uma.
 /// `done` roda logo depois de cada provedor, para um Codex lento não atrasar
 /// o aviso do Claude.
-pub async fn run_round<F, Fut, D>(providers: &Providers, now: fn() -> i64, attempt: F, mut done: D)
-where
+pub async fn run_round<E, F, Fut, D>(
+    providers: &Providers,
+    now: fn() -> i64,
+    enabled: E,
+    attempt: F,
+    mut done: D,
+) where
+    E: Fn(&'static str) -> bool,
     F: Fn(&'static str) -> Fut,
     Fut: Future<Output = (Outcome, String)>,
     D: FnMut(),
@@ -180,7 +197,7 @@ where
             let rt = runtime.lock().unwrap();
             (rt.machine.should_attempt(now()), rt.id)
         };
-        if due {
+        if due && enabled(id) {
             let (outcome, detail) = attempt(id).await;
             runtime.lock().unwrap().record(now(), outcome, &detail);
         }
@@ -213,6 +230,12 @@ fn emit<R: Runtime>(app: &AppHandle<R>, snapshot: &ProviderSnapshot) {
     }
 }
 
+/// A IA está ligada em Provedores (coluna "No notch")?
+fn is_enabled<R: Runtime>(app: &AppHandle<R>, id: &str) -> bool {
+    app.try_state::<Mutex<crate::notch_window::NotchRuntime>>()
+        .is_none_or(|rt| rt.lock().unwrap().prefs.shown_providers().contains(&id))
+}
+
 /// Laço: ao abrir e a cada 5 min no máximo por provedor (FR-007).
 pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
     tauri::async_runtime::spawn(async move {
@@ -243,9 +266,19 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
                         crate::settings_window::notify_changed(&app);
                     }
                 };
-                run_round(&providers, now_ms, |id| attempt(id, &version), announce).await;
+                run_round(
+                    &providers,
+                    now_ms,
+                    |id| is_enabled(&app, id),
+                    |id| attempt(id, &version),
+                    announce,
+                )
+                .await;
+                // Espera a próxima volta ou uma IA religada.
+                let _ = tokio::time::timeout(TICK, providers.1.notified()).await;
+            } else {
+                tokio::time::sleep(TICK).await;
             }
-            tokio::time::sleep(TICK).await;
         }
     });
 }
@@ -328,6 +361,7 @@ mod tests {
             run_round(
                 &providers,
                 now,
+                |_| true,
                 |_| async { (Outcome::NoLogin, "-".to_string()) },
                 || {
                     let snap = providers.0[0].lock().unwrap().snapshot(now());
@@ -388,19 +422,62 @@ mod tests {
                 (Outcome::Failed, "motivo=tempo".to_string())
             }
         };
-        run_round(&providers, clock, attempt, || ()).await;
+        run_round(&providers, clock, |_| true, attempt, || ()).await;
         assert_eq!(
             *calls.lock().unwrap(),
             ["claude", "codex", "grok", "copilot", "gemini"]
         );
         // Volta seguinte antes de 5 min: ninguém tenta de novo (SC-005).
         CLOCK.fetch_add(MIN_INTERVAL_MS - 1, Ordering::SeqCst);
-        run_round(&providers, clock, attempt, || ()).await;
+        run_round(&providers, clock, |_| true, attempt, || ()).await;
         assert_eq!(calls.lock().unwrap().len(), 5);
         CLOCK.fetch_add(1, Ordering::SeqCst);
-        run_round(&providers, clock, attempt, || ()).await;
+        run_round(&providers, clock, |_| true, attempt, || ()).await;
         assert_eq!(calls.lock().unwrap().len(), 10);
         assert_eq!(max_in_flight.load(Ordering::SeqCst), 1);
+    }
+
+    /// Spec 023, FR-001 e FR-002: a IA desligada não é lida; religada, volta
+    /// na volta seguinte; desligada no meio da volta, também não é lida.
+    #[tokio::test]
+    async fn an_ai_turned_off_is_never_read_until_it_is_turned_on() {
+        fn now() -> i64 {
+            1_767_200_000_000
+        }
+        let providers = Providers::in_dir(None);
+        let on = Mutex::new(vec!["claude", "gemini"]);
+        let calls = Mutex::new(Vec::new());
+        let enabled = |id: &'static str| on.lock().unwrap().contains(&id);
+        let attempt = |id: &'static str| {
+            calls.lock().unwrap().push(id);
+            async { (Outcome::Failed, "motivo=tempo".to_string()) }
+        };
+        run_round(&providers, now, enabled, attempt, || ()).await;
+        assert_eq!(*calls.lock().unwrap(), ["claude", "gemini"]);
+        // Nunca tentada: o retrato não inventa um erro.
+        assert!(providers.0[1].lock().unwrap().machine.is_starting());
+
+        on.lock().unwrap().push("codex");
+        on.lock().unwrap().push("grok");
+        let turn_off_grok = |id: &'static str| {
+            calls.lock().unwrap().push(id);
+            if id == "codex" {
+                on.lock().unwrap().retain(|x| *x != "grok");
+            }
+            async { (Outcome::Failed, "motivo=tempo".to_string()) }
+        };
+        run_round(&providers, now, enabled, turn_off_grok, || ()).await;
+        assert_eq!(*calls.lock().unwrap(), ["claude", "gemini", "codex"]);
+    }
+
+    #[tokio::test]
+    async fn turning_an_ai_on_wakes_the_loop_even_if_it_was_busy() {
+        let providers = Providers::in_dir(None);
+        // Aviso dado no meio de uma volta: não se perde.
+        providers.wake();
+        tokio::time::timeout(Duration::from_secs(1), providers.1.notified())
+            .await
+            .expect("o laço acorda");
     }
 
     /// Um Codex lento não atrasa o aviso do Claude, e um Grok lento não
@@ -434,7 +511,7 @@ mod tests {
                 .unwrap()
                 .push(format!("avisa {}", ready.join("+")));
         };
-        run_round(&providers, clock, attempt, done).await;
+        run_round(&providers, clock, |_| true, attempt, done).await;
         assert_eq!(
             *events.lock().unwrap(),
             [

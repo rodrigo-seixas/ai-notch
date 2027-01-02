@@ -17,6 +17,7 @@ const api: SettingsApi = {
   changeSize: (steps) => invoke<SettingsView>("change_size", { steps }),
   setAutostart: (enabled) => invoke<SettingsView>("set_autostart", { enabled }),
   setAutoUpdate: (enabled) => invoke<SettingsView>("set_auto_update", { enabled }),
+  setHideInFullscreen: (enabled) => invoke<SettingsView>("set_hide_in_fullscreen", { enabled }),
   installUpdate: () => invoke<SettingsView>("install_update"),
   setVisibilityMode: (mode) => invoke<SettingsView>("set_visibility_mode", { mode }),
   setEffect: (effect) => invoke<SettingsView>("set_effect", { effect }),

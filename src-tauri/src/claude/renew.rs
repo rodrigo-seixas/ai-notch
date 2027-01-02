@@ -134,7 +134,16 @@ pub async fn run() -> Renewal {
     // o Windows, `C:\Windows\System32`) e poluiria o `/resume` (revisão de QA).
     let dir = std::env::temp_dir().join("ai-notch-claude-renew");
     let dir = std::fs::create_dir_all(&dir).ok().map(|_| dir);
-    let result = run_with(&launch, TIMEOUT, dir.as_deref()).await;
+    run_throttled(&launch, dir.as_deref()).await
+}
+
+/// Roda a renovação respeitando a espera entre duas, que vale também para a
+/// do WSL (spec 024).
+pub async fn run_throttled(launch: &Launch, dir: Option<&Path>) -> Renewal {
+    if !may_run(&LAST, Instant::now()) {
+        return Renewal::Waiting;
+    }
+    let result = run_with(launch, TIMEOUT, dir).await;
     record(&LAST, Instant::now(), result);
     result
 }

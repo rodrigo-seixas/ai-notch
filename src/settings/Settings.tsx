@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { CircleCheck, CircleHelp, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, ChevronDown, ChevronUp, Settings as SettingsIcon } from "lucide-react";
+import { CircleCheck, CircleHelp, CirclePause, CircleX, Clock, Info, Palette, Plug, RotateCcw, Check, ChevronDown, ChevronUp, Settings as SettingsIcon } from "lucide-react";
 import { Preview } from "./Preview";
 import { ShapeIcon } from "./ShapeIcon";
 import { takeSnapshot, undoSteps, type Snapshot, type UndoStep } from "./snapshot";
@@ -21,6 +21,8 @@ export interface SettingsApi extends ShortcutApi {
   changeSize(steps: number): Promise<SettingsView>;
   setAutostart(enabled: boolean): Promise<SettingsView>;
   setAutoUpdate(enabled: boolean): Promise<SettingsView>;
+  /** Esconder com um app em tela cheia (spec 022). */
+  setHideInFullscreen(enabled: boolean): Promise<SettingsView>;
   installUpdate(): Promise<SettingsView>;
   setVisibilityMode(mode: VisibilityMode): Promise<SettingsView>;
   setEffect(effect: Effect): Promise<SettingsView>;
@@ -81,6 +83,7 @@ const CONNECTION = {
   disconnected: { Icon: CircleX, label: "Não conectado" },
   checking: { Icon: Clock, label: "Verificando" },
   noData: { Icon: CircleHelp, label: "Sem dados" },
+  off: { Icon: CirclePause, label: "Leitura desligada" },
 } as const;
 
 /// Provedores (spec 011; spec 016): uma linha por IA, na ordem do notch,
@@ -120,7 +123,7 @@ function ProviderTable({
           // pular uma linha desalinharia as setas de ordem (revisão de QA).
           const last = p.shown && shownCount === 1;
           return (
-            <ProviderRow key={p.id} id={p.id} snapshot={snapshot} now={now}>
+            <ProviderRow key={p.id} id={p.id} snapshot={snapshot} off={!p.shown} now={now}>
               <span className="provider-row__show">
                 <input
                   type="checkbox"
@@ -174,20 +177,25 @@ function ProviderTable({
 function ProviderRow({
   id,
   snapshot,
+  off,
   now,
   children,
 }: {
   id: ProviderSnapshot["provider"];
   snapshot: ProviderSnapshot | undefined;
+  /** Desligada: o app não lê o consumo dela (spec 023). */
+  off: boolean;
   now: number;
   children?: ReactNode;
 }) {
   const name = PROVIDER_NAMES[id];
-  const state = snapshot ? connection(snapshot) : "checking";
+  const state = off ? "off" : snapshot ? connection(snapshot) : "checking";
   const { Icon, label } = CONNECTION[state];
   // A linha de estado da spec 003, sem o nome (que já está ao lado).
   // O "conectado" já está no ícone: fica só a leitura.
-  const detail = snapshot
+  const detail = off
+    ? "desligada, sem leitura"
+    : snapshot
     ? settingsLine(snapshot, now).replace(`${name}: `, "").replace(/^conectado, /, "")
     : "sem dados";
   return (
@@ -355,6 +363,8 @@ export function Settings({ api }: { api: SettingsApi }) {
         return api.setAutostart(step.value);
       case "autoUpdate":
         return api.setAutoUpdate(step.value);
+      case "hideInFullscreen":
+        return api.setHideInFullscreen(step.value);
       case "shortcut":
         return step.value === null ? api.clearShortcut() : api.setShortcut(step.value);
       case "notchProviders":
@@ -544,6 +554,22 @@ export function Settings({ api }: { api: SettingsApi }) {
                   touch("visible", e.target.checked);
                   run(api.setVisible(e.target.checked));
                 }}
+              />
+            </label>
+            <label className="setting-row setting-row--divided">
+              <span className="setting-row__text">
+                <span className="card__title">Esconder com um app em tela cheia</span>
+                <span className="card__lead" id="fullscreen-lead">
+                  Jogos, vídeos e apresentações ficam sem o notch por cima. Ele volta quando você sai da tela cheia.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                role="switch"
+                className="switch"
+                aria-describedby="fullscreen-lead"
+                checked={view.hideInFullscreen}
+                onChange={(e) => run(api.setHideInFullscreen(e.target.checked))}
               />
             </label>
             <label className="setting-row setting-row--divided">
@@ -772,6 +798,7 @@ export function Settings({ api }: { api: SettingsApi }) {
           <p className="section-lead">
             As IAs que o AI Notch acompanha, o estado de cada uma e quais aparecem no notch, na ordem da lista. Uma IA
             ligada só aparece no notch quando tem algo a mostrar: sem login, ela mostra o "!" por alguns minutos e some.
+            Com "No notch" desmarcado, a IA sai do notch e o app para de ler o consumo dela.
           </p>
           <ProviderTable
             list={view.notchProviders}

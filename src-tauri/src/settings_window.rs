@@ -49,6 +49,8 @@ pub struct SettingsView {
     pub autostart: bool,
     /// Busca automática de atualizações (spec 007, contracts/preferencia-atualizacao.md).
     pub auto_update: bool,
+    /// Esconder com um app em tela cheia (spec 022).
+    pub hide_in_fullscreen: bool,
     pub warnings: Vec<String>,
     pub update: Option<UpdateView>,
     /// Estado de cada provedor, na ordem Claude e Codex, para as linhas da
@@ -219,6 +221,7 @@ pub fn build_view(
         fitted_percent: None,
         autostart,
         auto_update: true,
+        hide_in_fullscreen: true,
         warnings: warning_texts(warnings),
         update: update.map(|u| UpdateView {
             label: u.label,
@@ -255,6 +258,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
             appearance_view(v.mode, v.edge, v.effect, v.rest_opacity, &rt.loaded.theme);
         view.appearance.shortcut = rt.prefs.shortcut.clone();
         view.auto_update = rt.prefs.auto_update_enabled();
+        view.hide_in_fullscreen = rt.prefs.hide_in_fullscreen_enabled();
         let chosen = rt.form().chosen;
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
@@ -440,6 +444,19 @@ pub fn set_autostart<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsVi
     current_view(&app)
 }
 
+/// Esconder com um app em tela cheia (spec 022): a próxima volta de
+/// `fullscreen` aplica a escolha.
+#[tauri::command]
+pub fn set_hide_in_fullscreen<R: Runtime>(app: AppHandle<R>, enabled: bool) -> SettingsView {
+    if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
+        let mut rt = runtime.lock().unwrap();
+        let mut prefs = rt.prefs.clone();
+        prefs.hide_in_fullscreen = Some(enabled);
+        rt.update_prefs(prefs);
+    }
+    current_view(&app)
+}
+
 /// Modo "Sempre visível" ou "Escondido, aparece ao passar o mouse" (FR-001).
 #[tauri::command]
 pub fn set_visibility_mode<R: Runtime>(app: AppHandle<R>, mode: Mode) -> SettingsView {
@@ -516,6 +533,10 @@ pub fn set_notch_providers<R: Runtime>(
             rt.update_prefs(prefs);
             rt.rows = rows;
         });
+        // Uma IA religada é lida já, sem esperar a volta do laço (spec 023).
+        if let Some(p) = app.try_state::<providers::Providers>() {
+            p.wake();
+        }
     }
     current_view(&app)
 }

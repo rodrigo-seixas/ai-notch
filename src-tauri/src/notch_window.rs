@@ -52,6 +52,8 @@ pub struct NotchRuntime {
     /// Área útil do monitor do notch, em px lógicos (spec 021): a forma nunca
     /// passa dela. `None` até a janela saber em que monitor está.
     pub work: Option<(f64, f64)>,
+    /// Escondido por causa de um app em tela cheia (spec 022). Não é salvo.
+    pub fullscreen: bool,
 }
 
 /// Janela ampliada para o card, com o canto de antes para voltar exatamente.
@@ -117,6 +119,11 @@ impl NotchRuntime {
             chosen: self.prefs.shape.unwrap_or(self.loaded.theme.shape),
             rows: self.rows,
         }
+    }
+
+    /// O notch deve estar na tela: ligado e sem app em tela cheia (spec 022).
+    pub fn on_screen(&self) -> bool {
+        self.prefs.visible && !self.fullscreen
     }
 
     pub fn hover_mode(&self) -> bool {
@@ -294,6 +301,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         revealed: false,
         rows: 1,
         work: None,
+        fullscreen: false,
     }
 }
 
@@ -418,6 +426,31 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Um app entrou ou saiu da tela cheia no monitor do notch (spec 022). A
+/// preferência "Mostrar o notch na tela" não muda.
+pub fn set_fullscreen<R: Runtime>(app: &AppHandle<R>, fullscreen: bool) {
+    let change = {
+        let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+            return;
+        };
+        let mut rt = runtime.lock().unwrap();
+        let before = rt.on_screen();
+        rt.fullscreen = fullscreen;
+        (rt.on_screen() != before).then(|| rt.on_screen())
+    };
+    if let Some(visible) = change {
+        apply_visibility(app, visible);
+    }
+}
+
+/// Põe o notch na tela ou o tira dela, conforme o estado atual.
+fn sync_visibility<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() {
+        let visible = runtime.lock().unwrap().on_screen();
+        apply_visibility(app, visible);
+    }
+}
+
 fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
     let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
         return;
@@ -457,7 +490,7 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
 
 /// Caixa "Mostrar o notch na tela" das Configurações: alterna e salva (FR-004).
 pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
-    let visible = {
+    {
         let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
             return;
         };
@@ -467,9 +500,8 @@ pub fn toggle_visibility<R: Runtime>(app: &AppHandle<R>) {
             ..runtime.prefs.clone()
         };
         runtime.update_prefs(prefs);
-        runtime.prefs.visible
-    };
-    apply_visibility(app, visible);
+    }
+    sync_visibility(app);
     tray::refresh(app);
 }
 
@@ -504,12 +536,17 @@ pub fn start_shortcut<R: Runtime>(app: &AppHandle<R>) {
 
 /// O atalho foi apertado (research.md R5).
 pub fn on_shortcut<R: Runtime>(app: &AppHandle<R>) {
-    let Some(prefs) = app
-        .try_state::<Mutex<NotchRuntime>>()
-        .map(|rt| rt.lock().unwrap().prefs.clone())
-    else {
+    let Some((prefs, fullscreen)) = app.try_state::<Mutex<NotchRuntime>>().map(|rt| {
+        let rt = rt.lock().unwrap();
+        (rt.prefs.clone(), rt.fullscreen)
+    }) else {
         return;
     };
+    // Com um app em tela cheia, o atalho não faz nada: mudaria uma preferência
+    // sem o usuário ver o resultado (spec 022, FR-005).
+    if fullscreen {
+        return;
+    }
     match shortcut::shortcut_action(&prefs, shortcut::mouse_button_down()) {
         shortcut::Action::Ignore => {}
         shortcut::Action::ToggleVisible => {
@@ -534,7 +571,7 @@ pub fn on_second_instance<R: Runtime>(app: &AppHandle<R>) {
         let prefs = preferences::on_second_instance(runtime.prefs.clone());
         runtime.update_prefs(prefs);
     }
-    apply_visibility(app, true);
+    sync_visibility(app);
     tray::refresh(app);
 }
 
@@ -1183,6 +1220,7 @@ mod tests {
             revealed: false,
             rows: 1,
             work: None,
+            fullscreen: false,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -1212,6 +1250,7 @@ mod tests {
             revealed: false,
             rows: 1,
             work: None,
+            fullscreen: false,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
@@ -1325,6 +1364,7 @@ mod tests {
             revealed: false,
             rows: 1,
             work: None,
+            fullscreen: false,
         }
     }
 
@@ -1438,5 +1478,18 @@ mod tests {
         assert_eq!(json["visibility"]["mode"], "hover");
         assert_eq!(json["visibility"]["restOpacity"], 1.0);
         assert_eq!(json["revealed"], true);
+    }
+
+    #[test]
+    fn fullscreen_hides_without_touching_the_saved_choice() {
+        // Spec 022, FR-001 e FR-004.
+        let mut rt = runtime_with(Preferences::default(), 1.0);
+        assert!(rt.on_screen());
+        rt.fullscreen = true;
+        assert!(!rt.on_screen() && rt.prefs.visible);
+        // Escondido pelo usuário: sair da tela cheia não o traz de volta.
+        rt.prefs.visible = false;
+        rt.fullscreen = false;
+        assert!(!rt.on_screen());
     }
 }
