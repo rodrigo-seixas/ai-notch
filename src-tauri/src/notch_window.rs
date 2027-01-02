@@ -967,7 +967,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
                 Err(_) => return,
             },
         };
-        let width = rt.loaded.theme.usage.card.width * rt.scale();
+        let width = placement::card_width(rt.loaded.theme.usage.card.width, rt.scale());
         (rt.layout(), width, closed, rt.visibility().edge)
     };
     let monitor_scale = window.scale_factor().unwrap_or(1.0);

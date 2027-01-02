@@ -32,4 +32,5 @@
 - [x] T011 PRIVACY.md, aviso do instalador, README e THIRD-PARTY-NOTICES com o Gemini
 - [x] T012 Versão 0.18.0
 - [x] T013 Revisão do qa-engineer (ajustes aplicados: erros só pela saída de erro e por palavra inteira, primeiro login vs login vencido, balde estranho de terceiros não derruba a leitura, filho do CLI com a saída aberta, testes de reinício inválido, do estado `error` e do plano pago no card) e `/security-review` (nenhuma vulnerabilidade de alta confiança)
+- [x] T015 Card de detalhes 20% menor sem mudar o notch (FR-011): `CARD_SIZE` 0,8 e `card_width` em `src-tauri/src/placement.rs` (reserva das laterais e largura do card aberto em `notch_window.rs`); variáveis próprias do card em `src/notch/themeToCss.ts` e `src/notch/notch.css`; testes em `placement.rs` e `themeToCss.test.ts`
 - [ ] T014 Validação do Rodrigo no Windows (SC-001)

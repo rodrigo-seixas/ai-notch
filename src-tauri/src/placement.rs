@@ -119,6 +119,16 @@ pub const CARD_RESERVE: f64 = 320.0;
 /// Largura mínima do card de detalhes, em px lógicos na escala 1: a janela
 /// fechada nunca é mais estreita que isso mais as margens (spec 006, R8).
 pub const CARD_MIN_WIDTH: f64 = 200.0;
+/// Tamanho do card de detalhes em relação ao notch (pedido do Rodrigo,
+/// 01/01/2027): 20% menor, sem mudar o notch. Igual a `CARD_SIZE` no
+/// frontend (`themeToCss.ts`).
+pub const CARD_SIZE: f64 = 0.8;
+
+/// Largura do card de detalhes, em px lógicos, para a largura do tema e a
+/// escala do notch: já com o `CARD_SIZE` e arredondada.
+pub fn card_width(theme_width: f64, scale: f64) -> f64 {
+    (theme_width * scale * CARD_SIZE).round()
+}
 /// IAs que o notch mostra no máximo (spec 006, FR-004).
 pub const MAX_ROWS: u8 = crate::preferences::NOTCH_PROVIDERS.len() as u8;
 
@@ -183,7 +193,7 @@ fn side_layout(l: &mut Layout, theme: &Theme, scale: f64, edge: Edge) {
     if l.shape != Shape::Card {
         std::mem::swap(&mut l.pill.width, &mut l.pill.height);
     }
-    let reserve = (theme.usage.card.width * scale).round() + (CARD_GAP * scale).ceil();
+    let reserve = card_width(theme.usage.card.width, scale) + (CARD_GAP * scale).ceil();
     // Folga acima e abaixo da forma: o card mais alto cabe mesmo preso ao pé
     // ou ao topo da área útil, sem a janela mover o canto (revisão de QA).
     let pad = ((CARD_RESERVE * scale).ceil() - l.pill.height).max(0.0);
@@ -2379,7 +2389,25 @@ mod tests {
     // Spec 014: notch vertical nas laterais.
 
     fn side_reserve(theme: &Theme) -> f64 {
-        theme.usage.card.width.round() + CARD_GAP.ceil()
+        card_width(theme.usage.card.width, 1.0) + CARD_GAP.ceil()
+    }
+
+    #[test]
+    fn card_is_a_fifth_smaller_than_the_notch_without_changing_the_notch() {
+        // Pedido do Rodrigo (01/01/2027): card 20% menor, notch igual.
+        assert_eq!(card_width(280.0, 1.0), 224.0);
+        assert_eq!(card_width(280.0, 1.15), (280.0f64 * 1.15 * 0.8).round());
+        let theme = test_theme();
+        let left = layout_for(&theme, 1.15, Edge::Left, Form::default());
+        let top = layout_for(&theme, 1.15, Edge::Top, Form::default());
+        assert_eq!(
+            left.reserve_side,
+            card_width(theme.usage.card.width, 1.15) + (CARD_GAP * 1.15).ceil()
+        );
+        assert_eq!(
+            (left.pill.width, left.pill.height),
+            (top.pill.height, top.pill.width)
+        );
     }
 
     #[test]
@@ -2696,7 +2724,7 @@ mod tests {
     fn side_card_opens_beside_the_pill_without_moving_the_window() {
         let theme = test_theme();
         let work = rect(0, 0, 1920, 1032);
-        let card_w = theme.usage.card.width;
+        let card_w = card_width(theme.usage.card.width, 1.0);
         // Na esquerda: o card abre à direita da Pílula, dentro da reserva.
         let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
         let origin = (-(left.pill.x as i32), 300);
@@ -2786,10 +2814,10 @@ mod tests {
         let r = settle((1650, 400), &l, &right, false);
         assert_eq!(r.edge, Edge::Right);
         let rl = layout_for(&test_theme(), 1.0, Edge::Right, Form::default());
-        assert_eq!(
-            r.origin.0 as f64 + (rl.pill.x + rl.pill.width) * 1.5,
-            1872.0
-        );
+        // A origem é em pixels físicos inteiros: em 150%, a borda da Pílula
+        // pode ficar a meio pixel da barra (card 20% menor, reserva ímpar).
+        let edge = r.origin.0 as f64 + (rl.pill.x + rl.pill.width) * 1.5;
+        assert!((edge - 1872.0).abs() <= 0.5, "{edge}");
     }
 
     #[test]
@@ -2810,7 +2838,7 @@ mod tests {
     fn side_card_near_the_bottom_does_not_move_the_window() {
         let theme = default_theme();
         let work = rect(0, 0, 1920, 1032);
-        let card_w = theme.usage.card.width;
+        let card_w = card_width(theme.usage.card.width, 1.0);
         let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
         // Pílula com o pé no pé da área útil, e o card mais alto do tema.
         let oy = 1032 - (left.pill.y + left.pill.height) as i32;

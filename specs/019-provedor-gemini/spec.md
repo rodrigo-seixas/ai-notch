@@ -75,6 +75,7 @@ Com o `agy` instalado e o login feito, o notch mostra o anel do Gemini, com o í
 - **FR-008**: O Gemini DEVE entrar na lista do notch e em Provedores, ligado e no fim, como toda IA nova; como as outras IAs de CLI, só aparece no notch quando tem algo a mostrar.
 - **FR-009**: A versão do app DEVE passar para 0.18.0.
 - **FR-010**: O notch DEVE mostrar todas as IAs ligadas e conectadas, sem "+N", crescendo para caber (escolha do Rodrigo, 02/01/2027). Quem achar largo desliga IAs em Provedores.
+- **FR-011**: O card de detalhes (ao passar o mouse) DEVE ficar 20% menor que antes em largura, fonte, espaços, barras e cantos, sem mudar o tamanho do notch (pedido do Rodrigo, 01/01/2027). O card continua acompanhando a escala escolhida em Aparência, mas em 80% dela. Captura: `card-20-menor.png`.
 
 ## Critérios de Sucesso *(obrigatório)*
 

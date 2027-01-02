@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { applyCssVars, revealDuration, stripBox, themeToCss } from "./themeToCss";
+import { applyCssVars, CARD_SIZE, revealDuration, stripBox, themeToCss } from "./themeToCss";
 import { defaultState } from "./fixtures";
 import type { NotchState } from "./types";
 
@@ -77,7 +77,7 @@ describe("themeToCss", () => {
       "--card-fg": "#F5F5F5",
       "--card-muted": "#A3A3A3",
       "--card-width": "220px",
-      "--card-radius": "12px",
+      "--card-radius": "10px",
       "--card-x": "0px",
       "--card-y": "0px",
     });
@@ -155,7 +155,7 @@ describe("themeToCss", () => {
         },
       },
     };
-    expect(themeToCss(narrow)["--card-width"]).toBe("150px");
+    expect(themeToCss(narrow)["--card-width"]).toBe("120px");
     const open = {
       ...defaultState,
       card: { x: 4, y: 52, width: 190, height: 160, side: "below" as const },
@@ -186,7 +186,25 @@ describe("themeToCss", () => {
     const narrow = { ...defaultState, windowSize: { width: 220, height: 56 } };
     expect(themeToCss(narrow)["--card-width"]).toBe("220px");
     const wide = { ...defaultState, windowSize: { width: 400, height: 56 } };
-    expect(themeToCss(wide)["--card-width"]).toBe("280px");
+    expect(themeToCss(wide)["--card-width"]).toBe("224px");
+  });
+
+  it("card de detalhes 20% menor que o notch, sem mudar o notch (pedido de 01/01/2027)", () => {
+    const state = { ...defaultState, scale: 1.15, windowSize: { width: 800, height: 56 } };
+    const vars = themeToCss(state);
+    const font = defaultState.theme.font.size;
+    const { width } = defaultState.theme.usage.card;
+    const ring = defaultState.theme.usage.ringWidth;
+    const px = (v: number) => `${v}px`;
+    expect(CARD_SIZE).toBe(0.8);
+    expect(vars["--card-width"]).toBe(px(Math.round(width * 1.15 * CARD_SIZE)));
+    expect(vars["--card-font-size"]).toBe(px(Math.round(font * 1.15 * CARD_SIZE * 0.92)));
+    expect(vars["--card-title-size"]).toBe(px(Math.round(font * 1.15 * CARD_SIZE)));
+    expect(vars["--card-padding"]).toBe(px(Math.round(12 * 1.15 * CARD_SIZE)));
+    expect(parseFloat(vars["--card-bar-width"])).toBeCloseTo(ring * 1.15 * CARD_SIZE);
+    // O notch continua do tamanho da escala.
+    expect(parseFloat(vars["--notch-font-size"])).toBeCloseTo(font * 1.15);
+    expect(parseFloat(vars["--ring-width"])).toBeCloseTo(ring * 1.15);
   });
 });
 
