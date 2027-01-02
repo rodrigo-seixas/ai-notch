@@ -69,7 +69,7 @@
 - [x] T018 `/security-review` no diff (processo externo e dados de conta na resposta) e corrigir os achados reais (SC-006)
 - [x] T019 Revisão do subagente `qa-engineer` e ajustes
 - [x] T020 (manutenção, sem teste próprio) Próxima versão menor (0.4.0) em `package.json`, `src-tauri/Cargo.toml` e lockfiles; `node scripts/check-version.mjs vX.Y.Z`
-- [ ] T021 PR com o instalador do CI; Rodrigo valida os Cenários A, B, C e E do `quickstart.md` e mede o Cenário D por 3 dias (SC-001, SC-003, SC-004)
+- [x] T021 PR com o instalador do CI; Rodrigo valida os Cenários A, B, C e E do `quickstart.md` e mede o Cenário D por 3 dias (SC-001, SC-003, SC-004) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 
 ---
 

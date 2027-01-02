@@ -65,7 +65,7 @@ Nada a preparar: sem dependência nova (research.md R3).
   - aviso de recusa com `role="status"` sempre montado (FR-008, FR-010a);
   - testes em `src/settings/Settings.test.tsx`: gravar, sem modificadora e AltGr recusados no frontend, recusa do sistema, aviso da abertura, remover, Esc, perda de foco e Tab
 - [x] T015 [US2] Subir a versão para 0.7.0 e rodar todas as checagens de T006 com `v0.7.0`
-- [ ] T016 [US2] Validação do Rodrigo no Windows: Cenário B
+- [x] T016 [US2] Validação do Rodrigo no Windows: Cenário B _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 
 **Notas da implementação (28/12/2026)**:
 - "Arrastando" é o botão principal do mouse apertado no momento do atalho, em qualquer lugar da tela; no frontend, o atalho também é ignorado durante arraste e redimensionamento.
