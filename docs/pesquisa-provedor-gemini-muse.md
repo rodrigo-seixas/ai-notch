@@ -20,6 +20,13 @@ _01/01/2027. Pedido do Rodrigo: Gemini e Muse na próxima versão (depois da 0.1
 - Comando `muse usage` mostra a janela atual, o uso da semana, os reinícios e o plano, sem rodar o modelo; aceita `--json`. Fonte secundária: [Muse Code, instalação e uso](https://aq.dev/agents/muse-code/). A página oficial de assinaturas não abriu daqui; a sonda confirma.
 - Login em `~/.config/muse` (`auth.json`). O app **não** lê esse arquivo (mesma regra dos outros provedores); a pasta entra na lista de nomes proibidos da spec.
 
+### Resultado no Windows do Rodrigo (01/01/2027)
+
+- Muse Code 1.5.5 instalado pelo instalador oficial em `%LOCALAPPDATA%\Programs\muse\muse.cmd`.
+- `muse usage --json`, sem plano: `{"schemaVersion":1,"allowance":null,"reason":"no_allowance","hint":null}`. A conta sem assinatura não tem cota: um pedido ao modelo volta com erro 402 de cobrança.
+- O `muse` se recusa a abrir numa pasta que contém a pasta temporária do Windows (a pasta do usuário ou `C:\`): "runtime host failed to start: TMPDIR ... inside the configured workspace". O `muse usage` rodou numa subpasta de Documentos. O app precisa rodar o comando numa pasta neutra (por exemplo, a pasta de dados do AI Notch).
+- Ainda não há amostra de `allowance` preenchido.
+
 ## Sonda
 
 `scripts/gemini-muse-usage-probe.ps1` procura `agy`, `gemini` e `muse` no PATH, mostra a versão e roda `agy usage --json` e `muse usage --json`, com 30 s de limite. E-mail e campos de conta viram `<omitido>`. O resultado vira fixture sintética em `tests/fixtures/<provedor>/`.
