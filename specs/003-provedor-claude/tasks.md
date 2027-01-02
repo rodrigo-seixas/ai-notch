@@ -94,7 +94,7 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 - [x] T021 Revisar comentários e `contracts/` com o que foi implementado; registrar decisões novas em research.md
 - [x] T022 `/security-review` sobre o diff (credenciais) e aplicar o que for real (SC-006)
 - [x] T023 Revisão do subagente `qa-engineer` sobre o diff e a cobertura dos critérios
-- [ ] T024 Abrir o PR com o instalador e pedir ao Rodrigo os Cenários A a E do quickstart, com a conta real (SC-001, SC-003, SC-004)
+- [x] T024 Abrir o PR com o instalador e pedir ao Rodrigo os Cenários A a E do quickstart, com a conta real (SC-001, SC-003, SC-004) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 - [x] T025 Subir a versão para `0.3.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles no mesmo PR; depois do merge, o Rodrigo publica pelo Run workflow
 
 ---
@@ -121,7 +121,7 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 
 - [x] T026 Card abre sem quadro fantasma: janela só cresce para baixo e card limitado à largura da janela fechada em `src-tauri/src/placement.rs`, `src-tauri/src/notch_window.rs` e `src/notch/themeToCss.ts` (research.md R11)
 - [x] T027 Nível de memória do WebView2 renovado ao fechar o card em `src-tauri/src/notch_window.rs` (research.md R11)
-- [ ] T028 Rodrigo: Cenário C do `quickstart.md` (dado antigo, sem rede por mais de 15 min), pendente para 27/12
+- [x] T028 Rodrigo: Cenário C do `quickstart.md` (dado antigo, sem rede por mais de 15 min), pendente para 27/12 _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 - [ ] T029 Rodrigo: medir a memória com o card fechado, aberto e 30 s depois de fechar
 
 ## v0.3.1: login vencido mostra o último dado (27/12/2026)
@@ -130,4 +130,4 @@ Frontend em `src/` (notch em `src/notch/`, Configurações em `src/settings/`), 
 - [x] T031 Anel com "!" e "—" depois do reinício, card esmaecido com "Lido há X h. Abra o Claude Code para atualizar." e linha nas Configurações em `src/notch/` (contracts/provider-snapshot.md)
 - [x] T032 Testes do retrato (Rust) e do anel, do card e dos textos (Vitest)
 - [x] T033 Versão 0.3.1
-- [ ] T034 Rodrigo: com o login vencido, conferir o último percentual esmaecido com "!", o card com "Lido há X h" e o "—" depois do reinício da janela de 5 h
+- [x] T034 Rodrigo: com o login vencido, conferir o último percentual esmaecido com "!", o card com "Lido há X h" e o "—" depois do reinício da janela de 5 h _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_

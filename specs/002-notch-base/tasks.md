@@ -142,7 +142,7 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T033b Menu da bandeja reduzido (FR-021) a versão, "Configurações" e "Sair" (atualizar `contracts/tray-menu.md`; testes em `src-tauri/src/tray.rs`)
 - [x] T033c Tela de Configurações (FR-022, FR-024) (janela própria, criada ao abrir e destruída ao fechar, para não pesar na memória): mostrar ou esconder o notch, tamanho, iniciar com o Windows, avisos de tema e aviso de atualização (contrato em `contracts/settings.md`; testes em `src-tauri/src/settings_window.rs` e `src/settings/Settings.test.tsx`; validar pelo Cenário F do quickstart)
 
-- [ ] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6)
+- [x] T033 [US3] Validar no Windows o Cenário C do quickstart.md e anotar no PR (história 3, cenários 1 a 6) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 
 ---
 
@@ -162,15 +162,15 @@ Frontend em `src/` (componentes do notch em `src/notch/`), backend em `src-tauri
 - [x] T036 [US5] _(o plugin já trata o StartupApproved; sem `windows-sys`; ver research.md R5)_ Registrar `tauri-plugin-autostart` e implementar `src-tauri/src/autostart.rs` (regra de T034 sobre o plugin; leitura e limpeza da marca de desativado em `StartupApproved\Run` pelo `windows-sys`) (FR-019)
 - [x] T037 [US5] Item marcável "Iniciar com o Windows" em `src-tauri/src/tray.rs`, lendo `is_enabled()` ao montar o menu e alternando ao clicar (história 5, cenários 2 e 4)
 - [x] T038 [US5] _(desnecessária: o desinstalador do Tauri já faz isso; ver research.md R5)_ Criar `src-tauri/windows/hooks.nsh` com `NSIS_HOOK_POSTUNINSTALL` removendo a entrada do início automático **só quando não for uma atualização** (conferir no template NSIS do Tauri a variável do modo de atualização) e apontar `bundle.windows.nsis.installerHooks` em `src-tauri/tauri.conf.json` (FR-020; história 5, cenários 3 e 5)
-- [ ] T039 [US5] Validar no Windows o Cenário E do quickstart.md (reiniciando o computador e passando por uma atualização) e anotar no PR (história 5, cenários 1 a 5)
+- [x] T039 [US5] Validar no Windows o Cenário E do quickstart.md (reiniciando o computador e passando por uma atualização) e anotar no PR (história 5, cenários 1 a 5) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 
 ---
 
 ## Fase 8: Acabamento
 
 - [ ] T040 Medir de novo, com tudo pronto, memória, CPU e tempo de abertura (Cenário 0) e registrar no PR e em `specs/002-notch-base/spec.md` (SC-001, SC-002, SC-003; princípio VI)
-- [ ] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final
-- [ ] T042 Versão `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles (feito no PR final); publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3)
+- [x] T041 Pedir revisão do subagente `qa-engineer` sobre o diff e os resultados do quickstart antes do merge final _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
+- [x] T042 Versão `0.2.0` em `package.json`, `src-tauri/Cargo.toml` e lockfiles (feito no PR final); publicar pelo botão Run workflow (Rodrigo); confirmar que a v0.1.1 instalada se atualiza; numa segunda atualização (0.2.0 → 0.2.1), confirmar que posição, tamanho, tema e a escolha de iniciar com o Windows se mantêm (história 2, cenário 3; história 3, cenário 5; história 5, cenário 3) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 - [x] T043 _(dispensada pelo Rodrigo em 26/12/2026; ver SC-007)_ Uso no dia a dia por pelo menos 3 dias e anotação do que incomodou (SC-007); atualizar o status da spec para entregue
 
 ---

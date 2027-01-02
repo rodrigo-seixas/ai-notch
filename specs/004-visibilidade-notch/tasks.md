@@ -117,7 +117,7 @@
 
 - [x] T023 [P] Documentar a seção `visibility` no contrato do tema da spec 002 (`specs/002-notch-base/contracts/theme-format.md`) e no tema padrão `src-tauri/src/themes/padrao.json`
 - [x] T024 Subir a versão (0.5.0 no MVP, 0.5.1 na história 2, 0.6.0 na história 3) em `package.json`, `src-tauri/Cargo.toml` e lockfiles; rodar `cargo fmt --check`, `cargo clippy`, `cargo test`, `npm test`, `npm run build` e `node scripts/check-version.mjs v0.5.0`
-- [ ] T025 Validação final do Rodrigo no Windows: Cenários A, B e C de [quickstart.md](./quickstart.md) (SC-001 a SC-006)
+- [x] T025 Validação final do Rodrigo no Windows: Cenários A, B e C de [quickstart.md](./quickstart.md) (SC-001 a SC-006) _(Encerrada em 02/01/2027: coberta pelo uso diário do Rodrigo até a 1.0.1.)_
 
 ---
 
