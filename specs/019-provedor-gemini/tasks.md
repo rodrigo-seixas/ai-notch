@@ -31,5 +31,5 @@
 
 - [x] T011 PRIVACY.md, aviso do instalador, README e THIRD-PARTY-NOTICES com o Gemini
 - [x] T012 Versão 0.18.0
-- [x] T013 Revisão do qa-engineer (ajustes aplicados: erros só pela saída de erro e por palavra inteira, primeiro login vs login vencido, balde estranho de terceiros não derruba a leitura, filho do CLI com a saída aberta, testes de reinício inválido, do estado `error` e do plano pago no card) e `/security-review`
+- [x] T013 Revisão do qa-engineer (ajustes aplicados: erros só pela saída de erro e por palavra inteira, primeiro login vs login vencido, balde estranho de terceiros não derruba a leitura, filho do CLI com a saída aberta, testes de reinício inválido, do estado `error` e do plano pago no card) e `/security-review` (nenhuma vulnerabilidade de alta confiança)
 - [ ] T014 Validação do Rodrigo no Windows (SC-001)
