@@ -106,10 +106,23 @@ pub struct Finished {
 /// entrada, escondido e preso ao Job Object como os outros. Cada saída é
 /// limitada a `MAX_LINE`; passou disso, `Unreadable`.
 pub async fn run_to_end(launch: &Launch, timeout: Duration) -> Result<Finished, FailReason> {
+    run_to_end_in(launch, timeout, None).await
+}
+
+/// `run_to_end` numa pasta de trabalho escolhida (spec 020: o Claude Code
+/// grava a sessão na pasta em que roda).
+pub async fn run_to_end_in(
+    launch: &Launch,
+    timeout: Duration,
+    dir: Option<&std::path::Path>,
+) -> Result<Finished, FailReason> {
     use std::sync::{Arc, Mutex};
     use tokio::io::AsyncReadExt;
     let mut command = command(launch, Stdio::piped());
     command.stdin(Stdio::null());
+    if let Some(dir) = dir {
+        command.current_dir(dir);
+    }
     let Ok(mut child) = command.spawn() else {
         return Err(FailReason::Spawn);
     };

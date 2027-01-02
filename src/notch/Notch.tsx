@@ -84,8 +84,15 @@ function statusLabel(s: ProviderSnapshot): string {
 export function ProviderPart({ snapshot, warningAt, criticalAt, both, inside = false }: ProviderPartProps) {
   const name = PROVIDER_NAMES[snapshot.provider];
   if (isDisconnected(snapshot)) return <Disconnected provider={snapshot.provider} />;
+  // No Furo, o círculo só tem lugar para o anel: o "!" vira um selo no canto
+  // de cima, como o ícone da IA no de baixo (bug de 02/01/2027: ao lado do
+  // anel, ele achatava e empurrava o anel para fora do centro).
   const alert = snapshot.status === "needsAuth" && (
-    <span className="notch__alert" role="img" aria-label={alertLabel(snapshot.provider)}>
+    <span
+      className={`notch__alert${inside ? " notch__alert--badge" : ""}`}
+      role="img"
+      aria-label={alertLabel(snapshot.provider)}
+    >
       !
     </span>
   );
