@@ -4,7 +4,8 @@ _01/01/2027. Pedido do Rodrigo: Gemini e Muse na próxima versão (depois da 0.1
 
 ## Decidido
 
-- Os dois entram na próxima versão, cada um com a sua spec, depois do `/spec-provider`.
+- O Gemini entra na 0.18.0 pelo Antigravity CLI (decisão do Rodrigo, 01/01/2027).
+- O Muse fica de fora por enquanto (decisão do Rodrigo, 02/01/2027): o plano gratuito da Meta vale só para o app Muse (chat, com limite semanal), que não tem leitura oficial; o Muse Code da conta dele responde `no_allowance`. Volta quando houver um plano do Muse Code para validar.
 - O caminho é o mesmo do Codex, do Grok e do Copilot: perguntar ao CLI instalado, sem ler o login dele.
 
 ## Gemini
