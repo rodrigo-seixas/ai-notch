@@ -57,8 +57,11 @@ function Probe($label, $names, $usageArgs, $folders) {
   if ($null -eq $cmd) {
     foreach ($f in $folders) {
       foreach ($n in $names) {
-        $path = Join-Path ([Environment]::ExpandEnvironmentVariables($f)) "$n.exe"
-        if (Test-Path $path) { $cmd = Get-Item $path; Write-Host "Achado fora do PATH." -ForegroundColor Yellow; break }
+        foreach ($ext in @("exe", "cmd")) {
+          $path = Join-Path ([Environment]::ExpandEnvironmentVariables($f)) "$n.$ext"
+          if (Test-Path $path) { $cmd = Get-Item $path; Write-Host "Achado fora do PATH." -ForegroundColor Yellow; break }
+        }
+        if ($cmd) { break }
       }
       if ($cmd) { break }
     }
