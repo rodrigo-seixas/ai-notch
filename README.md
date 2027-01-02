@@ -3,7 +3,7 @@ Acompanhe seus tokens de forma simples e personalizável
 
 ## Status
 
-Em construção, versão 0.18. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok, do GitHub Copilot e do Gemini (pelo Antigravity CLI) você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
+Versão 1.0, a primeira oficial. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok, do GitHub Copilot e do Gemini (pelo Antigravity CLI) você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
 
 - Personalização do notch (o diferencial do projeto): [docs/personalizacao.md](docs/personalizacao.md)
 

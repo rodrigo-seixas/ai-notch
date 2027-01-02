@@ -73,7 +73,7 @@ Com o `agy` instalado e o login feito, o notch mostra o anel do Gemini, com o í
 - **FR-006**: Nenhum e-mail, nome da conta ou texto do CLI DEVE ir para o log; só um motivo curto e fixo.
 - **FR-007**: A leitura do Gemini NÃO DEVE atrasar a dos outros provedores em mais que o tempo limite (20 s): as IAs são lidas uma de cada vez, como desde a spec 005, e um `agy` travado é encerrado no tempo limite.
 - **FR-008**: O Gemini DEVE entrar na lista do notch e em Provedores, ligado e no fim, como toda IA nova; como as outras IAs de CLI, só aparece no notch quando tem algo a mostrar.
-- **FR-009**: A versão do app DEVE passar para 0.18.0.
+- **FR-009**: A versão do app DEVE passar para 1.0.0, a primeira versão oficial (decisão do Rodrigo, 01/01/2027; seria 0.18.0).
 - **FR-010**: O notch DEVE mostrar todas as IAs ligadas e conectadas, sem "+N", crescendo para caber (escolha do Rodrigo, 02/01/2027). Quem achar largo desliga IAs em Provedores.
 - **FR-011**: O card de detalhes (ao passar o mouse) DEVE ficar 20% menor que antes em largura, fonte, espaços, barras e cantos, sem mudar o tamanho do notch (pedido do Rodrigo, 01/01/2027). O card continua acompanhando a escala escolhida em Aparência, mas em 80% dela. Captura: `card-20-menor.png`.
 - **FR-012**: O tamanho padrão do notch (o mesmo da 0.17.0, escala 1,15) DEVE aparecer como 100% em Aparência, sem mudar o tamanho na tela (pedido do Rodrigo, 01/01/2027). A faixa vai de 50% a 175% do padrão, em passos de 5 no slider e de 10 nos botões. O card de detalhes não teve relação com o 115%: ele vinha da 0.17.0.

@@ -20,7 +20,7 @@ pub const MAX_SCALE: f64 = 2.01;
 /// a 3, com o tamanho padrão 15% maior (v0.17.0).
 pub const CURRENT_VERSION: u32 = 3;
 /// Tamanho padrão do notch (v0.17.0, pedido do Rodrigo: 15% maior que o
-/// 100% de antes). O botão "Padrão" volta a ele, e desde a 0.18.0 a tela o
+/// 100% de antes). O botão "Padrão" volta a ele, e desde a 1.0.0 a tela o
 /// mostra como 100% (`placement::scale_percent`).
 pub const DEFAULT_SCALE: f64 = 1.15;
 /// O tema padrão cresceu 20%: o 100% novo é o 120% antigo.
