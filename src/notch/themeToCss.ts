@@ -33,12 +33,17 @@ export function revealDuration(state: NotchState, reducedMotion: boolean): numbe
   return reducedMotion || v.effect === "none" ? 0 : v.effectMs;
 }
 
+/** Card de detalhes 20% menor que o notch (pedido do Rodrigo, 01/01/2027).
+ * Igual a `placement::CARD_SIZE` no Rust. */
+export const CARD_SIZE = 0.8;
+
 export function themeToCss(
   state: NotchState,
   devicePixelRatio = 1,
   reducedMotion = false,
 ): NotchCssVars {
   const { theme, scale, pill, margin, card, visibility } = state;
+  const cardScale = scale * CARD_SIZE;
   // O traço desenhado nunca passa da região de 8 px físicos.
   const strip = stripBox(pill.x, pill.width, visibility.stripLength);
   // Na lateral, o traço fica em pé, na altura da forma (spec 014, R6).
@@ -96,10 +101,14 @@ export function themeToCss(
     "--card-muted": usage.card.muted,
     // O card nunca é mais largo que a janela fechada (research.md R11), que
     // tem no mínimo a largura mínima do card (spec 006, research.md R8).
-    "--card-width": px(card ? card.width : Math.min(usage.card.width * scale, state.windowSize.width)),
-    "--card-radius": px(usage.card.cornerRadius * scale),
-    "--card-font-size": px(Math.round(theme.font.size * scale * 0.92)),
-    "--card-padding": px(Math.round(12 * scale)),
+    // O card é 20% menor que o notch (CARD_SIZE, igual ao Rust); o notch não muda.
+    "--card-width": px(card ? card.width : Math.min(Math.round(usage.card.width * cardScale), state.windowSize.width)),
+    "--card-radius": px(Math.round(usage.card.cornerRadius * cardScale)),
+    "--card-font-size": px(Math.round(theme.font.size * cardScale * 0.92)),
+    "--card-padding": px(Math.round(12 * cardScale)),
+    "--card-title-size": px(Math.round(theme.font.size * cardScale)),
+    "--card-gap": px(Math.round(theme.font.size * cardScale * 0.5)),
+    "--card-bar-width": px(usage.ringWidth * cardScale),
     // Modo escondido (specs/004-visibilidade-notch/contracts/theme-visibility.md).
     "--notch-strip-thickness": px(Math.min(visibility.stripThickness * scale, stripMax)),
     "--notch-strip-color": visibility.stripColor,

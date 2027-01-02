@@ -1,0 +1,1 @@
+Error: 401 Unauthorized: your session has expired for sentinela@example.invalid. Run agy to sign in again.

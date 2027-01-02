@@ -144,7 +144,7 @@ pub struct ProviderSnapshot {
 /// Quantas IAs o notch mostra (spec 006, research.md R4), com a mesma regra
 /// do frontend (`notchProviders`, spec 005): o Claude depois da primeira
 /// tentativa; o Codex só quando tem algo a mostrar. No mínimo 1, para o
-/// aviso "AI Notch"; no máximo 4.
+/// aviso "AI Notch"; no máximo todas as IAs do app (spec 019, sem "+N").
 /// Só contam as IAs ligadas na lista do notch (spec 016).
 pub fn notch_rows(snapshots: &[ProviderSnapshot], chosen: &[&str]) -> u8 {
     let shown = snapshots
@@ -153,8 +153,9 @@ pub fn notch_rows(snapshots: &[ProviderSnapshot], chosen: &[&str]) -> u8 {
         .filter(|s| chosen.contains(&s.provider))
         .filter(|s| match s.provider {
             // Sem login, o Codex também aparece como "!" até sumir (spec 011).
-            // O Grok (spec 012) e o Copilot (spec 018) seguem a mesma regra.
-            "codex" | "grok" | "copilot" => {
+            // O Grok (spec 012), o Copilot (spec 018) e o Gemini (spec 019)
+            // seguem a mesma regra.
+            "codex" | "grok" | "copilot" | "gemini" => {
                 matches!(
                     s.status,
                     ProviderStatus::Ok
@@ -166,7 +167,7 @@ pub fn notch_rows(snapshots: &[ProviderSnapshot], chosen: &[&str]) -> u8 {
             _ => !(s.status == ProviderStatus::None && s.none_reason.is_none()),
         })
         .count();
-    shown.clamp(1, 4) as u8
+    shown.clamp(1, usize::from(crate::placement::MAX_ROWS)) as u8
 }
 
 /// Estado que muda com as tentativas (sem o "envelhecimento", calculado no
@@ -872,6 +873,7 @@ mod tests {
                         "codex" => "codex",
                         "grok" => "grok",
                         "copilot" => "copilot",
+                        "gemini" => "gemini",
                         _ => "claude",
                     },
                     status: match s["status"].as_str().unwrap() {

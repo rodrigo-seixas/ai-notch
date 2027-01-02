@@ -14,8 +14,9 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const base: SettingsView = {
   version: "0.2.0",
   visible: true,
-  scalePercent: 115,
+  scalePercent: 100,
   scale: 1.15,
+  defaultScale: 1.15,
   canGrow: true,
   canShrink: true,
   isDefaultSize: true,
@@ -269,7 +270,7 @@ describe("tela de Configurações", () => {
   it("mostra versão, tamanho e as opções do estado", async () => {
     const el = await render(fakeApi().api);
     expect(el.textContent).toContain("AI Notch v0.2.0");
-    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("115%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
     expect(el.textContent).toContain("Você está na versão mais recente.");
     expect(button(el, "Tamanho padrão").disabled).toBe(true);
   });
@@ -345,7 +346,7 @@ describe("tela de Configurações", () => {
     const autostart = el.querySelectorAll<HTMLInputElement>("input[type=checkbox]")[1];
     await act(async () => autostart.click());
     expect(el.querySelector("[role=alert]")?.textContent).toContain("Não foi possível aplicar");
-    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("115%");
+    expect(el.querySelector('output[for="notch-size"]')!.textContent).toBe("100%");
   });
 
   it("lê o estado de novo quando a tela volta a ter foco", async () => {
@@ -494,7 +495,8 @@ describe("tela de Configurações", () => {
 
 describe("atalho por seleção (spec 004b, história 2; spec 011, história 2)", () => {
   const warning = (el: HTMLElement) => el.querySelector("#shortcut-warning")!.textContent;
-  const preview = (el: HTMLElement) => el.querySelector("#shortcut-current")!.textContent;
+  // O atalho aparece em chips; o nome acessível diz o atalho por extenso.
+  const preview = (el: HTMLElement) => el.querySelector("#shortcut-current")!.getAttribute("aria-label");
   const mod = (el: HTMLElement, label: string) =>
     [...el.querySelectorAll<HTMLLabelElement>(".shortcut__mod")].find((l) => l.textContent === label)!
       .querySelector("input")!;
@@ -509,7 +511,8 @@ describe("atalho por seleção (spec 004b, história 2; spec 011, história 2)",
   it("caixas Ctrl, Alt, Shift e Win, lista de teclas e prévia; nada de gravar teclas (FR-003, FR-004)", async () => {
     const el = await render(fakeApi().api);
     const field = el.querySelector("fieldset.shortcut")!;
-    expect(field.querySelector("legend")!.textContent).toBe("Atalho para mostrar e esconder");
+    const title = el.querySelector(`#${field.getAttribute("aria-labelledby")}`)!;
+    expect(title.textContent!.trim()).toBe("Atalho para mostrar e esconder");
     expect([...el.querySelectorAll(".shortcut__mod")].map((l) => l.textContent)).toEqual(["Ctrl", "Alt", "Shift", "Win"]);
     const options = [...keySelect(el).options].map((o) => o.value);
     expect(options[0]).toBe("");
@@ -591,6 +594,26 @@ describe("atalho por seleção (spec 004b, história 2; spec 011, história 2)",
     await pickKey(el, "");
     expect(api.clearShortcut).toHaveBeenCalled();
     expect(preview(el)).toBe("Atalho: nenhum");
+  });
+
+  it("Geral no layout novo: chaves com explicação, atalho em chips, Alterar abre as caixas e × remove (01/01/2027)", async () => {
+    const { api } = fakeApi({ ...base, appearance: { ...base.appearance, shortcut: "Ctrl+Shift+N" } });
+    const el = await render(api);
+    const switches = [...el.querySelectorAll<HTMLInputElement>('#panel-general input[role="switch"]')];
+    expect(switches).toHaveLength(2);
+    expect(el.querySelector(`#${switches[0].getAttribute("aria-describedby")}`)!.textContent).toMatch(/indicador flutuante/);
+    expect(el.querySelector(`#${switches[1].getAttribute("aria-describedby")}`)!.textContent).toMatch(/segundo plano/);
+    expect([...el.querySelectorAll("#shortcut-current kbd")].map((k) => k.textContent)).toEqual(["Ctrl", "Shift", "N"]);
+    const editor = el.querySelector<HTMLElement>("#shortcut-editor")!;
+    expect(editor.hidden).toBe(true);
+    await act(async () => button(el, "Alterar").click());
+    expect(editor.hidden).toBe(false);
+    expect(button(el, "Concluir").getAttribute("aria-expanded")).toBe("true");
+    await act(async () => button(el, "Concluir").click());
+    expect(editor.hidden).toBe(true);
+    await act(async () => el.querySelector<HTMLButtonElement>('button[aria-label="Remover o atalho"]')!.click());
+    expect(api.clearShortcut).toHaveBeenCalled();
+    expect(el.querySelector("#shortcut-current")!.textContent).toMatch(/Nenhum/);
   });
 
   it("campos nativos, alcançáveis por Tab e com nome (cenário 6)", async () => {
@@ -967,7 +990,7 @@ describe("spec 011: atalho, Salvar e Provedores (revisão de QA)", () => {
     await pickKey(el, "M");
     expect(warning(el)).toBe("Não foi possível aplicar o atalho. Tente de novo.");
     expect(el.querySelector<HTMLSelectElement>(".shortcut__key select")!.value).toBe("N");
-    expect(el.querySelector("#shortcut-current")!.textContent).toBe("Atalho: Ctrl + Alt + N");
+    expect(el.querySelector("#shortcut-current")!.getAttribute("aria-label")).toBe("Atalho: Ctrl + Alt + N");
     expect(el.textContent).not.toContain("verificando");
     // Os campos voltaram ao que vale: outra mudança pode ser salva.
     await act(async () => el.querySelectorAll<HTMLInputElement>('input[name="notch-shape"]')[1].click());
@@ -1129,17 +1152,18 @@ describe("nova Aparência (spec 015)", () => {
     expect(el.querySelectorAll(".chip input[name='reveal-effect']")).toHaveLength(6);
   });
 
-  it("slider de tamanho de 50% a 200%, pelo Rust (FR-006)", async () => {
+  it("slider de tamanho de 50% a 175% do padrão, pelo Rust (FR-006; padrão = 100%)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
     const size = el.querySelector<HTMLInputElement>("#notch-size")!;
-    expect([size.min, size.max, size.step, size.value]).toEqual(["50", "200", "5", "115"]);
+    expect([size.min, size.max, size.step, size.value]).toEqual(["50", "175", "5", "100"]);
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
       setter.call(size, "130");
       size.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    expect(api.setScaleExact).toHaveBeenCalledWith(1.3);
+    // 130% do padrão: a escala é 1,3 × 1,15.
+    expect(api.setScaleExact).toHaveBeenCalledWith((130 * 1.15) / 100);
     expect(button(el, "Tamanho padrão").textContent).toBe("Padrão");
   });
 
@@ -1170,7 +1194,7 @@ describe("nova Aparência (spec 015)", () => {
     api.setScaleExact = vi.fn(
       (scale: number) =>
         new Promise<SettingsView>((done) =>
-          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round(scale * 100), isDefaultSize: scale === 1.15 }))),
+          pending.push(() => done((state = { ...state, scale, scalePercent: Math.round((scale / 1.15) * 100), isDefaultSize: scale === 1.15 }))),
         ),
     );
     const el = await render(api);
@@ -1181,7 +1205,7 @@ describe("nova Aparência (spec 015)", () => {
         size.dispatchEvent(new Event("input", { bubbles: true }));
       });
     await drag("120");
-    // O controle anda de 5 em 5, para o padrão 115% ser um passo válido.
+    // O controle anda de 5 em 5 pontos do padrão (100%).
     expect(size.step).toBe("5");
     await drag("140");
     // Antes da resposta, o marcador e o número já mostram o arrastado.

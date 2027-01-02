@@ -104,6 +104,11 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
       ? "Entre no Grok (grok login no terminal) para ver seu consumo aqui."
       : `Lido há ${age(s.fetchedAt, now)}. Rode grok login no terminal para atualizar.`;
   }
+  if (s.provider === "gemini") {
+    return s.fetchedAt === null
+      ? "Entre no Gemini (rode agy no terminal e faça o login) para ver seu consumo aqui."
+      : `Lido há ${age(s.fetchedAt, now)}. Rode agy no terminal e entre de novo para atualizar.`;
+  }
   if (s.provider === "copilot") {
     return s.fetchedAt === null
       ? "Entre no Copilot (rode copilot no terminal e use /login) para ver seu consumo aqui."
@@ -122,6 +127,16 @@ function needsAuthText(s: ProviderSnapshot, now: number): string {
 }
 
 function noneText(s: ProviderSnapshot): string {
+  if (s.provider === "gemini") {
+    if (s.noneReason === "notInstalled") {
+      return "Gemini: não instalado. Instale o Antigravity CLI (agy) para ver o consumo aqui.";
+    }
+    return s.noneReason === "nothingMeasured"
+      ? "O Antigravity não informou nenhuma cota do Gemini para esta conta."
+      : s.noneReason === "notConnected"
+        ? "Entre no Gemini (rode agy no terminal e faça o login) para ver seu consumo aqui."
+        : "Lendo o consumo do Gemini...";
+  }
   if (s.provider === "copilot") {
     if (s.noneReason === "notInstalled") {
       return "Copilot: não instalado. Instale o Copilot CLI para ver o consumo aqui.";

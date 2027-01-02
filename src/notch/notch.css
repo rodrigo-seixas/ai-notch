@@ -103,11 +103,6 @@ body,
   z-index: -1;
 }
 
-.notch__more {
-  color: var(--notch-fg);
-  white-space: nowrap;
-}
-
 .notch__row {
   display: flex;
   align-items: center;
@@ -513,6 +508,11 @@ body,
 
 /* Card de detalhes. */
 .usage-card {
+  /* O card tem o próprio tamanho, 20% menor que o notch: o que ele herda do
+     notch (título, espaços, barra, ícone) vem das medidas do card. */
+  --notch-font-size: var(--card-title-size);
+  --notch-gap: var(--card-gap);
+  --ring-width: var(--card-bar-width);
   position: absolute;
   left: var(--card-x);
   top: var(--card-y);

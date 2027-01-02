@@ -2,11 +2,11 @@
 // research.md R1 e R4). A conta das partes é a mesma de
 // `placement::parts_geometry` e `part_rects` no Rust
 // (tests/fixtures/shape-parts-cases.json).
-import type { ProviderId, ProviderSnapshot } from "./provider";
+import { PROVIDER_ORDER } from "./provider";
 import type { Shape, Theme } from "./types";
 
-/** IAs que as formas mostram: todas as do app, sem "+N" (pedido do Rodrigo, 01/01/2027). */
-export const MAX_SHOWN = 4;
+/** IAs que as formas mostram: todas as do app, sem "+N" (spec 019, FR-010). */
+export const MAX_SHOWN = PROVIDER_ORDER.length;
 
 export type PartsShape = "punch" | "split" | "liquid";
 
@@ -50,19 +50,4 @@ export function partXs(width: number, parts: number, gap: number): number[] {
 /** Espaço entre as partes, como o Rust arredonda. */
 export function partsGap(theme: Theme, scale: number, shape: PartsShape): number {
   return Math.round(theme.shapes[shape].gap * scale);
-}
-
-/**
- * O que a forma mostra: até 4 IAs, todas (v0.17.0; antes, até 3). Com mais,
- * as 3 de maior uso entre as que têm anel e "+N" para as outras.
- */
-export function shownProviders(
-  snapshots: ProviderSnapshot[],
-  ids: ProviderId[],
-): { shown: ProviderId[]; more: number } {
-  if (ids.length <= MAX_SHOWN) return { shown: ids, more: 0 };
-  const usage = (id: ProviderId) => snapshots.find((x) => x.provider === id)?.ring?.percent ?? -1;
-  // Estável: em empate, fica a ordem do notch.
-  const top = [...ids].sort((a, b) => usage(b) - usage(a)).slice(0, MAX_SHOWN - 1);
-  return { shown: ids.filter((id) => top.includes(id)), more: ids.length - top.length };
 }

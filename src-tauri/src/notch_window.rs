@@ -967,7 +967,7 @@ fn open_card<R: Runtime>(app: &AppHandle<R>, height: f64) {
                 Err(_) => return,
             },
         };
-        let width = rt.loaded.theme.usage.card.width * rt.scale();
+        let width = placement::card_width(rt.loaded.theme.usage.card.width, rt.scale());
         (rt.layout(), width, closed, rt.visibility().edge)
     };
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
@@ -1305,7 +1305,10 @@ mod tests {
         prefs.visibility.mode = Mode::Hover;
         prefs.shape = Some(Shape::Liquid);
         let rt = runtime_with(prefs, 1.0);
-        assert_eq!(rt.state().providers, ["claude", "codex", "grok", "copilot"]);
+        assert_eq!(
+            rt.state().providers,
+            ["claude", "codex", "grok", "copilot", "gemini"]
+        );
         // Na lateral, o Líquido fica em pé (spec 016); na prévia, deitado.
         assert_eq!(rt.state().shape, Shape::Liquid);
         assert!(rt.state().pill.height > rt.state().pill.width);

@@ -12,13 +12,16 @@ use serde::{Deserialize, Serialize};
 use crate::theme::{DEFAULT_THEME_ID, Effect, Shape};
 
 pub const FILE_NAME: &str = "preferences.json";
-pub const MIN_SCALE: f64 = 0.5;
-pub const MAX_SCALE: f64 = 2.0;
+/// Limites da escala interna: 50% e 175% na tela, contados a partir do
+/// padrão (o 100% é a escala 1,15; pedido do Rodrigo, 01/01/2027).
+pub const MIN_SCALE: f64 = 0.58;
+pub const MAX_SCALE: f64 = 2.01;
 /// Versão atual do arquivo. A 2 veio com o tema padrão 20% maior (v0.5.1);
 /// a 3, com o tamanho padrão 15% maior (v0.17.0).
 pub const CURRENT_VERSION: u32 = 3;
 /// Tamanho padrão do notch (v0.17.0, pedido do Rodrigo: 15% maior que o
-/// 100% de antes). O botão "Padrão" volta a ele.
+/// 100% de antes). O botão "Padrão" volta a ele, e desde a 1.0.0 a tela o
+/// mostra como 100% (`placement::scale_percent`).
 pub const DEFAULT_SCALE: f64 = 1.15;
 /// O tema padrão cresceu 20%: o 100% novo é o 120% antigo.
 const DEFAULT_THEME_GROWTH: f64 = 1.2;
@@ -173,7 +176,7 @@ where
 }
 
 /// IAs que o notch conhece, na ordem padrão (spec 016).
-pub const NOTCH_PROVIDERS: [&str; 4] = ["claude", "codex", "grok", "copilot"];
+pub const NOTCH_PROVIDERS: [&str; 5] = ["claude", "codex", "grok", "copilot", "gemini"];
 
 /// Uma IA na lista do notch: aparece ou não (spec 016, data-model.md).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -666,7 +669,7 @@ mod tests {
         assert_eq!(migrate(v2(1.0)).scale, DEFAULT_SCALE);
         assert_eq!(migrate(v2(1.5)).scale, 1.73);
         assert_eq!(migrate(v2(2.0)).scale, MAX_SCALE);
-        assert_eq!(migrate(v2(0.5)).scale, 0.57);
+        assert_eq!(migrate(v2(0.5)).scale, 0.67);
         assert_eq!(migrate(v2(f64::NAN)).scale, DEFAULT_SCALE);
         let done = migrate(v2(1.0));
         assert_eq!(migrate(done.clone()), done);
@@ -719,10 +722,13 @@ mod tests {
     fn notch_providers_are_lenient_complete_and_ordered() {
         // Ausente: todas, na ordem padrão.
         let p = Preferences::default();
-        assert_eq!(p.shown_providers(), ["claude", "codex", "grok", "copilot"]);
+        assert_eq!(
+            p.shown_providers(),
+            ["claude", "codex", "grok", "copilot", "gemini"]
+        );
         // Ordem salva, IA desligada, repetida, desconhecida e entrada estranha.
         let raw = r#"{"notchProviders":[{"id":"grok","shown":true},{"id":"claude","shown":false},
-            {"id":"grok","shown":false},{"id":"gemini","shown":true},42,{"id":"codex"}]}"#;
+            {"id":"grok","shown":false},{"id":"muse","shown":true},42,{"id":"codex"}]}"#;
         let p: Preferences = serde_json::from_str(raw).unwrap();
         assert_eq!(
             notch_providers(p.notch_providers.as_deref()),
@@ -730,10 +736,11 @@ mod tests {
                 ("grok", true),
                 ("claude", false),
                 ("codex", true),
-                ("copilot", true)
+                ("copilot", true),
+                ("gemini", true)
             ]
         );
-        assert_eq!(p.shown_providers(), ["grok", "codex", "copilot"]);
+        assert_eq!(p.shown_providers(), ["grok", "codex", "copilot", "gemini"]);
         // Valor que não é lista vale como ausente; regravar mantém a escolha.
         let p: Preferences = serde_json::from_str(r#"{"notchProviders":"x"}"#).unwrap();
         assert_eq!(p.notch_providers, None);
@@ -745,7 +752,10 @@ mod tests {
             ..Default::default()
         };
         let back: Preferences = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
-        assert_eq!(back.shown_providers(), ["claude", "grok", "copilot"]);
+        assert_eq!(
+            back.shown_providers(),
+            ["claude", "grok", "copilot", "gemini"]
+        );
     }
 
     #[test]

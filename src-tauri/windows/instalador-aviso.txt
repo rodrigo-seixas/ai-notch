@@ -2,7 +2,7 @@ AI Notch: resumo da privacidade e licença
 
 PRIVACIDADE
 - O AI Notch roda só no seu computador e não coleta estatísticas de uso.
-- O login do Claude vai só ao endereço oficial da Anthropic, para ler o consumo. O consumo do Codex, do Grok e do Copilot é pedido ao próprio programa de cada um, instalado no seu computador; o AI Notch não lê o login deles.
+- O login do Claude vai só ao endereço oficial da Anthropic, para ler o consumo. O consumo do Codex, do Grok, do Copilot e do Gemini é pedido ao próprio programa de cada um, instalado no seu computador; o AI Notch não lê o login deles.
 - O app procura versões novas no GitHub. Dá para desligar em Configurações > "Procurar atualizações automaticamente".
 - Se o computador não tiver o WebView2, o instalador baixa o da Microsoft.
 - Token, chave ou e-mail nunca aparecem em log, erro ou tela.
@@ -39,7 +39,7 @@ SOFTWARE.
 
 AVISOS DE TERCEIROS
 
-Os ícones das IAs vêm do Lobe Icons (https://github.com/lobehub/lobe-icons). As marcas Claude (Anthropic), Codex (OpenAI), GitHub Copilot (GitHub) e Grok (xAI) pertencem aos seus donos; o AI Notch não tem ligação com essas empresas e usa os ícones só para identificar cada serviço.
+Os ícones das IAs vêm do Lobe Icons (https://github.com/lobehub/lobe-icons). As marcas Claude (Anthropic), Codex (OpenAI), GitHub Copilot (GitHub), Grok (xAI) e Gemini (Google) pertencem aos seus donos; o AI Notch não tem ligação com essas empresas e usa os ícones só para identificar cada serviço.
 
 MIT License
 

@@ -52,9 +52,9 @@ const WEEK_RINGS: [WeekRing, string][] = [
   ["dotted", "Pontilhado"],
 ];
 
-/** Limites do slider de tamanho, em % (os mesmos do Rust: 50% a 200%). */
+/** Limites do slider de tamanho, em % do padrão (os mesmos do Rust: 50% a 175%). */
 const MIN_SIZE = 50;
-const MAX_SIZE = 200;
+const MAX_SIZE = 175;
 
 const EFFECTS: [Effect, string][] = [
   ["none", "Nenhum"],
@@ -316,7 +316,8 @@ export function Settings({ api }: { api: SettingsApi }) {
   const changeScale = (percent: number) => {
     setScaleDraft(percent);
     const seq = ++scaleSeq.current;
-    track(api.setScaleExact(percent / 100)).then(
+    // O % é do padrão (100% = escala 1,15); o Rust guarda a escala.
+    track(api.setScaleExact((percent * (view?.defaultScale ?? 1.15)) / 100)).then(
       (next) => {
         if (seq !== scaleSeq.current) return;
         revision.current += 1;
@@ -523,29 +524,49 @@ export function Settings({ api }: { api: SettingsApi }) {
         <section role="tabpanel" id="panel-general" aria-labelledby="tab-general" hidden={tab !== "general"}>
           <h2>Geral</h2>
           <p className="section-lead">Como o notch aparece e o atalho para chamá-lo.</p>
+          {/* Layout da imagem do Rodrigo (01/01/2027): título e explicação à
+              esquerda, chave à direita, como os cartões da Aparência. */}
           <div className="card">
-            <label className="row">
+            <label className="setting-row">
+              <span className="setting-row__text">
+                <span className="card__title">Mostrar o notch na tela</span>
+                <span className="card__lead" id="visible-lead">
+                  Exibe o indicador flutuante na borda da tela.
+                </span>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
+                className="switch"
+                aria-describedby="visible-lead"
                 checked={view.visible}
                 onChange={(e) => {
                   touch("visible", e.target.checked);
                   run(api.setVisible(e.target.checked));
                 }}
               />
-              Mostrar o notch na tela
             </label>
-            <label className="row">
+            <label className="setting-row setting-row--divided">
+              <span className="setting-row__text">
+                <span className="card__title">Iniciar com o Windows</span>
+                <span className="card__lead" id="autostart-lead">
+                  Abre o AI Notch automaticamente em segundo plano ao ligar o PC.
+                </span>
+              </span>
               <input
                 type="checkbox"
+                role="switch"
+                className="switch"
+                aria-describedby="autostart-lead"
                 checked={view.autostart}
                 onChange={(e) => {
                   touch("autostart", e.target.checked);
                   run(api.setAutostart(e.target.checked));
                 }}
               />
-              Iniciar com o Windows
             </label>
+          </div>
+          <div className="card">
             <ShortcutField
               view={view}
               api={api}

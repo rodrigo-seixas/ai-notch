@@ -54,21 +54,9 @@ where
     F: FnOnce(ChildStdin, BufReader<ChildStdout>) -> Fut,
     Fut: Future<Output = T>,
 {
-    let mut command = Command::new(&launch.program);
-    command
-        .args(&launch.args)
-        .envs(launch.env.iter().map(|(k, v)| (k, v)))
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        // Pode ter dados da conta, e um pipe que ninguém lê trava o processo.
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        // CREATE_NO_WINDOW: nenhuma janela de console pisca.
-        command.creation_flags(0x0800_0000);
-    }
-    let Ok(mut child) = command.spawn() else {
+    // A saída de erro pode ter dados da conta, e um pipe que ninguém lê
+    // trava o processo.
+    let Ok(mut child) = command(launch, Stdio::null()).spawn() else {
         return fail(FailReason::Spawn);
     };
     #[cfg(windows)]
@@ -85,6 +73,109 @@ where
     };
     finish(child).await;
     outcome
+}
+
+/// Comando escondido, com os argumentos e o ambiente de `launch`.
+fn command(launch: &Launch, stderr: Stdio) -> Command {
+    let mut command = Command::new(&launch.program);
+    command
+        .args(&launch.args)
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(stderr)
+        .kill_on_drop(true);
+    #[cfg(windows)]
+    {
+        // CREATE_NO_WINDOW: nenhuma janela de console pisca.
+        command.creation_flags(0x0800_0000);
+    }
+    command
+}
+
+/// O que um CLI de um comando só escreveu (spec 019). Fica só na memória:
+/// quem chama classifica e nunca manda o texto para o log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Finished {
+    pub stdout: String,
+    pub stderr: String,
+    pub success: bool,
+}
+
+/// Roda um comando que responde e sai sozinho (`agy usage --json`), sem
+/// entrada, escondido e preso ao Job Object como os outros. Cada saída é
+/// limitada a `MAX_LINE`; passou disso, `Unreadable`.
+pub async fn run_to_end(launch: &Launch, timeout: Duration) -> Result<Finished, FailReason> {
+    use std::sync::{Arc, Mutex};
+    use tokio::io::AsyncReadExt;
+    let mut command = command(launch, Stdio::piped());
+    command.stdin(Stdio::null());
+    let Ok(mut child) = command.spawn() else {
+        return Err(FailReason::Spawn);
+    };
+    #[cfg(windows)]
+    let _job = job::Job::new().filter(|j| j.assign(&child));
+    let (Some(stdout), Some(stderr)) = (child.stdout.take(), child.stderr.take()) else {
+        finish(child).await;
+        return Err(FailReason::Spawn);
+    };
+    // Cada saída vai para um buffer compartilhado: se um processo filho do CLI
+    // segurar o pipe aberto depois que o CLI saiu, o que já chegou vale.
+    type Buffer = Arc<Mutex<Vec<u8>>>;
+    fn collect<R: tokio::io::AsyncRead + Unpin + Send + 'static>(
+        mut r: R,
+        buf: Buffer,
+    ) -> tokio::task::JoinHandle<()> {
+        tokio::spawn(async move {
+            let mut chunk = [0u8; 8192];
+            while let Ok(n) = r.read(&mut chunk).await {
+                if n == 0 {
+                    break;
+                }
+                let mut b = buf.lock().unwrap();
+                b.extend_from_slice(&chunk[..n]);
+                // Um byte a mais que o limite já mostra que passou dele.
+                if b.len() > MAX_LINE {
+                    break;
+                }
+            }
+        })
+    }
+    let (out, err): (Buffer, Buffer) = Default::default();
+    let mut readers = [collect(stdout, out.clone()), collect(stderr, err.clone())];
+    let waited = tokio::time::timeout(timeout, async {
+        let status = child.wait().await.map_err(|_| FailReason::Exited)?;
+        // O CLI saiu: as saídas terminam logo, ou ficam como estão.
+        let _ = tokio::time::timeout(EXIT_GRACE, async {
+            for r in &mut readers {
+                let _ = r.await;
+            }
+        })
+        .await;
+        Ok::<_, FailReason>(status.success())
+    })
+    .await;
+    for r in &readers {
+        r.abort();
+    }
+    finish(child).await;
+    let success = match waited {
+        Ok(result) => result?,
+        Err(_) => return Err(FailReason::Timeout),
+    };
+    let text = |buf: &Buffer| {
+        let b = buf.lock().unwrap();
+        if b.len() > MAX_LINE {
+            Err(FailReason::Unreadable)
+        } else {
+            Ok(String::from_utf8_lossy(&b).into_owned())
+        }
+    };
+    Ok(Finished {
+        stdout: text(&out)?,
+        stderr: text(&err)?,
+        success,
+    })
 }
 
 /// Espera o CLI sair; se não sair, encerra.

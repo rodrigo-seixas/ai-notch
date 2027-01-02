@@ -14,6 +14,8 @@ export interface SettingsView {
   scalePercent: number;
   /** Escala exata, para o Cancelar (spec 008). */
   scale: number;
+  /** Escala do 100% mostrado (o padrão, 1,15). */
+  defaultScale: number;
   canGrow: boolean;
   canShrink: boolean;
   isDefaultSize: boolean;

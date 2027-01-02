@@ -4,9 +4,9 @@ O AI Notch é distribuído sob a licença MIT ([LICENSE](LICENSE)). Ele inclui t
 
 ## Lobe Icons
 
-Os desenhos dos ícones do Claude, do Codex, do GitHub Copilot e do Grok em `src/notch/providerLogos.ts` vêm do Lobe Icons (`@lobehub/icons-static-svg` 1.107.0, https://github.com/lobehub/lobe-icons).
+Os desenhos dos ícones do Claude, do Codex, do GitHub Copilot, do Grok e do Gemini em `src/notch/providerLogos.ts` vêm do Lobe Icons (`@lobehub/icons-static-svg` 1.107.0, https://github.com/lobehub/lobe-icons).
 
-As marcas Claude (Anthropic), Codex (OpenAI), GitHub Copilot (GitHub) e Grok (xAI) pertencem aos seus donos. O AI Notch não tem ligação com essas empresas e usa os ícones só para identificar cada serviço.
+As marcas Claude (Anthropic), Codex (OpenAI), GitHub Copilot (GitHub), Grok (xAI) e Gemini (Google) pertencem aos seus donos. O AI Notch não tem ligação com essas empresas e usa os ícones só para identificar cada serviço.
 
 ```
 MIT License

@@ -3,7 +3,7 @@ Acompanhe seus tokens de forma simples e personalizável
 
 ## Status
 
-Em construção, versão 0.17. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok e do GitHub Copilot você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
+Versão 1.0, a primeira oficial. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok, do GitHub Copilot e do Gemini (pelo Antigravity CLI) você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
 
 - Personalização do notch (o diferencial do projeto): [docs/personalizacao.md](docs/personalizacao.md)
 
@@ -71,4 +71,4 @@ Com Spec-Driven Development pelo [GitHub Spec Kit](https://github.com/github/spe
 
 ## Licença
 
-[MIT](LICENSE). Os ícones das IAs e do menu vêm de projetos abertos, listados em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). As marcas Claude, Codex, GitHub Copilot e Grok pertencem aos seus donos; o AI Notch não tem ligação com eles e usa os ícones só para identificar cada serviço.
+[MIT](LICENSE). Os ícones das IAs e do menu vêm de projetos abertos, listados em [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). As marcas Claude, Codex, GitHub Copilot, Grok e Gemini pertencem aos seus donos; o AI Notch não tem ligação com eles e usa os ícones só para identificar cada serviço.

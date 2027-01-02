@@ -70,7 +70,7 @@ pub struct Layout {
 
 /// Partes que as formas com partes mostram no máximo: todas as IAs do app,
 /// sem "+N" (pedido do Rodrigo em 01/01/2027; antes, 3 e "+N").
-pub const MAX_PARTS: u8 = 4;
+pub const MAX_PARTS: u8 = MAX_ROWS;
 
 /// Formas com uma parte por IA (spec 010).
 pub fn has_parts(shape: Shape) -> bool {
@@ -119,8 +119,18 @@ pub const CARD_RESERVE: f64 = 320.0;
 /// Largura mínima do card de detalhes, em px lógicos na escala 1: a janela
 /// fechada nunca é mais estreita que isso mais as margens (spec 006, R8).
 pub const CARD_MIN_WIDTH: f64 = 200.0;
+/// Tamanho do card de detalhes em relação ao notch (pedido do Rodrigo,
+/// 01/01/2027): 20% menor, sem mudar o notch. Igual a `CARD_SIZE` no
+/// frontend (`themeToCss.ts`).
+pub const CARD_SIZE: f64 = 0.8;
+
+/// Largura do card de detalhes, em px lógicos, para a largura do tema e a
+/// escala do notch: já com o `CARD_SIZE` e arredondada.
+pub fn card_width(theme_width: f64, scale: f64) -> f64 {
+    (theme_width * scale * CARD_SIZE).round()
+}
 /// IAs que o notch mostra no máximo (spec 006, FR-004).
-pub const MAX_ROWS: u8 = 4;
+pub const MAX_ROWS: u8 = crate::preferences::NOTCH_PROVIDERS.len() as u8;
 
 /// Forma escolhida e quantas IAs o notch mostra (spec 006, data-model.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -183,7 +193,7 @@ fn side_layout(l: &mut Layout, theme: &Theme, scale: f64, edge: Edge) {
     if l.shape != Shape::Card {
         std::mem::swap(&mut l.pill.width, &mut l.pill.height);
     }
-    let reserve = (theme.usage.card.width * scale).round() + (CARD_GAP * scale).ceil();
+    let reserve = card_width(theme.usage.card.width, scale) + (CARD_GAP * scale).ceil();
     // Folga acima e abaixo da forma: o card mais alto cabe mesmo preso ao pé
     // ou ao topo da área útil, sem a janela mover o canto (revisão de QA).
     let pad = ((CARD_RESERVE * scale).ceil() - l.pill.height).max(0.0);
@@ -925,7 +935,8 @@ pub fn region_for(
     }
 }
 
-/// Escala do notch dentro de 50% a 200%, arredondada a 0,01 (FR-010).
+/// Escala do notch dentro dos limites (50% a 175% do padrão na tela),
+/// arredondada a 0,01 (FR-010).
 pub fn clamp_scale(scale: f64) -> f64 {
     if !scale.is_finite() {
         return crate::preferences::DEFAULT_SCALE;
@@ -933,12 +944,27 @@ pub fn clamp_scale(scale: f64) -> f64 {
     (scale.clamp(MIN_SCALE, MAX_SCALE) * 100.0).round() / 100.0
 }
 
-/// Um passo de 10% pelo menu, contado em centésimos inteiros para não acumular
-/// erro de arredondamento (1,15 → 1,25 → 1,35).
+/// Faixa do tamanho como a tela mostra, em % do padrão.
+pub const MIN_PERCENT: u32 = 50;
+pub const MAX_PERCENT: u32 = 175;
+
+/// Tamanho como a tela mostra: o padrão (escala 1,15) é 100% (pedido do
+/// Rodrigo, 01/01/2027).
+pub fn scale_percent(scale: f64) -> u32 {
+    (clamp_scale(scale) / crate::preferences::DEFAULT_SCALE * 100.0).round() as u32
+}
+
+/// Escala interna para um tamanho em % do padrão.
+pub fn scale_from_percent(percent: f64) -> f64 {
+    clamp_scale(percent * crate::preferences::DEFAULT_SCALE / 100.0)
+}
+
+/// Um passo de 10 pontos do tamanho mostrado (100% → 110% → 120%), contado
+/// em pontos inteiros para não acumular erro de arredondamento.
 pub fn step_scale(scale: f64, steps: i32) -> f64 {
-    // Em centésimos: do padrão 1,15, um passo vai a 1,25 ou 1,05.
-    let hundredths = (clamp_scale(scale) * 100.0).round() as i32 + 10 * steps;
-    clamp_scale(f64::from(hundredths) / 100.0)
+    let percent =
+        (scale_percent(scale) as i32 + 10 * steps).clamp(MIN_PERCENT as i32, MAX_PERCENT as i32);
+    scale_from_percent(f64::from(percent))
 }
 
 /// Espaço entre a pílula e o card de detalhes (px lógicos).
@@ -1429,9 +1455,10 @@ mod tests {
         let card = |rows| shape_layout(&theme, 1.0, Shape::Card, rows).pill.height;
         assert_eq!(card(1), 50.0);
         assert_eq!(card(4), 152.0);
-        // Fora de 1 a 4, ajustado.
+        // Com o Gemini (spec 019), até 5 linhas; fora de 1 a 5, ajustado.
+        assert_eq!(card(5), 186.0);
         assert_eq!(card(0), card(1));
-        assert_eq!(card(9), card(4));
+        assert_eq!(card(9), card(5));
         let drop = |rows| shape_layout(&theme, 1.0, Shape::Drop, rows).pill.width;
         assert_eq!(drop(1), 116.0);
         assert_eq!(drop(2), 172.0);
@@ -1742,7 +1769,10 @@ mod tests {
         assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 4).pill.width, 362.0);
         // Com 4 IAs, a Pílula cresce mais 80 (v0.17.0).
         assert_eq!(shape_layout(&theme, 1.0, Shape::Pill, 4).pill.width, 400.0);
-        // Com 5 ou mais, nada passa do tamanho de 4.
+        // Com 5 IAs, a Pílula cresce mais 80 (spec 019, sem "+N").
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Pill, 5).pill.width, 480.0);
+        assert_eq!(shape_layout(&theme, 1.0, Shape::Drop, 5).pill.width, 458.0);
+        // Acima do número de IAs do app, nada cresce mais.
         for shape in [
             Shape::Pill,
             Shape::Drop,
@@ -1751,8 +1781,8 @@ mod tests {
             Shape::Liquid,
         ] {
             assert_eq!(
+                shape_layout(&theme, 1.0, shape, 9),
                 shape_layout(&theme, 1.0, shape, 5),
-                shape_layout(&theme, 1.0, shape, 4),
                 "{shape:?}"
             );
         }
@@ -2219,23 +2249,30 @@ mod tests {
 
     #[test]
     fn scale_limits_steps_and_rounding() {
-        assert_eq!(clamp_scale(3.0), 2.0);
-        assert_eq!(clamp_scale(0.1), 0.5);
+        assert_eq!(clamp_scale(3.0), MAX_SCALE);
+        assert_eq!(clamp_scale(0.1), MIN_SCALE);
         assert_eq!(clamp_scale(1.234), 1.23);
         assert_eq!(clamp_scale(f64::NAN), crate::preferences::DEFAULT_SCALE);
-        // Do padrão 1,15, os passos seguem de 10 em 10 pontos.
-        assert_eq!(step_scale(1.15, 1), 1.25);
-        assert_eq!(step_scale(1.15, -1), 1.05);
-        let mut s = 1.0;
+        // O padrão (1,15) aparece como 100%; os passos andam 10 pontos
+        // do tamanho mostrado.
+        assert_eq!(scale_percent(1.15), 100);
+        assert_eq!(scale_percent(MIN_SCALE), MIN_PERCENT);
+        assert_eq!(scale_percent(MAX_SCALE), MAX_PERCENT);
+        assert_eq!(scale_percent(step_scale(1.15, 1)), 110);
+        assert_eq!(scale_percent(step_scale(1.15, -1)), 90);
+        let mut s = 1.15;
         let mut seen = vec![];
         for _ in 0..3 {
             s = step_scale(s, 1);
-            seen.push(s);
+            seen.push(scale_percent(s));
         }
-        assert_eq!(seen, vec![1.1, 1.2, 1.3]);
-        assert_eq!(step_scale(2.0, 1), 2.0);
-        assert_eq!(step_scale(0.5, -1), 0.5);
-        assert_eq!(step_scale(1.23, -1), 1.13);
+        assert_eq!(seen, vec![110, 120, 130]);
+        assert_eq!(step_scale(MAX_SCALE, 1), MAX_SCALE);
+        assert_eq!(step_scale(MIN_SCALE, -1), MIN_SCALE);
+        // Todo passo de 5 pontos da faixa volta ao mesmo número na tela.
+        for p in (MIN_PERCENT..=MAX_PERCENT).step_by(5) {
+            assert_eq!(scale_percent(scale_from_percent(f64::from(p))), p, "{p}");
+        }
     }
 
     #[test]
@@ -2375,7 +2412,25 @@ mod tests {
     // Spec 014: notch vertical nas laterais.
 
     fn side_reserve(theme: &Theme) -> f64 {
-        theme.usage.card.width.round() + CARD_GAP.ceil()
+        card_width(theme.usage.card.width, 1.0) + CARD_GAP.ceil()
+    }
+
+    #[test]
+    fn card_is_a_fifth_smaller_than_the_notch_without_changing_the_notch() {
+        // Pedido do Rodrigo (01/01/2027): card 20% menor, notch igual.
+        assert_eq!(card_width(280.0, 1.0), 224.0);
+        assert_eq!(card_width(280.0, 1.15), (280.0f64 * 1.15 * 0.8).round());
+        let theme = test_theme();
+        let left = layout_for(&theme, 1.15, Edge::Left, Form::default());
+        let top = layout_for(&theme, 1.15, Edge::Top, Form::default());
+        assert_eq!(
+            left.reserve_side,
+            card_width(theme.usage.card.width, 1.15) + (CARD_GAP * 1.15).ceil()
+        );
+        assert_eq!(
+            (left.pill.width, left.pill.height),
+            (top.pill.height, top.pill.width)
+        );
     }
 
     #[test]
@@ -2692,7 +2747,7 @@ mod tests {
     fn side_card_opens_beside_the_pill_without_moving_the_window() {
         let theme = test_theme();
         let work = rect(0, 0, 1920, 1032);
-        let card_w = theme.usage.card.width;
+        let card_w = card_width(theme.usage.card.width, 1.0);
         // Na esquerda: o card abre à direita da Pílula, dentro da reserva.
         let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
         let origin = (-(left.pill.x as i32), 300);
@@ -2782,10 +2837,10 @@ mod tests {
         let r = settle((1650, 400), &l, &right, false);
         assert_eq!(r.edge, Edge::Right);
         let rl = layout_for(&test_theme(), 1.0, Edge::Right, Form::default());
-        assert_eq!(
-            r.origin.0 as f64 + (rl.pill.x + rl.pill.width) * 1.5,
-            1872.0
-        );
+        // A origem é em pixels físicos inteiros: em 150%, a borda da Pílula
+        // pode ficar a meio pixel da barra (card 20% menor, reserva ímpar).
+        let edge = r.origin.0 as f64 + (rl.pill.x + rl.pill.width) * 1.5;
+        assert!((edge - 1872.0).abs() <= 0.5, "{edge}");
     }
 
     #[test]
@@ -2806,7 +2861,7 @@ mod tests {
     fn side_card_near_the_bottom_does_not_move_the_window() {
         let theme = default_theme();
         let work = rect(0, 0, 1920, 1032);
-        let card_w = theme.usage.card.width;
+        let card_w = card_width(theme.usage.card.width, 1.0);
         let left = layout_for(&theme, 1.0, Edge::Left, Form::default());
         // Pílula com o pé no pé da área útil, e o card mais alto do tema.
         let oy = 1032 - (left.pill.y + left.pill.height) as i32;
