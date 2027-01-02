@@ -16,7 +16,8 @@
 - **FR-003**: As notas da release DEVEM listar as cinco IAs.
 - **FR-004**: A versão DEVE passar para 1.0.1.
 - **FR-005**: Com o acesso do Claude vencido (ou recusado pelo servidor), o AI Notch DEVE pedir ao Claude Code oficial `claude -p "/usage"`, que renova o acesso sem rodar o modelo, e ler de novo. O app continua só lendo o arquivo de login: quem grava o acesso novo é o Claude Code.
-- **FR-006**: A renovação DEVE rodar no máximo uma vez a cada 30 minutos, sem janela, com tempo limite de 60 s, e a saída do comando é ignorada (nada dela vai para o log, só o resultado: `renovacao=ok|espera|sem-cli|falhou`).
+- **FR-006**: Depois de uma renovação que rodou, a próxima só em 30 minutos; depois de uma que falhou (sem rede no logon, por exemplo), na leitura seguinte (5 minutos). Sem janela, com tempo limite de 60 s, numa pasta própria e vazia (para não gravar sessão na pasta do app nem poluir o `/resume`), e a saída do comando é ignorada: no log só vai o resultado (`renovacao=ok|sem-efeito|espera|sem-cli|falhou`).
+- Aceito (revisão de QA): a renovação roda dentro da volta de leitura, então as outras IAs podem esperar até 60 s, no máximo uma vez a cada 30 min. Risco registrado: validado no Claude Code 2.1.358; se uma versão futura deixar de tratar o `/usage` no `-p`, ele viraria uma pergunta curta ao modelo a cada 30 min enquanto o acesso estiver vencido.
 - **FR-007**: Sem o Claude Code instalado, ou se a renovação falhar, o notch continua com o "!" e o card continua explicando como renovar.
 
 ## Investigação (sem mudança no app ainda)

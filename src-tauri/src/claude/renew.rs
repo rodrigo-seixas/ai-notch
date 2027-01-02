@@ -60,25 +60,41 @@ pub fn find_in(path_var: &OsStr, extra: &[PathBuf], windows: bool) -> Option<Lau
         })
 }
 
-/// Pode renovar agora? Marca a vez quando pode (uma por `COOLDOWN`).
-pub fn take_turn(last: &Mutex<Option<Instant>>, now: Instant) -> bool {
-    let mut last = last.lock().unwrap();
-    if let Some(at) = *last
-        && now.duration_since(at) < COOLDOWN
-    {
-        return false;
+/// Espera depois de uma renovação que falhou (sem rede na hora do logon,
+/// por exemplo): o intervalo normal de leitura, não os 30 min (revisão de QA).
+pub const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(5 * 60);
+
+/// Última renovação e se o Claude Code rodou até o fim.
+pub type Last = Mutex<Option<(Instant, bool)>>;
+
+/// Pode renovar agora? Depois de uma que rodou, espera `COOLDOWN`; depois de
+/// uma que falhou, `RETRY_AFTER_FAILURE`.
+pub fn may_run(last: &Last, now: Instant) -> bool {
+    match *last.lock().unwrap() {
+        Some((at, ran)) => {
+            let wait = if ran { COOLDOWN } else { RETRY_AFTER_FAILURE };
+            now.duration_since(at) >= wait
+        }
+        None => true,
     }
-    *last = Some(now);
-    true
 }
 
-static LAST: Mutex<Option<Instant>> = Mutex::new(None);
+/// Guarda o resultado de uma renovação que chegou a abrir o Claude Code.
+pub fn record(last: &Last, now: Instant, result: Renewal) {
+    if matches!(result, Renewal::Ran | Renewal::Failed) {
+        *last.lock().unwrap() = Some((now, result == Renewal::Ran));
+    }
+}
+
+static LAST: Last = Mutex::new(None);
 
 /// Resultado da renovação, só para o log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Renewal {
     /// O Claude Code rodou e saiu.
     Ran,
+    /// Rodou, mas o acesso continuou recusado (login encerrado de vez).
+    NoEffect,
     /// Rodou há pouco: espera o intervalo.
     Waiting,
     /// O Claude Code não está instalado (ou não foi achado).
@@ -91,6 +107,7 @@ impl Renewal {
     pub fn detail(self) -> &'static str {
         match self {
             Renewal::Ran => "renovacao=ok",
+            Renewal::NoEffect => "renovacao=sem-efeito",
             Renewal::Waiting => "renovacao=espera",
             Renewal::NotFound => "renovacao=sem-cli",
             Renewal::Failed => "renovacao=falhou",
@@ -100,7 +117,7 @@ impl Renewal {
 
 /// Pede ao Claude Code que renove o acesso.
 pub async fn run() -> Renewal {
-    if !take_turn(&LAST, Instant::now()) {
+    if !may_run(&LAST, Instant::now()) {
         return Renewal::Waiting;
     }
     let path = crate::codex::locate::current_path();
@@ -112,11 +129,18 @@ pub async fn run() -> Renewal {
         return Renewal::NotFound;
     };
     launch.env.push((OsString::from("PATH"), path));
-    run_with(&launch, TIMEOUT).await
+    // Pasta própria e vazia: o Claude Code grava a sessão na pasta em que roda
+    // e lê o CLAUDE.md dela. Sem isso, herdaria a pasta do app (no início com
+    // o Windows, `C:\Windows\System32`) e poluiria o `/resume` (revisão de QA).
+    let dir = std::env::temp_dir().join("ai-notch-claude-renew");
+    let dir = std::fs::create_dir_all(&dir).ok().map(|_| dir);
+    let result = run_with(&launch, TIMEOUT, dir.as_deref()).await;
+    record(&LAST, Instant::now(), result);
+    result
 }
 
-pub async fn run_with(launch: &Launch, timeout: Duration) -> Renewal {
-    match crate::cli_rpc::run_to_end(launch, timeout).await {
+pub async fn run_with(launch: &Launch, timeout: Duration, dir: Option<&Path>) -> Renewal {
+    match crate::cli_rpc::run_to_end_in(launch, timeout, dir).await {
         Ok(done) if done.success => Renewal::Ran,
         _ => Renewal::Failed,
     }
@@ -175,17 +199,97 @@ mod tests {
     }
 
     #[test]
-    fn renews_at_most_once_per_cooldown() {
-        let last = Mutex::new(None);
+    fn renews_at_most_once_per_cooldown_but_retries_sooner_after_a_failure() {
+        let last: Last = Mutex::new(None);
         let t0 = Instant::now();
-        assert!(take_turn(&last, t0));
-        assert!(!take_turn(&last, t0 + Duration::from_secs(60)));
-        assert!(take_turn(&last, t0 + COOLDOWN));
+        assert!(may_run(&last, t0));
+        record(&last, t0, Renewal::Ran);
+        assert!(!may_run(&last, t0 + RETRY_AFTER_FAILURE));
+        assert!(may_run(&last, t0 + COOLDOWN));
+        // Sem rede no logon: tenta de novo na leitura seguinte, não em 30 min.
+        record(&last, t0, Renewal::Failed);
+        assert!(!may_run(&last, t0 + Duration::from_secs(60)));
+        assert!(may_run(&last, t0 + RETRY_AFTER_FAILURE));
+        // Sem o Claude Code instalado, nada é marcado.
+        let fresh: Last = Mutex::new(None);
+        record(&fresh, t0, Renewal::NotFound);
+        assert!(may_run(&fresh, t0));
+    }
+
+    #[test]
+    fn the_exe_wins_over_the_npm_cmd_in_the_same_folder() {
+        let dir = temp("both");
+        std::fs::write(dir.join("claude.cmd"), "").unwrap();
+        std::fs::write(dir.join("claude.exe"), "").unwrap();
+        std::fs::write(dir.join("claude"), "").unwrap();
+        let path = std::env::join_paths([&dir]).unwrap();
+        assert_eq!(
+            find_in(&path, &[], true).unwrap().program,
+            dir.join("claude.exe")
+        );
+        std::fs::remove_file(dir.join("claude.exe")).unwrap();
+        std::fs::remove_file(dir.join("claude.cmd")).unwrap();
+        // O script sem extensão do npm não abre no Windows: fica de fora.
+        assert!(find_in(&path, &[], true).is_none());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn block<T>(f: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    #[cfg(unix)]
+    fn sh(script: &str) -> Launch {
+        Launch {
+            program: PathBuf::from("/bin/sh"),
+            args: vec!["-c".into(), script.into()],
+            env: Vec::new(),
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_clean_exit_counts_as_renewed() {
+        let short = Duration::from_secs(5);
+        assert_eq!(block(run_with(&sh("exit 0"), short, None)), Renewal::Ran);
+        assert_eq!(block(run_with(&sh("exit 1"), short, None)), Renewal::Failed);
+        assert_eq!(
+            block(run_with(&sh("sleep 5"), Duration::from_millis(200), None)),
+            Renewal::Failed
+        );
+        let missing = Launch {
+            program: PathBuf::from("/nao/existe/claude"),
+            args: Vec::new(),
+            env: Vec::new(),
+        };
+        assert_eq!(block(run_with(&missing, short, None)), Renewal::Failed);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn runs_in_its_own_empty_folder() {
+        let dir = temp("cwd");
+        let marker = dir.join("rodou-aqui");
+        let _ = std::fs::remove_file(&marker);
+        let r = block(run_with(
+            &sh("touch rodou-aqui"),
+            Duration::from_secs(5),
+            Some(&dir),
+        ));
+        assert_eq!(r, Renewal::Ran);
+        assert!(marker.is_file());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
     fn details_name_the_result_without_account_data() {
         assert_eq!(Renewal::Ran.detail(), "renovacao=ok");
+        assert_eq!(Renewal::NoEffect.detail(), "renovacao=sem-efeito");
         assert_eq!(Renewal::Waiting.detail(), "renovacao=espera");
         assert_eq!(Renewal::NotFound.detail(), "renovacao=sem-cli");
         assert_eq!(Renewal::Failed.detail(), "renovacao=falhou");

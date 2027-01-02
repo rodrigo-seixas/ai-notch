@@ -7,6 +7,9 @@ test("o texto da release descreve o app e traz os links da SignPath (spec 007, F
   const text = releaseNotes("v0.9.0");
   assert.match(text, /AI Notch v0\.9\.0/);
   assert.match(text, /cota de cada assistente de IA/);
+  // As cinco IAs da 1.0 (spec 020, FR-003).
+  for (const name of ["Claude", "Codex", "Grok", "GitHub Copilot", "Gemini"]) assert.match(text, new RegExp(name));
+  assert.doesNotMatch(text, /hoje Claude e Codex/);
   assert.match(text, /AI-Notch-Setup\.exe/);
   assert.match(text, /\(https:\/\/github\.com\/rodrigo-seixas\/ai-notch#política-de-assinatura-de-código\)/);
   assert.match(text, /\(https:\/\/github\.com\/rodrigo-seixas\/ai-notch\/blob\/main\/PRIVACY\.md\)/);

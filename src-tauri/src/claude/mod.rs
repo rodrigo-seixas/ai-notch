@@ -77,12 +77,16 @@ where
     if outcome != Outcome::AuthFailed {
         return (outcome, http_detail(status));
     }
-    let renewal = renew().await;
+    let mut renewal = renew().await;
     let (outcome, status) = if renewal == Renewal::Ran {
         read_and_fetch(path, &fetch).await
     } else {
         (outcome, status)
     };
+    if renewal == Renewal::Ran && outcome == Outcome::AuthFailed {
+        // Rodou e saiu bem, mas o acesso continuou recusado.
+        renewal = Renewal::NoEffect;
+    }
     (
         outcome,
         format!("{} {}", http_detail(status), renewal.detail()),
@@ -173,6 +177,19 @@ mod tests {
             assert_eq!(outcome, Outcome::AuthFailed);
             assert_eq!(detail, format!("http=- {}", renewal.detail()));
         }
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_renewal_that_changes_nothing_is_named_in_the_log() {
+        let file = login_file("sem-efeito", client::now_ms() - HOUR);
+        let (outcome, detail) = block(attempt_with(
+            &file,
+            |_| async { panic!("acesso vencido não vai para a rede") },
+            || async { Renewal::Ran },
+        ));
+        assert_eq!(outcome, Outcome::AuthFailed);
+        assert_eq!(detail, "http=- renovacao=sem-efeito");
         std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 

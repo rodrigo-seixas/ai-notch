@@ -429,10 +429,20 @@ describe("IA sem login (spec 011)", () => {
     expect(css).toMatch(/\.notch__alert \{[^}]*flex: none/);
     expect(css).toMatch(/\.notch__alert--badge \{[^}]*position: absolute/);
     r.unmount();
+    // Em pé, nas laterais, o selo continua no canto.
+    const standing = await render(
+      <Notch shape="punch" snapshots={[expired, codexSnapshot]} parts={{ ...parts, vertical: true }} />,
+    );
+    expect(standing.el.querySelector('[data-provider="claude"] .notch__alert--badge')).not.toBeNull();
+    standing.r.unmount();
     // Nas outras formas, o "!" continua ao lado do anel.
     const pill = await render(<Notch shape="pill" snapshots={[expired]} />);
     expect(pill.el.querySelector(".notch__alert--badge")).toBeNull();
     pill.r.unmount();
+    const split = await render(<Notch shape="split" snapshots={[expired, codexSnapshot]} parts={parts} />);
+    expect(split.el.querySelector(".notch__alert")).not.toBeNull();
+    expect(split.el.querySelector(".notch__alert--badge")).toBeNull();
+    split.r.unmount();
   });
 });
 
