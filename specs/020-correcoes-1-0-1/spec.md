@@ -19,6 +19,8 @@
 ## Investigação (sem mudança no app ainda)
 
 - Sonda `scripts/claude-login-probe.ps1`: mostra só a validade do acesso antes e depois de `claude auth status` (comando oficial que não usa o modelo). Se ele renovar, o AI Notch pode chamá-lo quando o acesso vencer, como já faz com os CLIs das outras IAs. Se não renovar, a saída é deixar mais claro como renovar (pendência da spec 017).
+- Teste 1 (02/01/2027, Claude Code 2.1.358): `claude auth status` NÃO renovou (o acesso continuou vencido desde 06:12). O login em si (claude.ai, plano Pro) continua válido: só o acesso de poucas horas venceu.
+- Teste 2: `claude -p "/usage"`, que pede o consumo ao servidor e por isso deve renovar o acesso antes.
 
 ## Critérios de Sucesso
 

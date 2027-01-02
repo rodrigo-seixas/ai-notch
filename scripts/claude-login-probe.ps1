@@ -1,7 +1,8 @@
 ﻿# Sonda do login do Claude Code (investigação de 02/01/2027: o "!" do Claude
 # volta todo dia depois de ligar o computador). Mostra só QUANDO o acesso do
 # Claude Code vence, antes e depois de um comando oficial que não roda o
-# modelo (`claude auth status`), para saber se esse comando renova o acesso.
+# modelo (`claude auth status` no 1º teste, que não renovou; `claude -p "/usage"` no 2º),
+# para saber se esse comando renova o acesso.
 # Não mostra token, chave nem e-mail: do arquivo de login, lê apenas o campo
 # de validade (expiresAt), como o AI Notch já faz.
 # Uso, no PowerShell: powershell -ExecutionPolicy Bypass -File .\claude-login-probe.ps1
@@ -49,21 +50,18 @@ Write-Host ""
 Write-Host "1. Validade do acesso ANTES: $(Expiry)"
 
 if ($claude) {
+  # Teste 1 (02/01/2027): 'claude auth status' NÃO renovou o acesso.
+  # Teste 2: '/usage' pelo modo de uma resposta só ('claude -p'). O /usage
+  # pede o consumo ao servidor, então o Claude Code precisa de um acesso
+  # válido e deve renová-lo antes. Se o Claude Code não tratar o /usage
+  # nesse modo, ele vira uma pergunta curta ao modelo (custa um pouco da cota).
   Write-Host ""
-  Write-Host "2. Rodando 'claude auth status' (não usa o modelo)..."
-  $r = Run $claude.Source "auth status" 30
+  Write-Host "2. Rodando 'claude -p /usage' (pode levar até 1 min)..."
+  $r = Run $claude.Source '-p "/usage"' 90
   Write-Host "   código de saída: $($r.code)"
-  # Só os campos sem dado pessoal; e-mail e nome da organização ficam de fora.
-  try {
-    $s = $r.out | ConvertFrom-Json
-    Write-Host "   authMethod: $($s.authMethod)"
-    Write-Host "   loginExpiresAt: $($s.loginExpiresAt)"
-    Write-Host "   subscriptionType: $($s.subscriptionType)"
-  } catch {
-    $text = ("$($r.out)`n$($r.err)" -replace '\S+@\S+', '<omitido>').Trim()
-    Write-Host "   saída (e-mail omitido):"
-    $text -split "`n" | Select-Object -First 8 | ForEach-Object { Write-Host "     $_" }
-  }
+  $text = ("$($r.out)`n$($r.err)" -replace '\S+@\S+', '<omitido>').Trim()
+  Write-Host "   saída (e-mail omitido, até 15 linhas):"
+  $text -split "`n" | Select-Object -First 15 | ForEach-Object { Write-Host "     $_" }
   Start-Sleep -Seconds 2
   Write-Host ""
   Write-Host "3. Validade do acesso DEPOIS: $(Expiry)"
