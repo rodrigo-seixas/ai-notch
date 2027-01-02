@@ -416,6 +416,24 @@ describe("IA sem login (spec 011)", () => {
     expect(el.querySelector(".notch__alert")).not.toBeNull();
     r.unmount();
   });
+
+  it("Furo na tela: o \"!\" do login vencido vira selo no canto e não achata (bug de 02/01/2027)", async () => {
+    const expired = { ...ok, status: "needsAuth" } as ProviderSnapshot;
+    const parts = { width: 158, gap: 6, scale: 1, vertical: false };
+    const { el, r } = await render(<Notch shape="punch" snapshots={[expired, codexSnapshot]} parts={parts} />);
+    const claude = el.querySelector('[data-provider="claude"]')!;
+    const alert = claude.querySelector(".notch__alert")!;
+    expect(alert.classList.contains("notch__alert--badge")).toBe(true);
+    expect(claude.querySelector(".ring")).not.toBeNull();
+    const css = readFileSync(join(root, "src/notch/notch.css"), "utf8");
+    expect(css).toMatch(/\.notch__alert \{[^}]*flex: none/);
+    expect(css).toMatch(/\.notch__alert--badge \{[^}]*position: absolute/);
+    r.unmount();
+    // Nas outras formas, o "!" continua ao lado do anel.
+    const pill = await render(<Notch shape="pill" snapshots={[expired]} />);
+    expect(pill.el.querySelector(".notch__alert--badge")).toBeNull();
+    pill.r.unmount();
+  });
 });
 
 describe("formas em pé na lateral (spec 016)", () => {
