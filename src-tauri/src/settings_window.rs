@@ -12,7 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, WebviewUrl, WebviewWindowBuild
 use crate::autostart;
 use crate::notch_window::{self, NotchRuntime};
 use crate::placement;
-use crate::preferences::{self, Edge, MAX_SCALE, MIN_SCALE, Mode, WeekRing};
+use crate::preferences::{self, Edge, Mode, WeekRing};
 use crate::provider::ProviderSnapshot;
 use crate::providers;
 use crate::shortcut::{self, Shortcut, ShortcutError, ShortcutRuntime, ShortcutState};
@@ -39,6 +39,8 @@ pub struct SettingsView {
     /// Escala exata, para Cancelar devolver um tamanho feito arrastando a
     /// borda (spec 008, research.md R2).
     pub scale: f64,
+    /// Escala do 100% (o padrão), para o slider converter o % mostrado.
+    pub default_scale: f64,
     pub can_grow: bool,
     pub can_shrink: bool,
     pub is_default_size: bool,
@@ -206,10 +208,11 @@ pub fn build_view(
     SettingsView {
         version: version.to_string(),
         visible,
-        scale_percent: (scale * 100.0).round() as u32,
+        scale_percent: placement::scale_percent(scale),
         scale,
-        can_grow: scale < MAX_SCALE,
-        can_shrink: scale > MIN_SCALE,
+        default_scale: crate::preferences::DEFAULT_SCALE,
+        can_grow: placement::scale_percent(scale) < placement::MAX_PERCENT,
+        can_shrink: placement::scale_percent(scale) > placement::MIN_PERCENT,
         is_default_size: (scale - crate::preferences::DEFAULT_SCALE).abs() < 1e-9,
         autostart,
         auto_update: true,
@@ -645,17 +648,21 @@ mod tests {
 
     #[test]
     fn view_reflects_size_limits_and_percent() {
+        // O padrão (escala 1,15) aparece como 100% (pedido de 01/01/2027).
         let v = build_view("0.2.0", true, 1.15, true, &[], None);
-        assert_eq!(v.scale_percent, 115);
+        assert_eq!(v.scale_percent, 100);
+        assert_eq!(v.default_scale, 1.15);
         assert!(v.can_grow && v.can_shrink && v.is_default_size);
         assert!(!build_view("0.2.0", true, 1.0, true, &[], None).is_default_size);
-        let max = build_view("0.2.0", true, 2.0, true, &[], None);
+        let max = build_view("0.2.0", true, 2.5, true, &[], None);
+        assert_eq!(max.scale_percent, 175);
         assert!(!max.can_grow && max.can_shrink && !max.is_default_size);
-        let min = build_view("0.2.0", true, 0.5, true, &[], None);
+        let min = build_view("0.2.0", true, 0.1, true, &[], None);
+        assert_eq!(min.scale_percent, 50);
         assert!(min.can_grow && !min.can_shrink);
         assert_eq!(
-            build_view("0.2.0", true, 1.3, true, &[], None).scale_percent,
-            130
+            build_view("0.2.0", true, 1.38, true, &[], None).scale_percent,
+            120
         );
     }
 
@@ -719,8 +726,8 @@ mod tests {
     #[test]
     fn exact_scale_stays_in_range_and_links_are_fixed() {
         assert_eq!(exact_scale(1.37), 1.37);
-        assert_eq!(exact_scale(9.0), MAX_SCALE);
-        assert_eq!(exact_scale(0.1), MIN_SCALE);
+        assert_eq!(exact_scale(9.0), preferences::MAX_SCALE);
+        assert_eq!(exact_scale(0.1), preferences::MIN_SCALE);
         assert_eq!(exact_scale(f64::NAN), crate::preferences::DEFAULT_SCALE);
         assert_eq!(WINDOW_SIZE, (900.0, 700.0));
         assert_eq!(MIN_WINDOW_SIZE, (720.0, 520.0));
@@ -760,6 +767,7 @@ mod tests {
             "version",
             "visible",
             "scalePercent",
+            "defaultScale",
             "canGrow",
             "canShrink",
             "isDefaultSize",

@@ -12,13 +12,16 @@ use serde::{Deserialize, Serialize};
 use crate::theme::{DEFAULT_THEME_ID, Effect, Shape};
 
 pub const FILE_NAME: &str = "preferences.json";
-pub const MIN_SCALE: f64 = 0.5;
-pub const MAX_SCALE: f64 = 2.0;
+/// Limites da escala interna: 50% e 175% na tela, contados a partir do
+/// padrão (o 100% é a escala 1,15; pedido do Rodrigo, 01/01/2027).
+pub const MIN_SCALE: f64 = 0.58;
+pub const MAX_SCALE: f64 = 2.01;
 /// Versão atual do arquivo. A 2 veio com o tema padrão 20% maior (v0.5.1);
 /// a 3, com o tamanho padrão 15% maior (v0.17.0).
 pub const CURRENT_VERSION: u32 = 3;
 /// Tamanho padrão do notch (v0.17.0, pedido do Rodrigo: 15% maior que o
-/// 100% de antes). O botão "Padrão" volta a ele.
+/// 100% de antes). O botão "Padrão" volta a ele, e desde a 0.18.0 a tela o
+/// mostra como 100% (`placement::scale_percent`).
 pub const DEFAULT_SCALE: f64 = 1.15;
 /// O tema padrão cresceu 20%: o 100% novo é o 120% antigo.
 const DEFAULT_THEME_GROWTH: f64 = 1.2;
@@ -666,7 +669,7 @@ mod tests {
         assert_eq!(migrate(v2(1.0)).scale, DEFAULT_SCALE);
         assert_eq!(migrate(v2(1.5)).scale, 1.73);
         assert_eq!(migrate(v2(2.0)).scale, MAX_SCALE);
-        assert_eq!(migrate(v2(0.5)).scale, 0.57);
+        assert_eq!(migrate(v2(0.5)).scale, 0.67);
         assert_eq!(migrate(v2(f64::NAN)).scale, DEFAULT_SCALE);
         let done = migrate(v2(1.0));
         assert_eq!(migrate(done.clone()), done);

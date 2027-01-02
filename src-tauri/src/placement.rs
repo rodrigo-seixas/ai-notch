@@ -935,7 +935,8 @@ pub fn region_for(
     }
 }
 
-/// Escala do notch dentro de 50% a 200%, arredondada a 0,01 (FR-010).
+/// Escala do notch dentro dos limites (50% a 175% do padrão na tela),
+/// arredondada a 0,01 (FR-010).
 pub fn clamp_scale(scale: f64) -> f64 {
     if !scale.is_finite() {
         return crate::preferences::DEFAULT_SCALE;
@@ -943,12 +944,27 @@ pub fn clamp_scale(scale: f64) -> f64 {
     (scale.clamp(MIN_SCALE, MAX_SCALE) * 100.0).round() / 100.0
 }
 
-/// Um passo de 10% pelo menu, contado em centésimos inteiros para não acumular
-/// erro de arredondamento (1,15 → 1,25 → 1,35).
+/// Faixa do tamanho como a tela mostra, em % do padrão.
+pub const MIN_PERCENT: u32 = 50;
+pub const MAX_PERCENT: u32 = 175;
+
+/// Tamanho como a tela mostra: o padrão (escala 1,15) é 100% (pedido do
+/// Rodrigo, 01/01/2027).
+pub fn scale_percent(scale: f64) -> u32 {
+    (clamp_scale(scale) / crate::preferences::DEFAULT_SCALE * 100.0).round() as u32
+}
+
+/// Escala interna para um tamanho em % do padrão.
+pub fn scale_from_percent(percent: f64) -> f64 {
+    clamp_scale(percent * crate::preferences::DEFAULT_SCALE / 100.0)
+}
+
+/// Um passo de 10 pontos do tamanho mostrado (100% → 110% → 120%), contado
+/// em pontos inteiros para não acumular erro de arredondamento.
 pub fn step_scale(scale: f64, steps: i32) -> f64 {
-    // Em centésimos: do padrão 1,15, um passo vai a 1,25 ou 1,05.
-    let hundredths = (clamp_scale(scale) * 100.0).round() as i32 + 10 * steps;
-    clamp_scale(f64::from(hundredths) / 100.0)
+    let percent =
+        (scale_percent(scale) as i32 + 10 * steps).clamp(MIN_PERCENT as i32, MAX_PERCENT as i32);
+    scale_from_percent(f64::from(percent))
 }
 
 /// Espaço entre a pílula e o card de detalhes (px lógicos).
@@ -2233,23 +2249,30 @@ mod tests {
 
     #[test]
     fn scale_limits_steps_and_rounding() {
-        assert_eq!(clamp_scale(3.0), 2.0);
-        assert_eq!(clamp_scale(0.1), 0.5);
+        assert_eq!(clamp_scale(3.0), MAX_SCALE);
+        assert_eq!(clamp_scale(0.1), MIN_SCALE);
         assert_eq!(clamp_scale(1.234), 1.23);
         assert_eq!(clamp_scale(f64::NAN), crate::preferences::DEFAULT_SCALE);
-        // Do padrão 1,15, os passos seguem de 10 em 10 pontos.
-        assert_eq!(step_scale(1.15, 1), 1.25);
-        assert_eq!(step_scale(1.15, -1), 1.05);
-        let mut s = 1.0;
+        // O padrão (1,15) aparece como 100%; os passos andam 10 pontos
+        // do tamanho mostrado.
+        assert_eq!(scale_percent(1.15), 100);
+        assert_eq!(scale_percent(MIN_SCALE), MIN_PERCENT);
+        assert_eq!(scale_percent(MAX_SCALE), MAX_PERCENT);
+        assert_eq!(scale_percent(step_scale(1.15, 1)), 110);
+        assert_eq!(scale_percent(step_scale(1.15, -1)), 90);
+        let mut s = 1.15;
         let mut seen = vec![];
         for _ in 0..3 {
             s = step_scale(s, 1);
-            seen.push(s);
+            seen.push(scale_percent(s));
         }
-        assert_eq!(seen, vec![1.1, 1.2, 1.3]);
-        assert_eq!(step_scale(2.0, 1), 2.0);
-        assert_eq!(step_scale(0.5, -1), 0.5);
-        assert_eq!(step_scale(1.23, -1), 1.13);
+        assert_eq!(seen, vec![110, 120, 130]);
+        assert_eq!(step_scale(MAX_SCALE, 1), MAX_SCALE);
+        assert_eq!(step_scale(MIN_SCALE, -1), MIN_SCALE);
+        // Todo passo de 5 pontos da faixa volta ao mesmo número na tela.
+        for p in (MIN_PERCENT..=MAX_PERCENT).step_by(5) {
+            assert_eq!(scale_percent(scale_from_percent(f64::from(p))), p, "{p}");
+        }
     }
 
     #[test]

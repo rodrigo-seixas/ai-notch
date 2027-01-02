@@ -213,11 +213,56 @@ export function ShortcutField({
               ? "Combinação não aceita."
               : "");
   const preview = got?.kind === "ok" ? formatShortcut(got.text) : "nenhum";
+  const keys = got?.kind === "ok" ? got.text.split("+") : [];
+  // As caixas abrem pelo Alterar; com um aviso ou uma escolha que ainda não
+  // vale, ficam abertas para o usuário ver o que falta.
+  const [editing, setEditing] = useState(false);
+  const open = editing || blocked || status !== "";
 
   return (
-    <fieldset className="shortcut choices">
-      <legend>Atalho para mostrar e esconder</legend>
-      <div className="row shortcut__fields">
+    <fieldset className="shortcut plain" aria-labelledby="shortcut-title">
+      <div className="setting-row">
+        <div className="setting-row__text">
+          <h3 id="shortcut-title" className="card__title">
+            Atalho para mostrar e esconder
+          </h3>
+          <p className="card__lead">Clique em Alterar e escolha as teclas do atalho.</p>
+        </div>
+        <div className="shortcut__summary">
+          <span className="shortcut__keys" id="shortcut-current" aria-label={`Atalho: ${preview}`}>
+            {keys.length === 0 ? (
+              <span className="shortcut__none">Nenhum</span>
+            ) : (
+              keys.map((k, i) => (
+                <span key={k} className="shortcut__chip-wrap">
+                  {i > 0 && <span aria-hidden="true">+</span>}
+                  <kbd>{k}</kbd>
+                </span>
+              ))
+            )}
+            {busy ? <span className="shortcut__busy"> (verificando...)</span> : null}
+          </span>
+          <button
+            type="button"
+            className="shortcut__edit"
+            aria-expanded={open}
+            aria-controls="shortcut-editor"
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? "Concluir" : "Alterar"}
+          </button>
+          <button
+            type="button"
+            className="ghost shortcut__clear"
+            aria-label="Remover o atalho"
+            disabled={shortcut === null && keys.length === 0}
+            onClick={() => choose({ ...draft, key: "" })}
+          >
+            ×
+          </button>
+        </div>
+      </div>
+      <div className="row shortcut__fields setting-row--divided" id="shortcut-editor" hidden={!open}>
         {MODS.map(([mod, label]) => (
           <label key={mod} className="shortcut__mod">
             <input
@@ -241,10 +286,6 @@ export function ShortcutField({
           </select>
         </label>
       </div>
-      <p className="row shortcut__preview" id="shortcut-current">
-        Atalho: <kbd>{preview}</kbd>
-        {busy ? " (verificando...)" : ""}
-      </p>
       {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
       <p id="shortcut-warning" className="warning-text" role="status">
         {status}

@@ -33,4 +33,6 @@
 - [x] T012 Versão 0.18.0
 - [x] T013 Revisão do qa-engineer (ajustes aplicados: erros só pela saída de erro e por palavra inteira, primeiro login vs login vencido, balde estranho de terceiros não derruba a leitura, filho do CLI com a saída aberta, testes de reinício inválido, do estado `error` e do plano pago no card) e `/security-review` (nenhuma vulnerabilidade de alta confiança)
 - [x] T015 Card de detalhes 20% menor sem mudar o notch (FR-011): `CARD_SIZE` 0,8 e `card_width` em `src-tauri/src/placement.rs` (reserva das laterais e largura do card aberto em `notch_window.rs`); variáveis próprias do card em `src/notch/themeToCss.ts` e `src/notch/notch.css`; testes em `placement.rs` e `themeToCss.test.ts`
+- [x] T016 Padrão aparece como 100% (FR-012): `scale_percent`, `scale_from_percent`, `step_scale` e faixa 50% a 175% em `src-tauri/src/placement.rs`; `MIN_SCALE`/`MAX_SCALE` em `preferences.rs`; `defaultScale` na tela (`settings_window.rs`, `src/settings/Settings.tsx`, `types.ts`); testes nos dois lados
+- [x] T017 Geral no layout novo (FR-013): chaves com explicação em `src/settings/Settings.tsx`, atalho em chips com Alterar e × em `src/settings/ShortcutField.tsx`, estilos em `settings.css`; teste em `Settings.test.tsx`
 - [ ] T014 Validação do Rodrigo no Windows (SC-001)
