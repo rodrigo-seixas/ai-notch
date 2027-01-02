@@ -7,10 +7,15 @@
 
 pub mod client;
 pub mod credentials;
+pub mod renew;
 pub mod response;
 
+use std::future::Future;
+use std::path::Path;
+
 use crate::provider::Outcome;
-use credentials::LoginError;
+use credentials::{ClaudeLogin, LoginError};
+use renew::Renewal;
 
 pub const PROVIDER_ID: &str = "claude";
 
@@ -33,16 +38,55 @@ pub fn http_detail(status: Option<u16>) -> String {
 }
 
 /// Uma tentativa: lê o login e, se ele for válido, consulta o consumo.
+/// Com o acesso vencido (ou recusado), pede ao Claude Code que o renove e
+/// lê de novo (spec 020).
 pub async fn attempt(version: &str) -> (Outcome, String) {
-    let now = client::now_ms();
     let Some(path) = credentials::default_path() else {
         return (Outcome::NoLogin, http_detail(None));
     };
-    let (outcome, status) = match credentials::read(&path, now) {
-        Ok(login) => client::fetch(&login, version).await,
+    attempt_with(
+        &path,
+        |login| async move { client::fetch(&login, version).await },
+        renew::run,
+    )
+    .await
+}
+
+/// Lê o login e, se ele for válido, consulta o consumo. Um login vencido ou
+/// de outro emissor nunca vai para a rede (FR-003 da spec 003).
+async fn read_and_fetch<F, FF>(path: &Path, fetch: &F) -> (Outcome, Option<u16>)
+where
+    F: Fn(ClaudeLogin) -> FF,
+    FF: Future<Output = (Outcome, Option<u16>)>,
+{
+    match credentials::read(path, client::now_ms()) {
+        Ok(login) => fetch(login).await,
         Err(error) => (outcome_for_login_error(&error), None),
+    }
+}
+
+/// `attempt` com a consulta e a renovação trocáveis, para os testes.
+pub async fn attempt_with<F, FF, R, RF>(path: &Path, fetch: F, renew: R) -> (Outcome, String)
+where
+    F: Fn(ClaudeLogin) -> FF,
+    FF: Future<Output = (Outcome, Option<u16>)>,
+    R: FnOnce() -> RF,
+    RF: Future<Output = Renewal>,
+{
+    let (outcome, status) = read_and_fetch(path, &fetch).await;
+    if outcome != Outcome::AuthFailed {
+        return (outcome, http_detail(status));
+    }
+    let renewal = renew().await;
+    let (outcome, status) = if renewal == Renewal::Ran {
+        read_and_fetch(path, &fetch).await
+    } else {
+        (outcome, status)
     };
-    (outcome, http_detail(status))
+    (
+        outcome,
+        format!("{} {}", http_detail(status), renewal.detail()),
+    )
 }
 
 #[cfg(test)]
@@ -67,6 +111,106 @@ mod tests {
             outcome_for_login_error(&LoginError::Unreadable),
             Outcome::Failed
         );
+    }
+
+    fn block<T>(f: impl Future<Output = T>) -> T {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(f)
+    }
+
+    fn login_file(name: &str, expires_at: i64) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("ai-notch-claude-att-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("credentials.sample.json");
+        write_login(&file, expires_at);
+        file
+    }
+
+    fn write_login(file: &Path, expires_at: i64) {
+        let json = format!(
+            r#"{{"claudeAiOauth":{{"accessToken":"sk-ant-oat01-FIXTURE","expiresAt":{expires_at},"subscriptionType":"pro"}}}}"#
+        );
+        std::fs::write(file, json).unwrap();
+    }
+
+    const HOUR: i64 = 3_600_000;
+
+    #[test]
+    fn expired_access_is_renewed_by_claude_code_and_read_again() {
+        let file = login_file("renova", client::now_ms() - HOUR);
+        let fetched = std::cell::Cell::new(0);
+        let (outcome, detail) = block(attempt_with(
+            &file,
+            |_| {
+                fetched.set(fetched.get() + 1);
+                async { (Outcome::NothingMeasured, Some(200)) }
+            },
+            || {
+                // O Claude Code grava o acesso novo; o AI Notch só lê.
+                write_login(&file, client::now_ms() + 8 * HOUR);
+                async { Renewal::Ran }
+            },
+        ));
+        assert_eq!(outcome, Outcome::NothingMeasured);
+        assert_eq!(fetched.get(), 1, "o acesso vencido nunca vai para a rede");
+        assert_eq!(detail, "http=200 renovacao=ok");
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn without_renewal_the_expired_login_keeps_asking_for_login() {
+        let file = login_file("sem", client::now_ms() - HOUR);
+        for renewal in [Renewal::Failed, Renewal::NotFound, Renewal::Waiting] {
+            let (outcome, detail) = block(attempt_with(
+                &file,
+                |_| async { panic!("acesso vencido não vai para a rede") },
+                move || async move { renewal },
+            ));
+            assert_eq!(outcome, Outcome::AuthFailed);
+            assert_eq!(detail, format!("http=- {}", renewal.detail()));
+        }
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_refused_access_also_tries_the_renewal_once() {
+        let file = login_file("recusado", client::now_ms() + HOUR);
+        let calls = std::cell::Cell::new(0);
+        let (outcome, detail) = block(attempt_with(
+            &file,
+            |_| {
+                calls.set(calls.get() + 1);
+                let first = calls.get() == 1;
+                async move {
+                    if first {
+                        (Outcome::AuthFailed, Some(401))
+                    } else {
+                        (Outcome::NothingMeasured, Some(200))
+                    }
+                }
+            },
+            || async { Renewal::Ran },
+        ));
+        assert_eq!(outcome, Outcome::NothingMeasured);
+        assert_eq!(calls.get(), 2);
+        assert_eq!(detail, "http=200 renovacao=ok");
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_valid_login_never_runs_claude_code() {
+        let file = login_file("valido", client::now_ms() + HOUR);
+        let (_, detail) = block(attempt_with(
+            &file,
+            |_| async { (Outcome::Failed, Some(500)) },
+            || async { panic!("não renova com o acesso válido") },
+        ));
+        assert_eq!(detail, "http=500");
+        std::fs::remove_dir_all(file.parent().unwrap()).unwrap();
     }
 
     #[test]

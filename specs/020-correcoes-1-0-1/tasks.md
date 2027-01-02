@@ -4,4 +4,6 @@
 - [x] T002 Notas da release com as cinco IAs em `scripts/release-notes.mjs` (FR-003)
 - [x] T003 Sonda do login do Claude em `scripts/claude-login-probe.ps1` (investigação)
 - [x] T004 Versão 1.0.1 (FR-004)
+- [x] T006 Renovação pelo Claude Code em `src-tauri/src/claude/renew.rs` (procura no PATH, em `%USERPROFILE%\.local\bin` e em `%APPDATA%\npm`; uma vez a cada 30 min) e `attempt_with` em `src-tauri/src/claude/mod.rs`; testes com login sintético em pasta temporária (FR-005 a FR-007)
+- [ ] T007 `/security-review` e revisão do qa-engineer
 - [ ] T005 Validação do Rodrigo no Windows (SC-001) e resultado da sonda
