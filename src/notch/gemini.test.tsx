@@ -41,6 +41,23 @@ describe("anel do Gemini (história 1)", () => {
     expect(el.textContent).not.toContain("mês que vem");
   });
 
+  it("planos pagos: 5 horas no anel, a semana no anel de fora e as duas no card", () => {
+    const pro = gemini({
+      ring: { label: "5 h", percent: 42, expired: false },
+      outerRing: { label: "Semana", percent: 20, expired: false },
+      windows: [
+        { id: "five_hour", label: "5 h", percent: 42, resetsAt: NOW + 60 * 60_000, expired: false },
+        { id: "seven_day", label: "Semana", percent: 20, resetsAt: NOW + 5 * 24 * 60 * 60_000, expired: false },
+      ],
+    });
+    const ring = render(<Notch snapshots={[pro]} />).querySelector(".ring")!;
+    expect(ring.querySelector(".ring__outer")).not.toBeNull();
+    expect(ring.getAttribute("aria-label")).toContain("Gemini, 5 h: 42% usado");
+    const card = render(<UsageCard snapshot={pro} now={NOW} warningAt={75} criticalAt={90} hidden={false} />);
+    expect(card.textContent).toContain("5 h");
+    expect(card.textContent).toContain("Semana");
+  });
+
   it("não instalado, sem medição ou erro sem leitura não ocupa espaço nem mostra 0%", () => {
     for (const patch of [
       { status: "none" as const, noneReason: "notInstalled" as const, ring: null, windows: [] },

@@ -11,12 +11,6 @@ use crate::claude::response::parse_instant;
 use crate::provider::{Outcome, Reading, UsageWindow};
 
 #[derive(Deserialize)]
-struct Group {
-    #[serde(default)]
-    buckets: Vec<Bucket>,
-}
-
-#[derive(Deserialize)]
 struct Bucket {
     #[serde(default)]
     id: String,
@@ -65,17 +59,26 @@ pub fn parse_usage(stdout: &str, fetched_at: i64) -> Option<Outcome> {
         Some(d) if d.is_object() => d,
         _ => &value,
     };
-    let groups = data.get("groups")?;
-    let Ok(groups) = Vec::<Group>::deserialize(groups) else {
+    let Some(groups) = data.get("groups")?.as_array() else {
         return Some(Outcome::Failed);
     };
     let mut windows: Vec<UsageWindow> = Vec::new();
-    for bucket in groups.iter().flat_map(|g| &g.buckets) {
-        // Só o Gemini: os modelos de terceiros (`3p-*`) ficam fora.
-        if !bucket.id.starts_with("gemini-") {
-            continue;
-        }
-        let Some((id, label)) = window_of(bucket) else {
+    // Só o Gemini é tipado: um balde estranho de terceiros (`3p-*`) não
+    // derruba a leitura.
+    let buckets = groups
+        .iter()
+        .filter_map(|g| g.get("buckets")?.as_array())
+        .flatten()
+        .filter(|b| {
+            b.get("id")
+                .and_then(Value::as_str)
+                .is_some_and(|id| id.starts_with("gemini-"))
+        });
+    for raw in buckets {
+        let Ok(bucket) = Bucket::deserialize(raw) else {
+            return Some(Outcome::Failed);
+        };
+        let Some((id, label)) = window_of(&bucket) else {
             continue;
         };
         let Some(fraction) = bucket.remaining_fraction else {
@@ -112,27 +115,37 @@ pub fn parse_usage(stdout: &str, fetched_at: i64) -> Option<Outcome> {
 }
 
 /// Mensagem do CLI (saída de erro ou texto solto) → resultado e motivo curto.
-/// O texto em si nunca sai daqui.
+/// O texto em si nunca sai daqui. Códigos HTTP só contam como palavra inteira.
 pub fn classify_error(text: &str) -> (Outcome, &'static str) {
     let t = text.to_lowercase();
     let has = |words: &[&str]| words.iter().any(|w| t.contains(w));
-    // Login vencido antes de "sign in": a mensagem costuma dizer as duas.
-    if has(&["401", "unauthorized", "expired", "invalid_grant", "reauth"]) {
-        (Outcome::AuthFailed, "login-vencido")
-    } else if has(&[
+    let code = |c: &str| {
+        t.split(|ch: char| !ch.is_ascii_alphanumeric())
+            .any(|w| w == c)
+    };
+    let sign_in = has(&[
         "sign in",
         "signin",
         "log in",
         "not logged",
         "unauthenticated",
-    ]) {
+    ]);
+    let expired = has(&[
+        "session has expired",
+        "login expired",
+        "token expired",
+        "invalid_grant",
+        "reauth",
+        "sign in again",
+        "log in again",
+    ]);
+    if expired || (!sign_in && (code("401") || has(&["unauthorized"]))) {
+        // Já entrou e o login venceu: "!" até entrar de novo.
+        (Outcome::AuthFailed, "login-vencido")
+    } else if sign_in {
+        // Nunca entrou: "!" que some (spec 011).
         (Outcome::SignedOut, "login")
-    } else if has(&[
-        "rate limit",
-        "429",
-        "resource_exhausted",
-        "too many requests",
-    ]) {
+    } else if code("429") || has(&["rate limit", "resource_exhausted", "too many requests"]) {
         (Outcome::RateLimited(None), "limite")
     } else if has(&[
         "unexpected argument",
@@ -237,6 +250,38 @@ mod tests {
             panic!()
         };
         assert_eq!(r.windows[0].percent, 100.0);
+    }
+
+    #[test]
+    fn codes_only_count_as_whole_words_and_first_sign_in_is_not_expired() {
+        let id = "Error: request 4015-a429b failed (certificate has expired)";
+        assert_eq!(classify_error(id), (Outcome::Failed, "saida"));
+        let first = "401 Unauthenticated: please sign in";
+        assert_eq!(classify_error(first), (Outcome::SignedOut, "login"));
+        assert_eq!(
+            classify_error("HTTP 401 Unauthorized"),
+            (Outcome::AuthFailed, "login-vencido")
+        );
+        assert_eq!(
+            classify_error("status 429"),
+            (Outcome::RateLimited(None), "limite")
+        );
+    }
+
+    #[test]
+    fn a_strange_third_party_bucket_does_not_break_the_reading() {
+        let text = r#"{"groups":[{"buckets":[{"id":null},{"id":"3p-5h","remaining_fraction":"x"},
+            {"id":"gemini-weekly","window":"weekly","remaining_fraction":0.5}]}]}"#;
+        assert!(matches!(parse_usage(text, NOW), Some(Outcome::Read(_))));
+    }
+
+    #[test]
+    fn invalid_reset_time_has_no_date() {
+        let text = r#"{"groups":[{"buckets":[{"id":"gemini-weekly","window":"weekly","remaining_fraction":0.5,"reset_time":"amanhã"}]}]}"#;
+        let Some(Outcome::Read(r)) = parse_usage(text, NOW) else {
+            panic!()
+        };
+        assert_eq!(r.windows[0].resets_at, None);
     }
 
     #[test]

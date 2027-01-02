@@ -719,6 +719,14 @@ mod tests {
         let at = at + 100 * MIN_INTERVAL_MS;
         rt.record(at, o, &d);
         payloads.push(serde_json::to_string(&rt.snapshot(at)).unwrap());
+        // Erro sem leitura anterior: `error`, sem anel.
+        let dir4 = temp("gemini-erro");
+        let mut err = ProviderRuntime::new("gemini", Some(dir4.clone()));
+        let (o, d) = gemini::attempt_with(&fixture("erro-cli-antigo.txt"), long).await;
+        err.record(t, o, &d);
+        let s = err.snapshot(t);
+        assert_eq!((s.status, s.ring.is_none()), (ProviderStatus::Error, true));
+        std::fs::remove_dir_all(dir4).unwrap();
 
         // Nunca entrou: "!" que some depois do tempo do tema (spec 011).
         let dir2 = temp("gemini-sem-login");

@@ -30,7 +30,6 @@ interface NotchProps {
   order?: ProviderId[];
 }
 
-
 // Login vencido também esmaece: é a última leitura, não a atual (v0.3.1).
 const isDimmed = (s: ProviderSnapshot) =>
   s.status === "stale" || s.status === "backoff" || s.status === "needsAuth";

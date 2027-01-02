@@ -52,8 +52,13 @@ pub fn from_run(run: Result<Finished, FailReason>, now: i64) -> (Outcome, String
                 };
                 return (outcome, format!("motivo={reason}"));
             }
-            let text = format!("{}\n{}", done.stderr, done.stdout);
-            let (outcome, reason) = response::classify_error(&text);
+            // A mensagem de erro vem na saída de erro; sem ela, na normal.
+            let text = if done.stderr.trim().is_empty() {
+                &done.stdout
+            } else {
+                &done.stderr
+            };
+            let (outcome, reason) = response::classify_error(text);
             return (outcome, format!("motivo={reason}"));
         }
         Err(FailReason::Spawn) => "abrir",

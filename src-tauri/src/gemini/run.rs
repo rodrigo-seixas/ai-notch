@@ -34,6 +34,22 @@ pub mod tests {
         if mode == "silent" {
             std::thread::sleep(Duration::from_secs(3600));
         }
+        if mode == "neto-dorme" {
+            std::thread::sleep(Duration::from_secs(8));
+            std::process::exit(0);
+        }
+        // Responde e sai, mas deixa um processo filho com a saída aberta.
+        if let Some(path) = mode.strip_prefix("neto:") {
+            let mut me = std::process::Command::new(std::env::current_exe().unwrap());
+            me.args(std::env::args_os().skip(1))
+                .env(FAKE_MODE, "neto-dorme")
+                .stdin(std::process::Stdio::null());
+            me.spawn().unwrap();
+            std::io::stdout()
+                .write_all(&std::fs::read(path).unwrap())
+                .unwrap();
+            std::process::exit(0);
+        }
         if mode == "huge" {
             let chunk = vec![b'x'; 64 * 1024];
             let mut out = std::io::stdout();
@@ -86,6 +102,26 @@ pub mod tests {
             .unwrap();
         assert!(done.success);
         assert!(done.stdout.contains("gemini-weekly"));
+    }
+
+    /// Revisão de QA: um filho do CLI que segura a saída aberta não faz a
+    /// leitura esperar até o tempo limite.
+    #[tokio::test]
+    async fn a_child_holding_the_output_does_not_hold_the_reading() {
+        let path = fixture_path("usage-free.json");
+        let started = std::time::Instant::now();
+        let done = run_to_end(
+            &fake(&format!("neto:{}", path.display())),
+            Duration::from_secs(20),
+        )
+        .await
+        .unwrap();
+        assert!(done.stdout.contains("gemini-weekly"));
+        assert!(
+            started.elapsed() < Duration::from_secs(6),
+            "{:?}",
+            started.elapsed()
+        );
     }
 
     #[tokio::test]

@@ -71,7 +71,7 @@ Com o `agy` instalado e o login feito, o notch mostra o anel do Gemini, com o í
 - **FR-004**: Percentual usado = 100 × (1 − `remaining_fraction`), limitado a 0–100. Fração fora de 0–1 ou que não é número é formato inválido (`error`), nunca 0%.
 - **FR-005**: Os seis estados (`ok`, `stale`, `needsAuth`, `backoff`, `error`, `none`) DEVEM valer para o Gemini.
 - **FR-006**: Nenhum e-mail, nome da conta ou texto do CLI DEVE ir para o log; só um motivo curto e fixo.
-- **FR-007**: A leitura do Gemini NÃO DEVE atrasar a dos outros provedores.
+- **FR-007**: A leitura do Gemini NÃO DEVE atrasar a dos outros provedores em mais que o tempo limite (20 s): as IAs são lidas uma de cada vez, como desde a spec 005, e um `agy` travado é encerrado no tempo limite.
 - **FR-008**: O Gemini DEVE entrar na lista do notch e em Provedores, ligado e no fim, como toda IA nova; como as outras IAs de CLI, só aparece no notch quando tem algo a mostrar.
 - **FR-009**: A versão do app DEVE passar para 0.18.0.
 - **FR-010**: O notch DEVE mostrar todas as IAs ligadas e conectadas, sem "+N", crescendo para caber (escolha do Rodrigo, 02/01/2027). Quem achar largo desliga IAs em Provedores.
@@ -80,7 +80,7 @@ Com o `agy` instalado e o login feito, o notch mostra o anel do Gemini, com o í
 
 - **SC-001**: No Windows do Rodrigo (Free), o anel do Gemini bate com o `/usage` do `agy` (validação do Rodrigo).
 - **SC-002**: Cada um dos seis estados tem um teste com uma resposta sintética.
-- **SC-003**: Uma leitura do Gemini termina em até 20 s, e os outros provedores continuam atualizando enquanto isso.
+- **SC-003**: Uma leitura do Gemini termina em até 20 s, mesmo se o `agy` deixar um processo filho com a saída aberta; as outras IAs são lidas em seguida.
 
 ## Premissas
 
