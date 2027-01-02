@@ -747,8 +747,15 @@ export function Settings({ api }: { api: SettingsApi }) {
                 step={5}
                 value={scaleDraft ?? view.scalePercent}
                 aria-valuetext={`${scaleDraft ?? view.scalePercent}%`}
+                aria-describedby={view.fittedPercent != null ? "size-fitted" : undefined}
                 onChange={(e) => changeScale(Number(e.target.value))}
               />
+              {/* Sempre montado: o leitor de tela anuncia quando o texto entra. */}
+              <p id="size-fitted" className="card__lead" role="status">
+                {view.fittedPercent != null
+                  ? `O notch está em ${view.fittedPercent}% para caber inteiro nesta tela.`
+                  : ""}
+              </p>
             </div>
           </div>
           {view.warnings.length > 0 && (

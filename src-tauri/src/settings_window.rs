@@ -44,6 +44,8 @@ pub struct SettingsView {
     pub can_grow: bool,
     pub can_shrink: bool,
     pub is_default_size: bool,
+    /// Tamanho mostrado quando o escolhido não cabe na tela, em % (spec 021).
+    pub fitted_percent: Option<u32>,
     pub autostart: bool,
     /// Busca automática de atualizações (spec 007, contracts/preferencia-atualizacao.md).
     pub auto_update: bool,
@@ -214,6 +216,7 @@ pub fn build_view(
         can_grow: placement::scale_percent(scale) < placement::MAX_PERCENT,
         can_shrink: placement::scale_percent(scale) > placement::MIN_PERCENT,
         is_default_size: (scale - crate::preferences::DEFAULT_SCALE).abs() < 1e-9,
+        fitted_percent: None,
         autostart,
         auto_update: true,
         warnings: warning_texts(warnings),
@@ -256,6 +259,7 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shape = chosen;
         view.appearance.week_ring = rt.prefs.week_ring.unwrap_or_default();
         view.appearance.shape_hint = shape_hint(chosen, v.edge);
+        view.fitted_percent = fitted_percent(rt.chosen_scale(), rt.scale());
         view.preview = Some(rt.preview_state());
         view.notch_providers = notch_provider_list(rt.prefs.notch_providers.as_deref());
     }
@@ -263,6 +267,12 @@ fn current_view<R: Runtime>(app: &AppHandle<R>) -> SettingsView {
         view.appearance.shortcut_error = shortcut_error_view(&st.lock().unwrap());
     }
     view
+}
+
+/// Percentual que está na tela quando ele é menor que o escolhido (spec 021).
+fn fitted_percent(chosen: f64, drawn: f64) -> Option<u32> {
+    let percent = placement::scale_percent(drawn);
+    (percent < placement::scale_percent(chosen)).then_some(percent)
 }
 
 /// Aviso de forma desenhada de outro jeito: a Gota solta e, nas laterais,
@@ -947,5 +957,14 @@ mod tests {
         }
         assert!(!shape_hint(Shape::Card, Edge::Left));
         assert!(!shape_hint(Shape::Pill, Edge::Right));
+    }
+
+    #[test]
+    fn the_screen_says_when_the_notch_was_reduced_to_fit() {
+        // Spec 021, FR-003.
+        assert_eq!(fitted_percent(1.15, 1.15), None);
+        assert_eq!(fitted_percent(2.01, 1.495), Some(130));
+        // Diferença que não muda o número mostrado não vira aviso.
+        assert_eq!(fitted_percent(1.15, 1.149), None);
     }
 }

@@ -15,7 +15,7 @@ use tauri::{
     WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 
-use crate::placement::{self, CardRect, Layout, MonitorInfo, Pill, WindowSize};
+use crate::placement::{self, CardRect, Layout, LayoutSpec, MonitorInfo, Pill, WindowSize};
 use crate::preferences::MonitorRect;
 use crate::preferences::{self, Edge, Mode, Preferences};
 use crate::theme::{self, Effect, LoadedTheme, Shape, Theme, ThemeWarning};
@@ -49,6 +49,9 @@ pub struct NotchRuntime {
     pub revealed: bool,
     /// IAs que o notch mostra, de 1 a 4 (spec 006, research.md R4).
     pub rows: u8,
+    /// Área útil do monitor do notch, em px lógicos (spec 021): a forma nunca
+    /// passa dela. `None` até a janela saber em que monitor está.
+    pub work: Option<(f64, f64)>,
 }
 
 /// Janela ampliada para o card, com o canto de antes para voltar exatamente.
@@ -77,18 +80,35 @@ impl NotchRuntime {
         list
     }
 
-    pub fn scale(&self) -> f64 {
+    /// Escala escolhida pelo usuário (ou a do arraste em andamento).
+    pub fn chosen_scale(&self) -> f64 {
         self.live_scale
             .unwrap_or_else(|| self.prefs.clamped_scale())
     }
 
-    pub fn layout(&self) -> Layout {
-        self.layout_at(self.scale(), self.visibility().edge)
+    /// Escala desenhada: a escolhida, reduzida se não couber na tela (spec 021).
+    pub fn scale(&self) -> f64 {
+        placement::fit_scale(
+            &self.loaded.theme,
+            self.chosen_scale(),
+            self.visibility().edge,
+            self.form(),
+            self.work,
+        )
     }
 
-    /// Layout numa escala e borda dadas (a base tem a reserva para o card).
-    pub fn layout_at(&self, scale: f64, edge: Edge) -> Layout {
-        placement::layout_for(&self.loaded.theme, scale, edge, self.form())
+    /// Tudo o que o layout precisa, menos a borda.
+    pub fn layout_spec(&self) -> LayoutSpec {
+        LayoutSpec {
+            theme: self.loaded.theme.clone(),
+            scale: self.chosen_scale(),
+            form: self.form(),
+            work: self.work,
+        }
+    }
+
+    pub fn layout(&self) -> Layout {
+        self.layout_spec().at(self.visibility().edge)
     }
 
     /// Forma escolhida (a do usuário vale sobre a do tema) e as linhas.
@@ -164,7 +184,8 @@ impl NotchRuntime {
     /// agora, sempre no topo, visível e sem o card, com a forma escolhida.
     pub fn preview_state(&self) -> NotchState {
         let mut state = self.state();
-        let layout = self.layout_at(self.scale(), Edge::Top);
+        // A prévia usa a mesma escala do notch: a reduzida, se for o caso.
+        let layout = placement::layout_for(&self.loaded.theme, state.scale, Edge::Top, self.form());
         state.window_size = layout.window_size;
         state.pill = layout.pill;
         state.margin = layout.margin;
@@ -272,6 +293,7 @@ pub fn load_runtime<R: Runtime>(app: &AppHandle<R>) -> NotchRuntime {
         card: None,
         revealed: false,
         rows: 1,
+        work: None,
     }
 }
 
@@ -356,6 +378,12 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             prefs.visibility.edge = edge;
             rt.update_prefs(prefs);
         }
+        rt.work = saved
+            .as_ref()
+            .and_then(|p| placement::find_saved_monitor(p, &list))
+            .or(Some(primary))
+            .and_then(|i| list.get(i))
+            .map(placement::logical_work);
         rt.layout()
     };
     if layout != layout_before {
@@ -577,31 +605,34 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
     let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
         return;
     };
-    let (layout, scale, hover, edge, snap, theme, form) = {
-        let runtime = runtime.lock().unwrap();
+    let Ok(origin) = window.outer_position() else {
+        return;
+    };
+    let (list, _) = monitors(&window);
+    let (layout, hover, edge, snap, spec) = {
+        let mut runtime = runtime.lock().unwrap();
         // Durante o arraste da borda, quem posiciona é o `set_scale`; com o
         // card aberto, a janela ampliada não é a posição do notch.
         if runtime.live_scale.is_some() || runtime.card.is_some() {
             return;
         }
+        let layout = runtime.layout();
+        // Solto em outro monitor: o tamanho que cabe é o do novo (spec 021).
+        runtime.work = placement::monitor_of_window((origin.x, origin.y), &layout, &list)
+            .map(|i| placement::logical_work(&list[i]))
+            .or(runtime.work);
         (
-            runtime.layout(),
-            runtime.scale(),
+            layout,
             runtime.hover_mode(),
             runtime.visibility().edge,
             runtime.loaded.theme.visibility.snap_distance,
-            runtime.loaded.theme.clone(),
-            runtime.form(),
+            runtime.layout_spec(),
         )
     };
-    let Ok(origin) = window.outer_position() else {
-        return;
-    };
-    let (list, _) = monitors(&window);
     let Some(settled) = placement::settle_with_edge(
         (origin.x, origin.y),
         &layout,
-        |e| placement::layout_for(&theme, scale, e, form),
+        |e| spec.at(e),
         &list,
         snap,
         hover,
@@ -615,9 +646,9 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
         prefs.visibility.edge = settled.edge;
         runtime.update_prefs(prefs);
     }
-    let edge_changed = placement::layout_for(&theme, scale, settled.edge, form) != layout;
+    let next = spec.at(settled.edge);
+    let edge_changed = next != layout;
     if edge_changed {
-        let next = placement::layout_for(&theme, scale, settled.edge, form);
         let _ = window.set_size(LogicalSize::new(
             next.window_size.width,
             next.window_size.height,
@@ -670,9 +701,9 @@ pub fn rows_action(rt: &NotchRuntime, rows: u8, button_down: bool) -> RowsAction
     if rt.live_scale.is_some() || rt.card.is_some() || button_down {
         return RowsAction::Defer;
     }
-    let next = placement::Form { rows, ..rt.form() };
-    let edge = rt.visibility().edge;
-    if placement::layout_for(&rt.loaded.theme, rt.scale(), edge, next) == rt.layout() {
+    let mut next = rt.layout_spec();
+    next.form.rows = rows;
+    if next.at(rt.visibility().edge) == rt.layout() {
         RowsAction::Store
     } else {
         RowsAction::Refit
@@ -758,46 +789,43 @@ fn relayout<R: Runtime>(
         change(&mut runtime.lock().unwrap());
         return scale;
     };
+    let origin = window
+        .outer_position()
+        .map(|p| (p.x, p.y))
+        .unwrap_or_default();
+    let (list, _) = monitors(&window);
     let (old_layout, state) = {
         let mut runtime = runtime.lock().unwrap();
         let old = runtime.layout();
+        runtime.work = placement::monitor_of_window(origin, &old, &list)
+            .map(|i| placement::logical_work(&list[i]))
+            .or(runtime.work);
         change(&mut runtime);
         runtime.live_scale = Some(scale);
         (old, runtime.state())
     };
-    let (edge, hover, snap, form) = {
+    let (edge, hover, snap, spec) = {
         let rt = runtime.lock().unwrap();
         (
             rt.visibility().edge,
             rt.hover_mode(),
             rt.loaded.theme.visibility.snap_distance,
-            rt.form(),
+            rt.layout_spec(),
         )
     };
-    let mut new_layout = placement::layout_for(&state.theme, scale, edge, form);
+    let mut new_layout = spec.at(edge);
     let monitor_scale = window.scale_factor().unwrap_or(1.0);
-    let origin = window
-        .outer_position()
-        .map(|p| (p.x, p.y))
-        .unwrap_or_default();
     // O centro da pílula fica no lugar (research.md R2).
     let mut target = placement::keep_pill_center(origin, &old_layout, &new_layout, monitor_scale);
     let mut position = None;
     let mut new_edge = edge;
     if commit {
-        let (list, _) = monitors(&window);
         let rounded = (target.0.round() as i32, target.1.round() as i32);
-        let theme = state.theme.clone();
-        if let Some(settled) = placement::settle_with_edge(
-            rounded,
-            &new_layout,
-            |e| placement::layout_for(&theme, scale, e, form),
-            &list,
-            snap,
-            hover,
-        ) {
+        if let Some(settled) =
+            placement::settle_with_edge(rounded, &new_layout, |e| spec.at(e), &list, snap, hover)
+        {
             target = (settled.origin.0 as f64, settled.origin.1 as f64);
-            new_layout = placement::layout_for(&theme, scale, settled.edge, form);
+            new_layout = spec.at(settled.edge);
             new_edge = settled.edge;
             position = Some(settled.position);
         }
@@ -1154,6 +1182,7 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
         };
         runtime.update_prefs(Preferences::default());
         assert!(!dir.join(preferences::FILE_NAME).exists());
@@ -1182,6 +1211,7 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
         };
         let state = runtime.state();
         assert_eq!(state.scale, 1.5);
@@ -1294,6 +1324,7 @@ mod tests {
             card: None,
             revealed: false,
             rows: 1,
+            work: None,
         }
     }
 
@@ -1319,7 +1350,10 @@ mod tests {
         assert!(p.revealed);
         assert_eq!(p.shape, Shape::Liquid);
         assert_eq!(p.card, None);
-        assert_eq!(p.pill, rt.layout_at(rt.scale(), Edge::Top).pill);
+        assert_eq!(
+            p.pill,
+            placement::layout_for(&rt.loaded.theme, rt.scale(), Edge::Top, rt.form()).pill
+        );
     }
 
     #[test]

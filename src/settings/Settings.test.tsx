@@ -472,6 +472,45 @@ describe("tela de Configurações", () => {
     ]);
   });
 
+  it("Gemini na quinta linha, com nome, ícone, estado e as colunas No notch e Ordem (spec 021, issue 42)", async () => {
+    const gemini = { ...okSnapshot, provider: "gemini" as const, fetchedAt: Date.now() - 2 * 60_000 };
+    const notchProviders = (["claude", "codex", "grok", "copilot", "gemini"] as const).map((id) => ({ id, shown: true }));
+    const { api } = fakeApi({ ...base, providers: [gemini], notchProviders });
+    const el = await render(api);
+    const rows = [...el.querySelectorAll("li.provider-row")];
+    expect(rows).toHaveLength(5);
+    const row = rows[4];
+    expect(row.getAttribute("data-provider")).toBe("gemini");
+    expect(row.querySelector(".provider-row__name")!.textContent).toBe("Gemini");
+    expect(row.querySelector("svg.provider-row__logo")).not.toBeNull();
+    expect(row.querySelector(".provider-row__state")!.getAttribute("aria-label")).toBe("Conectado");
+    expect(row.querySelector(".provider-row__detail")!.textContent).toBe("lido há 2 min");
+    const show = row.querySelector<HTMLInputElement>('input[aria-label="Mostrar Gemini no notch"]')!;
+    expect(show.checked).toBe(true);
+    // Última da lista: só sobe.
+    expect(button(el, "Descer Gemini").getAttribute("aria-disabled")).toBe("true");
+    await act(async () => button(el, "Subir Gemini").click());
+    expect(vi.mocked(api.setNotchProviders).mock.calls[0][0].map((p) => p.id)).toEqual([
+      "claude",
+      "codex",
+      "grok",
+      "gemini",
+      "copilot",
+    ]);
+    await act(async () => show.click());
+    expect(vi.mocked(api.setNotchProviders).mock.lastCall![0].find((p) => p.id === "gemini")!.shown).toBe(false);
+  });
+
+  it("tamanho reduzido para caber na tela: a Aparência diz quanto (spec 021, FR-003)", async () => {
+    const { api, push } = fakeApi();
+    const el = await render(api);
+    const note = el.querySelector("#size-fitted")!;
+    expect(note.textContent).toBe("");
+    await act(async () => push({ ...base, scalePercent: 175, fittedPercent: 130 }));
+    expect(note.textContent).toBe("O notch está em 130% para caber inteiro nesta tela.");
+    expect(el.querySelector("#notch-size")!.getAttribute("aria-describedby")).toBe("size-fitted");
+  });
+
   it("anel da semana: contínuo ou pontilhado, salvo pelo Rust (spec 013)", async () => {
     const { api } = fakeApi();
     const el = await render(api);
