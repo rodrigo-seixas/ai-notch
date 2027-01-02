@@ -76,6 +76,9 @@ export class ResizeSession {
   private latest: number;
   private sent: number;
   private ended = false;
+  /// Alguma escala provisória já foi enviada ao Rust.
+  private provisional = false;
+  private readonly initial: number;
   private readonly startDistance: number;
   private readonly side: 1 | -1;
 
@@ -94,6 +97,7 @@ export class ResizeSession {
     this.startDistance = normalizedDistance(start, center, halfWidth, this.side, axis);
     this.latest = clampScale(startScale);
     this.sent = this.latest;
+    this.initial = this.latest;
   }
 
   move(point: Point) {
@@ -106,12 +110,15 @@ export class ResizeSession {
       this.pending = this.schedule(() => {
         this.pending = null;
         this.sent = this.latest;
+        this.provisional = true;
         this.setScale(this.latest, false);
       });
     }
   }
 
   /// Solta, cancela ou perde a captura: uma única chamada final com commit.
+  /// Um clique que não mudou nada não grava: com o notch reduzido para caber
+  /// na tela, gravaria o tamanho reduzido por cima do escolhido (spec 021).
   end() {
     if (this.ended) return;
     this.ended = true;
@@ -119,6 +126,7 @@ export class ResizeSession {
       this.cancel(this.pending);
       this.pending = null;
     }
+    if (!this.provisional && this.latest === this.initial) return;
     this.setScale(this.latest, true);
   }
 }

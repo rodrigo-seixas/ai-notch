@@ -22,6 +22,8 @@ const TIMEOUT: Duration = Duration::from_secs(10);
 /// Sem login encontrado, procura de novo só depois disto: o laço passa a cada
 /// 30 s por uma IA sem login.
 pub const SEARCH_EVERY: Duration = Duration::from_secs(5 * 60);
+/// Pasta da renovação dentro da distribuição.
+const RENEW_DIR: &str = "~/.cache/ai-notch/claude-renew";
 /// Pasta de rede do WSL, aceita no Windows 10 e no 11.
 const SHARE: &str = r"\\wsl$";
 
@@ -142,19 +144,15 @@ impl Wsl {
 
     /// Comando que renova o acesso dentro da distribuição: o mesmo da spec
     /// 020. O shell é interativo para achar o `claude` instalado pelo nvm, que
-    /// só entra no PATH pelo `.bashrc`.
+    /// só entra no PATH pelo `.bashrc`. Roda numa pasta própria dentro do
+    /// `HOME`: o Claude Code obedece à configuração da pasta em que abre, e
+    /// numa pasta aberta a todos, como `/tmp`, outro usuário poderia pôr uma.
     pub fn renew_launch(&self, distro: &str) -> Launch {
-        let command = format!("claude {}", renew::ARGS.join(" "));
-        self.launch(&[
-            "--distribution",
-            distro,
-            "--cd",
-            "/tmp",
-            "--exec",
-            "bash",
-            "-lic",
-            &command,
-        ])
+        let command = format!(
+            "mkdir -p {RENEW_DIR} && cd {RENEW_DIR} && claude {}",
+            renew::ARGS.join(" ")
+        );
+        self.launch(&["--distribution", distro, "--exec", "bash", "-lic", &command])
     }
 
     /// Procura o login nas distribuições que estão rodando.
@@ -174,10 +172,13 @@ impl Wsl {
             if !running.contains(&place.distro) {
                 return Found::Stopped;
             }
-            if has_login(&place.file) {
+            // Ilegível agora pode ser só um instante: continua sendo ela.
+            if login_state(&place.file).await != Some(LoginError::Missing) {
                 return Found::Login(place);
             }
         }
+        // Um login válido vale mais que um vencido; um arquivo que não dá para
+        // ler não esconde o de outra distribuição.
         let mut found = None;
         for distro in running {
             let args = ["--distribution", &distro, "--exec", "printenv", "HOME"];
@@ -185,9 +186,16 @@ impl Wsl {
                 .ask(&args)
                 .await
                 .and_then(|home| login_file(&self.share, &distro, &home));
-            if let Some(file) = file.filter(|f| has_login(f)) {
-                found = Some(Place { distro, file });
-                break;
+            let Some(file) = file else { continue };
+            match login_state(&file).await {
+                None => {
+                    found = Some(Place { distro, file });
+                    break;
+                }
+                Some(LoginError::Expired) if found.is_none() => {
+                    found = Some(Place { distro, file });
+                }
+                _ => {}
             }
         }
         let mut s = search.lock().unwrap();
@@ -197,9 +205,11 @@ impl Wsl {
     }
 }
 
-/// O arquivo existe e tem um login, mesmo vencido.
-fn has_login(file: &Path) -> bool {
-    credentials::read(file, super::client::now_ms()).err() != Some(LoginError::Missing)
+/// O que impede o uso do login; `None` se ele é válido.
+async fn login_state(file: &Path) -> Option<LoginError> {
+    credentials::read_in_time(file, super::client::now_ms())
+        .await
+        .err()
 }
 
 /// Procura no WSL deste computador.
@@ -354,8 +364,18 @@ mod tests {
             registered: names(&["Ubuntu"]),
         };
         let launch = wsl.renew_launch("Ubuntu");
-        assert_eq!(launch.args[..2], ["--distribution", "Ubuntu"]);
-        assert_eq!(launch.args.last().unwrap(), "claude -p /usage");
+        // A lista inteira: a pasta é do usuário, nunca `/tmp`.
+        assert_eq!(
+            launch.args,
+            [
+                "--distribution",
+                "Ubuntu",
+                "--exec",
+                "bash",
+                "-lic",
+                "mkdir -p ~/.cache/ai-notch/claude-renew && cd ~/.cache/ai-notch/claude-renew && claude -p /usage",
+            ]
+        );
     }
 
     /// Um `wsl.exe` de mentira: um script que responde a lista e o HOME, e
@@ -405,9 +425,15 @@ mod tests {
 
         /// Login sintético do usuário com o nome da distribuição.
         fn login(&self, distro: &str) -> PathBuf {
+            self.write(distro, 4_102_444_800_000)
+        }
+
+        fn write(&self, distro: &str, expires_at: i64) -> PathBuf {
             let file = login_file(&self.wsl.share, distro, &format!("/home/{distro}")).unwrap();
             std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-            let json = r#"{"claudeAiOauth":{"accessToken":"sk-ant-oat01-FIXTURE","expiresAt":4102444800000}}"#;
+            let json = format!(
+                r#"{{"claudeAiOauth":{{"accessToken":"sk-ant-oat01-FIXTURE","expiresAt":{expires_at}}}}}"#
+            );
             std::fs::write(&file, json).unwrap();
             file
         }
@@ -447,6 +473,27 @@ mod tests {
         let before = fake.calls();
         assert_eq!(fake.find(now).await, Found::Login(place));
         assert_eq!(fake.calls(), before + 1);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_valid_login_wins_over_a_broken_or_expired_one() {
+        let fake = Fake::new("escolhe");
+        fake.running("Debian\nUbuntu\n");
+        let broken = fake.login("Debian");
+        std::fs::write(&broken, "{").unwrap();
+        // Só o ilegível: não é login, e não fica guardado.
+        let now = Instant::now();
+        assert_eq!(fake.find(now).await, Found::Nothing);
+        let is_ubuntu = |f: Found| matches!(f, Found::Login(p) if p.distro == "Ubuntu");
+        // Um vencido ainda serve: a renovação cuida dele.
+        fake.write("Ubuntu", 1);
+        assert!(is_ubuntu(fake.find(now + SEARCH_EVERY).await));
+        // Vencido na primeira, válido na segunda: vale o válido.
+        *fake.search.lock().unwrap() = Search::default();
+        fake.write("Debian", 1);
+        fake.login("Ubuntu");
+        assert!(is_ubuntu(fake.find(now).await));
     }
 
     #[cfg(unix)]

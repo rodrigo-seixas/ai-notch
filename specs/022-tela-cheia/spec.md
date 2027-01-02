@@ -22,6 +22,7 @@ Como usuário que joga, assiste ou apresenta no mesmo computador, quero que o no
 - **FR-005**: Com um app em tela cheia, o atalho do notch é ignorado.
 - **FR-006**: Com dois monitores, usar o outro monitor NÃO traz o notch de volta sobre o filme. Uma janela comum aberta no mesmo monitor, sim.
 - **FR-007**: O app só consulta posição, estilo e tipo da janela em uso: nunca o título nem o conteúdo, e nada vai para log.
+- **FR-008**: Ao voltar, o notch DEVE estar na posição e no tamanho salvos, mesmo que o jogo tenha trocado a resolução da tela.
 
 ## Limite conhecido
 

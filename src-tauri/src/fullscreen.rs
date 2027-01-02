@@ -85,6 +85,11 @@ pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
     });
 }
 
+/// A mesma pergunta do laço, na hora.
+pub fn is_covering_now<R: Runtime>(app: &AppHandle<R>) -> bool {
+    look(app, None).is_some()
+}
+
 #[cfg(windows)]
 fn look<R: Runtime>(app: &AppHandle<R>, previous: Option<WindowId>) -> Option<WindowId> {
     use windows_sys::Win32::Foundation::HWND;

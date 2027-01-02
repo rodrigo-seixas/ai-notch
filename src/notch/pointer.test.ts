@@ -123,6 +123,7 @@ describe("escala pela distância ao centro", () => {
     session.move({ x: 100.2, y: 0 });
     expect(frames).toHaveLength(0);
     session.end();
-    expect(calls).toEqual([[1, true]]);
+    // Nada mudou: nada é gravado (spec 021, FR-002).
+    expect(calls).toEqual([]);
   });
 });

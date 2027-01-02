@@ -386,12 +386,7 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
             prefs.visibility.edge = edge;
             rt.update_prefs(prefs);
         }
-        rt.work = saved
-            .as_ref()
-            .and_then(|p| placement::find_saved_monitor(p, &list))
-            .or(Some(primary))
-            .and_then(|i| list.get(i))
-            .map(placement::logical_work);
+        rt.work = work_of(saved.as_ref(), &list, primary);
         rt.layout()
     };
     if layout != layout_before {
@@ -426,6 +421,65 @@ pub fn create<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Há um app em tela cheia sobre o notch? Pergunta ao Windows na hora: o laço
+/// passa uma vez por segundo, e não passa com o notch desligado (spec 022).
+fn is_covered<R: Runtime>(app: &AppHandle<R>) -> bool {
+    let Some(runtime) = app.try_state::<Mutex<NotchRuntime>>() else {
+        return false;
+    };
+    let (known, enabled) = {
+        let rt = runtime.lock().unwrap();
+        (rt.fullscreen, rt.prefs.hide_in_fullscreen_enabled())
+    };
+    known || (enabled && crate::fullscreen::is_covering_now(app))
+}
+
+/// Volta o notch ao lugar e ao tamanho salvos: um jogo pode ter trocado a
+/// resolução, e o Windows move as janelas junto (spec 022, FR-008).
+fn restore_place<R: Runtime>(app: &AppHandle<R>) {
+    let (Some(window), Some(runtime)) = (
+        app.get_webview_window(NOTCH_LABEL),
+        app.try_state::<Mutex<NotchRuntime>>(),
+    ) else {
+        return;
+    };
+    let (list, primary) = monitors(&window);
+    let (layout, saved, edge) = {
+        let mut rt = runtime.lock().unwrap();
+        let saved = rt.prefs.position.clone();
+        rt.work = work_of(saved.as_ref(), &list, primary).or(rt.work);
+        (rt.layout(), saved, rt.visibility().edge)
+    };
+    // Sem posição salva, ou com o monitor dela desligado, fica onde está.
+    if !saved
+        .as_ref()
+        .is_some_and(|p| placement::find_saved_monitor(p, &list).is_some())
+    {
+        return;
+    }
+    let Some(origin) = placement::decide_origin(saved.as_ref(), &list, primary, &layout) else {
+        return;
+    };
+    let (x, y) = placement::place_at_edge(origin, &layout, &list, edge);
+    let _ = window.set_size(LogicalSize::new(
+        layout.window_size.width,
+        layout.window_size.height,
+    ));
+    let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Área útil do monitor salvo ou, sem ele, do principal.
+fn work_of(
+    saved: Option<&preferences::Position>,
+    list: &[MonitorInfo],
+    primary: usize,
+) -> Option<(f64, f64)> {
+    let index = saved
+        .and_then(|p| placement::find_saved_monitor(p, list))
+        .unwrap_or(primary);
+    list.get(index).map(placement::logical_work)
+}
+
 /// Um app entrou ou saiu da tela cheia no monitor do notch (spec 022). A
 /// preferência "Mostrar o notch na tela" não muda.
 pub fn set_fullscreen<R: Runtime>(app: &AppHandle<R>, fullscreen: bool) {
@@ -439,7 +493,14 @@ pub fn set_fullscreen<R: Runtime>(app: &AppHandle<R>, fullscreen: bool) {
         (rt.on_screen() != before).then(|| rt.on_screen())
     };
     if let Some(visible) = change {
+        if visible {
+            restore_place(app);
+        }
         apply_visibility(app, visible);
+    }
+    if !fullscreen {
+        // Linhas que mudaram com o app em tela cheia (RowsAction::Defer).
+        sync_rows(app);
     }
 }
 
@@ -481,6 +542,8 @@ fn apply_visibility<R: Runtime>(app: &AppHandle<R>, visible: bool) {
             let state = runtime.lock().unwrap().state();
             let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
         }
+        // E as leituras das IAs, pelo mesmo motivo.
+        crate::providers::resend(app);
     } else {
         close_card(app);
         let _ = window.hide();
@@ -536,18 +599,14 @@ pub fn start_shortcut<R: Runtime>(app: &AppHandle<R>) {
 
 /// O atalho foi apertado (research.md R5).
 pub fn on_shortcut<R: Runtime>(app: &AppHandle<R>) {
-    let Some((prefs, fullscreen)) = app.try_state::<Mutex<NotchRuntime>>().map(|rt| {
-        let rt = rt.lock().unwrap();
-        (rt.prefs.clone(), rt.fullscreen)
-    }) else {
+    let Some(prefs) = app
+        .try_state::<Mutex<NotchRuntime>>()
+        .map(|rt| rt.lock().unwrap().prefs.clone())
+    else {
         return;
     };
-    // Com um app em tela cheia, o atalho não faz nada: mudaria uma preferência
-    // sem o usuário ver o resultado (spec 022, FR-005).
-    if fullscreen {
-        return;
-    }
-    match shortcut::shortcut_action(&prefs, shortcut::mouse_button_down()) {
+    let action = shortcut::shortcut_action(&prefs, shortcut::mouse_button_down(), is_covered(app));
+    match action {
         shortcut::Action::Ignore => {}
         shortcut::Action::ToggleVisible => {
             toggle_visibility(app);
@@ -636,6 +695,11 @@ fn schedule_settle<R: Runtime>(app: &AppHandle<R>) {
 /// Fim do arraste (ou mudança de escala do monitor): ajusta a pílula para
 /// dentro do monitor mais próximo e salva a posição (FR-007, FR-008, FR-017).
 fn settle<R: Runtime>(app: &AppHandle<R>) {
+    // O jogo trocou a resolução e o Windows moveu a janela: essa não é a
+    // posição que o usuário escolheu (spec 022, FR-008).
+    if is_covered(app) {
+        return;
+    }
     let Some(window) = app.get_webview_window(NOTCH_LABEL) else {
         return;
     };
@@ -699,6 +763,10 @@ fn settle<R: Runtime>(app: &AppHandle<R>) {
         let state = runtime.lock().unwrap().state();
         let _ = app.emit_to(NOTCH_LABEL, STATE_CHANGED_EVENT, state);
     }
+    if edge_changed {
+        // O tamanho que coube na tela pode ser outro (spec 021, FR-003).
+        settings_window::notify_changed(app);
+    }
     // Linhas que mudaram durante o arraste (RowsAction::Defer).
     sync_rows(app);
 }
@@ -735,7 +803,8 @@ pub fn rows_action(rt: &NotchRuntime, rows: u8, button_down: bool) -> RowsAction
     if rt.rows == rows {
         return RowsAction::Same;
     }
-    if rt.live_scale.is_some() || rt.card.is_some() || button_down {
+    // Em tela cheia, a tela pode estar na resolução do jogo (spec 022, FR-008).
+    if rt.live_scale.is_some() || rt.card.is_some() || rt.fullscreen || button_down {
         return RowsAction::Defer;
     }
     let mut next = rt.layout_spec();
@@ -1327,6 +1396,9 @@ mod tests {
         rt.live_scale = Some(1.2);
         assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
         rt.live_scale = None;
+        rt.fullscreen = true;
+        assert_eq!(rows_action(&rt, 2, false), RowsAction::Defer);
+        rt.fullscreen = false;
         let work = MonitorRect {
             x: 0,
             y: 0,

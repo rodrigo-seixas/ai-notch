@@ -236,6 +236,14 @@ fn is_enabled<R: Runtime>(app: &AppHandle<R>, id: &str) -> bool {
         .is_none_or(|rt| rt.lock().unwrap().prefs.shown_providers().contains(&id))
 }
 
+/// Reenvia todos os retratos ao notch: a página suspensa pode ter perdido os
+/// avisos.
+pub fn resend<R: Runtime>(app: &AppHandle<R>) {
+    for snapshot in current_snapshots(app) {
+        let _ = app.emit_to(crate::notch_window::NOTCH_LABEL, CHANGED_EVENT, &snapshot);
+    }
+}
+
 /// Laço: ao abrir e a cada 5 min no máximo por provedor (FR-007).
 pub fn spawn_loop<R: Runtime>(app: AppHandle<R>) {
     tauri::async_runtime::spawn(async move {

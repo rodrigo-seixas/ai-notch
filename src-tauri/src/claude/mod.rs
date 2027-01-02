@@ -83,7 +83,7 @@ where
     F: Fn(ClaudeLogin) -> FF,
     FF: Future<Output = (Outcome, Option<u16>)>,
 {
-    match credentials::read(path, client::now_ms()) {
+    match credentials::read_in_time(path, client::now_ms()).await {
         Ok(login) => fetch(login).await,
         Err(error) => (outcome_for_login_error(&error), None),
     }

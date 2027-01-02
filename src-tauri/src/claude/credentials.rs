@@ -121,6 +121,21 @@ pub fn read(path: &Path, now_ms: i64) -> Result<ClaudeLogin, LoginError> {
     }
 }
 
+/// Tempo limite de uma leitura: a pasta do WSL é de rede e pode não responder
+/// (spec 024, FR-008).
+const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// `read` fora do laço de leitura, com tempo limite: um arquivo que não
+/// responde vale como ilegível, e as outras IAs seguem.
+pub async fn read_in_time(path: &Path, now_ms: i64) -> Result<ClaudeLogin, LoginError> {
+    let path = path.to_path_buf();
+    let task = tokio::task::spawn_blocking(move || read(&path, now_ms));
+    match tokio::time::timeout(READ_TIMEOUT, task).await {
+        Ok(Ok(result)) => result,
+        _ => Err(LoginError::Unreadable),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

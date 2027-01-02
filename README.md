@@ -1,15 +1,49 @@
-# ai-notch
-Acompanhe seus tokens de forma simples e personalizável
+# AI Notch
 
-## Status
+**Quanto da cota de cada IA você já usou, sempre à vista, num notch na borda da tela do Windows.**
 
-Versão 1.0, a primeira oficial. Um notch na borda da tela mostra quanto da cota do Claude, do Codex, do Grok, do GitHub Copilot e do Gemini (pelo Antigravity CLI) você já usou e quando ela reinicia. O notch pode ficar sempre visível ou escondido na borda, tem formas (pílula, cartão, gota, furo na tela, dividido e líquido), efeitos, tamanho e tema personalizáveis, e um card com os detalhes de cada IA.
+[![Versão](https://img.shields.io/github/v/release/rodrigo-seixas/ai-notch?label=vers%C3%A3o)](https://github.com/rodrigo-seixas/ai-notch/releases/latest)
+[![CI](https://github.com/rodrigo-seixas/ai-notch/actions/workflows/ci.yml/badge.svg)](https://github.com/rodrigo-seixas/ai-notch/actions/workflows/ci.yml)
+[![Licença MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-blue)](LICENSE)
 
-- Personalização do notch (o diferencial do projeto): [docs/personalizacao.md](docs/personalizacao.md)
+![O notch no topo da tela com o consumo de cinco IAs. O mouse passa pelos anéis e abre os detalhes; depois o notch troca de forma e vai para a lateral.](docs/imagens/ai-notch.gif)
 
-- Plano completo (stack, instalável Windows, harness com Claude Code e MVP em tasks): [docs/plano-inicial.md](docs/plano-inicial.md)
-- Princípios do projeto: [.specify/memory/constitution.md](.specify/memory/constitution.md)
-- Guia para agentes de IA: [CLAUDE.md](CLAUDE.md)
+_Demonstração feita com a interface do app e dados de exemplo._
+
+### [Baixar para Windows 10 e 11](https://github.com/rodrigo-seixas/ai-notch/releases/latest/download/AI-Notch-Setup.exe)
+
+Grátis, de código aberto, sem conta e sem senha de administrador. Veja os [passos da instalação](#instalação-windows-10-e-11).
+
+## Por que existe
+
+Quem trabalha com mais de um assistente de IA descobre o limite da pior forma: no meio de uma tarefa. Cada serviço mostra o consumo num lugar diferente, e é preciso parar para procurar. O AI Notch junta tudo num indicador só e diz também **quando a cota reinicia**.
+
+## O que ele faz
+
+- **Cinco IAs num lugar só.** A cor do anel muda quando a cota está acabando.
+- **Detalhes ao passar o mouse.** Cada janela de uso, o plano e a hora em que ela reinicia.
+- **Do seu jeito.** Seis formas, seis opções de animação, tamanho, opacidade, qualquer borda da tela, sempre visível ou escondido até você passar o mouse.
+- **Sai da frente.** Some sozinho quando um jogo, um vídeo ou uma apresentação está em tela cheia.
+- **Honesto.** Dado antigo aparece como antigo, e falta de dado nunca vira zero.
+- **Leve.** De 8 a 13 MB de memória em repouso com as cinco IAs e de 42 a 56 MB durante as leituras (medido na 1.0.1).
+
+| Personalize a aparência | Escolha as IAs e a ordem |
+|---|---|
+| ![Configurações, seção Aparência, com a pré-visualização ao vivo e as seis formas](docs/imagens/aparencia.png) | ![Configurações, seção Provedores, com as cinco IAs, o estado, a coluna No notch e a ordem](docs/imagens/provedores.png) |
+
+## IAs compatíveis
+
+O AI Notch usa o programa oficial que você já tem instalado e com login feito.
+
+| IA | O que precisa estar instalado |
+|---|---|
+| Claude | Claude Code, no Windows ou no WSL |
+| Codex | Codex CLI |
+| Grok | Grok Build |
+| GitHub Copilot | Copilot CLI |
+| Gemini | Antigravity CLI (`agy`) |
+
+Para parar de acompanhar uma IA, desmarque **No notch** em Configurações → Provedores: ela sai do notch e o app para de ler o consumo dela.
 
 ## Instalação (Windows 10 e 11)
 
@@ -32,7 +66,7 @@ O Windows esconde ícones novos na seta "^" da bandeja. Para fixar o AI Notch:
 
 ### Atualizações
 
-O app procura versões novas sozinho e avisa quando houver uma para instalar. Para não consultar o GitHub, desligue em Configurações → **Procurar atualizações automaticamente**; aí a atualização é pelo download na [página de releases](https://github.com/rodrigo-seixas/ai-notch/releases).
+O app procura versões novas sozinho e avisa quando houver uma para instalar. Para não consultar o GitHub, desligue em Configurações → Sobre → **Procurar atualizações automaticamente**; aí a atualização é pelo download na [página de releases](https://github.com/rodrigo-seixas/ai-notch/releases).
 
 ## Política de assinatura de código
 
@@ -54,7 +88,7 @@ Só versões geradas pelo GitHub Actions a partir deste repositório são assina
 
 ## Privacidade
 
-O AI Notch envia o login do Claude só ao endereço oficial da Anthropic, pede o consumo do Codex ao próprio Codex instalado (sem ler o login dele) e consulta o GitHub para procurar versões novas (dá para desligar). Detalhes em [PRIVACY.md](PRIVACY.md).
+Sem servidor próprio e sem estatísticas de uso. O login do Claude vai só ao endereço oficial da Anthropic. O consumo das outras IAs é pedido ao programa oficial de cada uma, sem ler o login delas. O app também consulta o GitHub para procurar versões novas, e dá para desligar. Detalhes em [PRIVACY.md](PRIVACY.md).
 
 ## Como o projeto é construído
 
@@ -68,6 +102,8 @@ Com Spec-Driven Development pelo [GitHub Spec Kit](https://github.com/github/spe
 | Subagente de QA | `.claude/agents/qa-engineer.md` | Confere critérios de aceitação, estados de erro e acessibilidade |
 | Skill `/spec-provider` | `.claude/skills/spec-provider/` | Prepara a spec de um novo provedor de consumo |
 | Skills do Spec Kit | `.claude/skills/speckit-*` | Ciclo spec → plan → tasks → implement |
+
+Para saber mais: as [specs](specs) de cada versão, o [plano inicial](docs/plano-inicial.md), a [personalização](docs/personalizacao.md) e os [princípios do projeto](.specify/memory/constitution.md).
 
 ## Licença
 
